@@ -24,6 +24,8 @@ const Map<String, Map<String, String>> texteNSicher = {
     'n_sicher.fremdeDatenWeiter': 'Go on and delete',
     'n_sicher.fremdeDatenPruefen':
         'These words do not open the messages on this device. Compare them with your note. Nothing was deleted.',
+    'n_sicher.ordnerFest':
+        'BitDM cannot change a file in its own folder. Your words are correct, and your messages are still here. Try again. If it does not help, restart the device.',
 
     // Der Ausweg, wenn der Schlüsselspeicher dauerhaft nicht aufgeht.
     'n_sicher.speicherAusweg':
@@ -40,7 +42,7 @@ const Map<String, Map<String, String>> texteNSicher = {
     'n_sicher.walletUnlesbar':
         'The wallet on this device cannot be opened right now. Nothing was deleted. Try again, or restart the device.\n\nIf it stays like this, you can delete it and set it up again with its own 12 words.',
     'n_sicher.walletNichtGeloescht':
-        'The wallet could not be deleted. Restart the device and try again.',
+        'The wallet could not be deleted and is still here. Check that your device still has free space, then try again. If that does not help, restart the device.',
     'n_sicher.walletNahbereich':
         '“Nearby only” is on, so the wallet asks no server. Turn it off in the settings to see your balance and to send.',
 
@@ -66,6 +68,8 @@ const Map<String, Map<String, String>> texteNSicher = {
     'n_sicher.fremdeDatenWeiter': 'Weiter und löschen',
     'n_sicher.fremdeDatenPruefen':
         'Mit diesen Wörtern gehen die Nachrichten auf diesem Gerät nicht auf. Vergleiche sie mit deiner Notiz. Gelöscht wurde nichts.',
+    'n_sicher.ordnerFest':
+        'BitDM kann eine Datei in seinem eigenen Ordner nicht ändern. Deine Wörter stimmen, und deine Nachrichten sind noch da. Versuch es noch einmal. Hilft das nicht, starte das Gerät neu.',
 
     'n_sicher.speicherAusweg':
         'Klappt es auch nach einem Neustart nicht? Mit deinen 12 Wörtern kommst du wieder hinein, und deine Nachrichten auf diesem Gerät bleiben. Nutzt du die Wallet, brauchst du danach auch ihre eigenen 12 Wörter.',
@@ -80,7 +84,7 @@ const Map<String, Map<String, String>> texteNSicher = {
     'n_sicher.walletUnlesbar':
         'Die Wallet auf diesem Gerät geht gerade nicht auf. Gelöscht wurde nichts. Versuch es noch einmal oder starte das Gerät neu.\n\nBleibt es dabei, kannst du sie löschen und mit ihren eigenen 12 Wörtern neu einrichten.',
     'n_sicher.walletNichtGeloescht':
-        'Die Wallet ließ sich nicht löschen. Starte das Gerät neu und versuch es noch einmal.',
+        'Die Wallet ließ sich nicht löschen und ist noch da. Prüf, ob auf dem Gerät noch Platz ist, und versuch es noch einmal. Hilft das nicht, starte es neu.',
     'n_sicher.walletNahbereich':
         '„Nur in der Nähe“ ist an, deshalb fragt die Wallet keinen Server. Schalte es in den Einstellungen aus, um dein Guthaben zu sehen und zu senden.',
 

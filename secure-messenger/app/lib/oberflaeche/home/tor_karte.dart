@@ -26,7 +26,7 @@ extension _TorKarte on _HomeState {
           key: const ValueKey('tor-stumm'),
           margin: const EdgeInsets.fromLTRB(17, 2, 17, 10),
           padding: const EdgeInsets.all(11),
-          decoration: BoxDecoration(
+          decoration: _deko(
               color: p.surf2,
               borderRadius: BorderRadius.circular(8),
               border: Border.all(color: p.line)),
@@ -40,7 +40,7 @@ extension _TorKarte on _HomeState {
                 style: mono(size: 11.5, color: p.muted, height: 1.45)),
             const SizedBox(height: 8),
             outlineBtn(t('n_rest.torZuEinstellungen'),
-                () => go('set'),
+                () => go('set-verbindung'),
                 accent: false, padding: const EdgeInsets.all(8)),
           ]),
         ),

@@ -46,3 +46,9 @@ releases/
 
 # Arbeitsbaeume der Agenten (Claude Code)
 .claude/
+
+# Liegt nur auf dem Server, entsteht aus der fertigen iPhone-App
+secure-messenger/website/iphone/bitdm.json
+secure-messenger/website/iphone/bilder/
+*.ipa
+*.ipa.sha256

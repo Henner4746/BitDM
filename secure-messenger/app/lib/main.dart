@@ -9,25 +9,39 @@ import 'app_state.dart';
 import 'core/nah/funk.dart';
 import 'core/real_messenger_core.dart';
 import 'core/fido/stick_zugang.dart';
+import 'core/glas.dart';
+import 'core/glas_stand_eigen.dart';
 import 'core/lock/geraete_fach.dart';
 import 'core/lock/key_vault.dart';
 import 'core/lock/vault_store.dart';
+import 'core/geraetespeicher.dart' show vergissVorigeInstallation;
 import 'core/secret_store.dart';
 import 'core/browser/adress_wechsel.dart';
 import 'core/browser/browser_zugang.dart';
+import 'core/browser/dateien_zugang.dart';
+import 'core/browser/dateisystem.dart';
+import 'core/browser/melder.dart';
 import 'core/browser/identitaets_wache.dart';
 import 'core/browser/im_browser.dart' show speicherZusage;
 import 'core/browser/tab_draht.dart';
 import 'core/benachrichtigungen.dart';
+import 'core/dateien.dart' show SystemDateiWahl;
 import 'core/einladung_eingang.dart';
 import 'core/empfang.dart';
 import 'core/empfangswecker.dart';
 import 'core/push.dart';
 import 'core/store/sqlite_zugang.dart' show datenbankFestschreiben;
+import 'core/update/update_ablauf.dart';
+import 'core/update/update_einrichter.dart';
+import 'core/update/update_laden.dart';
+import 'core/update/update_schluessel.dart';
+import 'fassung.dart';
 import 'themen.dart';
 import 'oberflaeche/app_thema.dart';
+import 'oberflaeche/apple_stil.dart';
 import 'oberflaeche/buehne.dart';
 import 'oberflaeche/doppeltipp.dart';
+import 'oberflaeche/glas_start.dart';
 import 'oberflaeche/home.dart';
 import 'oberflaeche/lesbar.dart';
 import 'oberflaeche/meldetexte.dart';
@@ -81,6 +95,9 @@ Uri? get relayTorUri => relayOnion.isNotEmpty
 /// Laeuft die App als Android-App (nicht im Browser auf einem Telefon)?
 bool get _aufAndroid => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
+/// Laeuft sie auf einem iPhone oder iPad (nicht im Browser dort)?
+bool get _aufIphone => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+
 /// [args] sind die Startargumente am Rechner. Gelesen wird daraus nur ein
 /// Einladungslink (`bitdm://add/<ID>`, siehe core/einladung_eingang.dart);
 /// unter Android und im Browser ist die Liste leer.
@@ -104,6 +121,7 @@ Future<void> main(List<String> args) async {
   // Datenbank noch eine Verbindung sind bis dahin aufgemacht.
   final tabs = kIsWeb ? browserTabWaechter() : null;
   if (tabs != null) await warteAufTab(tabs, einladungen);
+  if (kIsWeb) await browserDateienBereit();
 
   // Ein Verzeichnis, das dem Betriebssystem gehoert und nicht in Sicherungen
   // oder in den Dateimanager wandert.
@@ -124,6 +142,13 @@ Future<void> main(List<String> args) async {
   // VFS liegt in IndexedDB, nicht auf einer Platte).
   final String ablageWeg =
       kIsWeb ? '' : (await getApplicationSupportDirectory()).path;
+
+  // iPhone, erster Start nach dem Laden: was ein frueher geloeschtes BitDM im
+  // Schluesselbund liess, geht weg (core/geraetespeicher.dart). Vor allem, was
+  // den Schluesselbund liest.
+  if (_aufIphone) {
+    await vergissVorigeInstallation(ablageWeg, '$ablageWeg/bitdm.db');
+  }
 
   // Solange kein Faktor eingerichtet ist, liegt die Entropie im
   // Schluesselspeicher des Geraets und die App oeffnet ohne Rueckfrage. Mit
@@ -168,15 +193,10 @@ Future<void> main(List<String> args) async {
     lagerUri: lagerBasis.isEmpty ? null : Uri.parse(lagerBasis),
   );
 
-  // Benachrichtigungen vorbereiten. Die ERLAUBNIS wird bewusst nicht hier
-  // abgefragt: eine App, die vor dem ersten Bildschirm danach fragt, bekommt
-  // meistens ein Nein. Gefragt wird, wenn die erste Unterhaltung zustande
-  // kommt — dann ist klar, wofuer.
-  await Benachrichtigungen.instanz.starte();
-
   final zustand = AppState(
     core,
     tresor: tresor,
+    dateien: kIsWeb ? browserDateiWahl() : const SystemDateiWahl(),
     stickZugang: (weg) => stickOeffner(weg)(),
     // Die Fachschluessel liegen neben der Fachdatei, verschluesselt mit
     // einem Schluessel aus dem gesicherten Bereich des Geraets.
@@ -197,7 +217,13 @@ Future<void> main(List<String> args) async {
     // Minuten nach. Dort bleibt die Leitung einfach stehen.
     ..empfangsDienst = _aufAndroid ? EmpfangsDienst() : null
     ..empfangswecker = _aufAndroid ? Empfangswecker() : null
-    ..verbindungImHintergrund = !_aufAndroid
+    //
+    // AUF DEM IPHONE BLEIBT SIE NICHT: iOS haelt eine verdeckte App nach ein
+    // paar Sekunden an. Damit der Relay sie nicht noch eine Weile fuer
+    // erreichbar haelt, trennt BitDM vorher selbst.
+    ..verbindungImHintergrund = !_aufAndroid && !_aufIphone
+    ..trenntBeimWeglegen = _aufIphone
+    ..webPush = browserWebPush()
     // Die Bluetooth-Strecke. Hier angehaengt und nicht im Konstruktor
     // verlangt, weil sie in Tests fehlt: `flutter test` hat keine
     // Plattformkanaele, und ein Pflichtfeld haette jeden Zustandstest an
@@ -218,13 +244,37 @@ Future<void> main(List<String> args) async {
     // MissingPluginException ins Protokoll.
     ..funk = _aufAndroid ? (Nahfunk()..horcheAuf()) : null;
 
-  // DER SPERRBILDSCHIRM in der gewaehlten Sprache und im gewaehlten Thema.
-  // Beides steht sonst nur in der Datenbank, und die ist dann noch zu.
+  // DER SPERRBILDSCHIRM in der gewaehlten Sprache, im gewaehlten Thema, so gross
+  // und kraeftig wie eingestellt. Das steht sonst nur in der Datenbank, und die
+  // ist dann noch zu.
   zustand.anzeigeAblage = kIsWeb
       ? browserFachAblage(AnzeigeMerker.dateiname)
       : AnzeigeMerker.ablageIn(ablageWeg);
   await zustand.ladeAnzeige();
-  for (final thema in bauThemen()) {
+
+  // Benachrichtigungen vorbereiten. Die ERLAUBNIS wird bewusst nicht hier
+  // abgefragt: eine App, die vor dem ersten Bildschirm danach fragt, bekommt
+  // meistens ein Nein. Gefragt wird, wenn die erste Unterhaltung zustande
+  // kommt — dann ist klar, wofuer.
+  //
+  // NACH [ladeAnzeige]: der Meldungskanal soll gleich in der richtigen Sprache
+  // heissen.
+  final sprache = zustand.anzeigeSprache ??
+      WidgetsBinding.instance.platformDispatcher.locale.languageCode;
+  await benenneMeldekanal(sprache == 'de' ? 'de' : 'en');
+  browserMelderEinsetzen();
+  await Benachrichtigungen.instanz.starte();
+
+  // AUF MAC UND IPHONE VORHER FRAGEN: das Thema "Liquid Glass" gibt es erst mit den Farben
+  // des Systems, und das erste Bild soll schon stimmen.
+  if (_aufIphone || !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS) {
+    await Glas.instanz.frage();
+  } else {
+    // Ueberall sonst heisst es "Glas", und BitDM zeichnet es selbst.
+    await EigenerGlasStand.starte();
+  }
+  for (final thema in bauThemen(
+      glas: Glas.instanz.stand.value, hoherKontrast: zustand.anzeigeKontrast)) {
     if (thema.id == zustand.anzeigeThemaId) anzeigeThema.value = thema;
   }
 
@@ -232,6 +282,9 @@ Future<void> main(List<String> args) async {
   // ein Anstoss kam, oder das Handy ist neu gestartet). Siehe
   // app_state_empfang.dart und BitdmMaschine.kt.
   final imHintergrund = _aufAndroid && args.contains(hintergrundArgument);
+  // Schrift, Zeichen und Brechung von "Glas" sollen im ersten Bild schon da sein. Sieht niemand
+  // hin, kommen sie erst mit dem Fenster ([GlasZuerst]).
+  if (!imHintergrund) await glasVorDemBild();
   if (imHintergrund) await setzeMeldetexteVomMerkzettel(zustand);
   Benachrichtigungen.instanz.beiAntippen = zustand.nimmAntippen;
   zustand.empfangswecker
@@ -277,9 +330,31 @@ Future<void> main(List<String> args) async {
       ..beiAbgabe = () async {
         ohneRueckfrage();
         await zustand.gibAb();
+        await BrowserDateisystem.aktiv?.festschreiben();
         await datenbankFestschreiben();
       };
   }
+
+  // DER UPDATER, NUR IM ECHTEN BitDM. Wer mit einem eigenen Relay baut, bekaeme sonst sein
+  // Programm durch eines ersetzt, das mit unserem Server redet. Er tut erst etwas, wenn der
+  // Relay eine neuere Fassung nennt (core/update/update_ablauf.dart).
+  zustand.ebenAktualisiert = args.contains(nachUpdateArgument);
+  if (updateProbe || relayBasis == 'https://relay.bitdm.net') {
+    if (UpdateEinrichter.hier() case final e?) {
+      zustand.update = UpdateAblauf(
+          einrichter: e,
+          lader: UpdateLader(basis: Uri.parse(updateBasis)),
+          schluessel: updateSchluessel,
+          eigene: appFassung,
+          probe: updateProbe,
+          pause: updateProbe ? () => const Duration(seconds: 2) : null)
+        ..ebenMisslungen = args.contains(updateMisslungenArgument);
+    }
+  }
+  // "ICH LAUFE", an die Wache unter Linux (linux/runner/update_tausch.cc). HIER, also bevor die
+  // Datenbank aufgeht: eine neue Fassung hebt sie vielleicht an, und dann kann die alte sie
+  // nicht mehr lesen. Zurueck geht es nur bis zu dieser Stelle.
+  if (zustand.ebenAktualisiert) await UpdateEinrichter.frage<void>('gestartet');
 
   // VOR DEN RUECKRUFEN DES VERTEILERS: ab hier weiss der Zustand, dass
   // niemand hinsieht.
@@ -288,7 +363,8 @@ Future<void> main(List<String> args) async {
 
   final app = BitApp(state: zustand, einladungen: einladungen);
   runApp(_aufAndroid
-      ? Buehne(state: zustand, offen: !imHintergrund, oberflaeche: (_) => app)
+      ? Buehne(
+          state: zustand, offen: !imHintergrund, oberflaeche: (_) => GlasZuerst(child: app))
       : app);
 }
 
@@ -308,7 +384,6 @@ class BitApp extends StatelessWidget {
     return ListenableBuilder(
       listenable: state,
       builder: (_, _) {
-        final e = state.einstellungen;
         return ValueListenableBuilder<Thema>(
           valueListenable: anzeigeThema,
           builder: (_, thema, _) => MaterialApp(
@@ -319,14 +394,23 @@ class BitApp extends StatelessWidget {
                 state.anzeigeSprache, WidgetsBinding.instance.platformDispatcher.locale),
             supportedLocales: appSprachen,
             localizationsDelegates: appSprachpakete,
-            theme: bitThema(lesbarePalette(thema.pal, hoch: e.hoherKontrast),
-                dunkel: thema.dunkel, mono: thema.monoSchrift, text: thema.textSchrift),
-            builder: (context, kind) => MediaQuery(
-              data: MediaQuery.of(context).copyWith(
-                  textScaler: LesbarSkalierer(
-                      MediaQuery.textScalerOf(context), schriftFaktorVon(e.schriftGroesse))),
-              child: DoppeltippSchutz(child: kind ?? const SizedBox.shrink()),
-            ),
+            theme: switch ((lesbarePalette(thema.pal, hoch: state.anzeigeKontrast), thema.apple)) {
+              (final p, final apple?) => appleThemaDaten(p, apple),
+              (final p, _) => bitThema(p,
+                  dunkel: thema.dunkel, mono: thema.monoSchrift, text: thema.textSchrift),
+            },
+            builder: (context, kind) {
+              final schrift = LesbarSkalierer(
+                  MediaQuery.textScalerOf(context), schriftFaktorVon(state.anzeigeSchrift));
+              return MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                    textScaler:
+                        thema.apple != null && appleHand ? AppleSkalierer(schrift) : schrift),
+                child: AppleStil(
+                    farben: thema.apple,
+                    child: DoppeltippSchutz(child: kind ?? const SizedBox.shrink())),
+              );
+            },
             navigatorObservers: [DoppeltippBeobachter()],
             // Statt `home`: diese Seite laesst sich nicht schliessen.
             onGenerateRoute: (s) => s.name == Navigator.defaultRouteName

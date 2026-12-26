@@ -68,7 +68,7 @@
       /Macintosh|Mac OS X|macOS/i.test(ua + p)  ? 'mac' :
       /Linux|X11/i.test(ua + p)                 ? 'linux' : '';
     var karte = {android:'android', windows:'windows', linux:'linux',
-                 ios:'web', mac:'web', chromeos:'web'}[geraet];
+                 mac:'mac', ios:'web', chromeos:'web'}[geraet];
     if (karte) {
       r.setAttribute('data-geraet', geraet);
       r.setAttribute('data-karte', karte);
@@ -102,7 +102,7 @@
 <meta property="og:site_name" content="BitDM">
 <meta property="og:url" content="https://bitdm.net/">
 <meta property="og:title" content="BitDM: encrypted messenger, no phone number, no account">
-<meta property="og:description" content="BitDM: no account, no phone number. End-to-end encrypted, works over Bluetooth without internet. Free and open source (AGPL-3.0), for Android, Windows, Linux and the browser.">
+<meta property="og:description" content="BitDM: no account, no phone number. End-to-end encrypted, works over Bluetooth without internet. Free and open source (AGPL-3.0), for Android, Windows, Linux, Mac and the browser.">
 <meta property="og:image" content="https://bitdm.net/bilder/vorschau-en.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -139,7 +139,7 @@
       "description": "BitDM is an end-to-end encrypted messenger without phone number, e-mail or username: your ID is your public key. It uses the Signal protocol (PQXDH with Curve25519 and Kyber-1024, Double Ratchet, AES-256) through Signal's official library, libsignal, encrypts attachments with AES-256-GCM, works over a relay, over Tor and directly between nearby phones via Bluetooth without internet. Open source under AGPL-3.0.",
       "applicationCategory": "CommunicationApplication",
       "applicationSubCategory": "Encrypted messenger",
-      "operatingSystem": "Android, Windows, Linux, Web browser",
+      "operatingSystem": "Android, Windows, Linux, macOS, Web browser",
       "softwareVersion": "2.3.1",
       "downloadUrl": "https://github.com/Henner4746/BitDM/releases/latest",
       "license": "https://www.gnu.org/licenses/agpl-3.0.html",
@@ -220,7 +220,7 @@
    "name": "Does BitDM work without internet?",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "Yes, between nearby Android phones over Bluetooth. Switch it on first on both: Settings, “Use Bluetooth”. Both need Android 12 or newer. With “Nearby only” turned on, messages no longer go through any server."
+    "text": "Yes, between nearby Android phones over Bluetooth. Switch it on first on both: Settings › Connection, “Use Bluetooth”. Both need Android 12 or newer and an up-to-date BitDM. With “Nearby only” turned on, messages no longer go through any server."
    }
   },
   {
@@ -228,7 +228,7 @@
    "name": "Which devices does BitDM run on?",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "Android, Windows, Linux and in the browser at bitdm.net/app. There's no iPhone or Mac version yet."
+    "text": "Android, Windows, Linux, Mac (macOS 12 or newer) and in the browser at bitdm.net/app. On iPhone, the browser is the recommended way; there's also a test version via SideStore."
    }
   },
   {
@@ -514,6 +514,7 @@ html[data-karte] .held-dl[data-fuer="android"]{display:none}
 html[data-karte="android"] .held-dl[data-fuer="android"],
 html[data-karte="windows"] .held-dl[data-fuer="windows"],
 html[data-karte="linux"] .held-dl[data-fuer="linux"],
+html[data-karte="mac"] .held-dl[data-fuer="mac"],
 html[data-karte="web"] .held-dl[data-fuer="web"]{display:flex}
 .held-dl .btn{width:auto; padding:15px 22px; font-size:12px}
 .held-andere{font:600 11px/1 var(--mono); letter-spacing:.14em; text-transform:uppercase;
@@ -527,7 +528,6 @@ html[data-karte="web"] .held-dl[data-fuer="web"]{display:flex}
 .held-hilfe b{color:var(--lit-hi)}
 .held-nur{display:none}
 html[data-geraet="ios"] .held-nur[data-fuer="ios"],
-html[data-geraet="mac"] .held-nur[data-fuer="mac"],
 html[data-geraet="chromeos"] .held-nur[data-fuer="chromeos"]{display:inline}
 
 /* Der Neuigkeiten-Kasten unter dem Download: in den Farben, mit denen die App selbst
@@ -616,6 +616,8 @@ html.chat-wartet .blase.zuletzt.da{opacity:1; transform:none;
 .warum-liste li{border-top:1px solid var(--line); padding-top:16px}
 .warum-liste h3{font:600 17px/1.35 'Chivo Mono',monospace; letter-spacing:0; text-transform:none; margin:0 0 7px}
 .warum-liste p{margin:0; font-size:15.5px; line-height:1.6; color:var(--body)}
+.warum-mehr{margin:22px 0 0; font-size:15.5px}
+.warum-mehr a{display:inline-block; padding:6px 0}
 
 /* ════════════ Herunterladen ════════════
    Eine Karte je Plattform. Die ERSTE ist die grosse: ohne Skript Android,
@@ -925,6 +927,8 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
 .faq-item summary:focus-visible{outline:2px solid var(--lit); outline-offset:4px; border-radius:var(--r-sm)}
 .faq-item p{margin:0 0 18px; max-width:68ch; font-size:16px; line-height:1.65; color:var(--body)}
 </style>
+<!-- Ohne JavaScript kann der Sprachumschalter nichts tun. -->
+<noscript><style>.toggle{display:none!important}</style></noscript>
 </head>
 
 <body>
@@ -1025,8 +1029,8 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
         </a>
         <a class="held-andere" href="#download"><span class="de">Andere Geräte</span><span class="en">Other devices</span></a>
         <p class="held-meta">
-          <span class="de">Installer, Version 2.3.1, 14 MB, x64. Windows warnt beim Öffnen; <a href="#download">so gehst du damit um</a>.</span>
-          <span class="en">Installer, version 2.3.1, 14 MB, x64. Windows shows a warning when you open it; <a href="#download">here's what to do</a>.</span>
+          <span class="de">Installer, Version 2.3.1, 15 MB, x64. Windows warnt beim Öffnen; <a href="#download">so gehst du damit um</a>.</span>
+          <span class="en">Installer, version 2.3.1, 15 MB, x64. Windows shows a warning when you open it; <a href="#download">here's what to do</a>.</span>
         </p>
       </div>
       <div class="held-dl" data-fuer="linux">
@@ -1039,16 +1043,25 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
           <span class="en">tar.gz straight from GitHub, version 2.3.1, 16 MB, x64. <a href="#download">What you need</a> is listed under Download.</span>
         </p>
       </div>
+      <div class="held-dl" data-fuer="mac">
+        <a class="btn btn-primary" href="https://github.com/Henner4746/BitDM/releases/download/vX.Y.Z/BitDM-X.Y.Z-mac.dmg">
+          <span class="de">Für den Mac herunterladen</span><span class="en">Download for Mac</span>
+        </a>
+        <a class="held-andere" href="#download"><span class="de">Andere Geräte</span><span class="en">Other devices</span></a>
+        <p class="held-meta">
+          <span class="de">dmg direkt von GitHub, Version X.Y.Z, MAC_MB MB, ab macOS 12. macOS warnt beim ersten Öffnen; <a href="#download">so gehst du damit um</a>.</span>
+          <span class="en">dmg straight from GitHub, version X.Y.Z, MAC_MB MB, macOS 12 or newer. macOS shows a warning the first time; <a href="#download">here's what to do</a>.</span>
+        </p>
+      </div>
       <div class="held-dl" data-fuer="web">
         <a class="btn btn-primary" href="/app/">
           <span class="de">Im Browser öffnen</span><span class="en">Open in the browser</span>
         </a>
         <a class="held-andere" href="#download"><span class="de">Andere Geräte</span><span class="en">Other devices</span></a>
         <p class="held-meta">
-          <span class="held-nur" data-fuer="ios"><span class="de">Für das iPhone gibt es keine App. Lege BitDM auf den Home-Bildschirm, <a href="#download">bevor du es einrichtest</a>, sonst kann Safari deine ID löschen. </span><span class="en">There is no iPhone app. Add BitDM to the Home Screen <a href="#download">before you set it up</a>, otherwise Safari may delete your ID. </span></span>
-          <span class="held-nur" data-fuer="mac"><span class="de">Für den Mac gibt es keine App. </span><span class="en">There is no Mac app. </span></span>
-          <span class="de">Ohne Installation, aber im Browser fehlen Anhänge und Nahbereich.</span>
-          <span class="en">Nothing to install, but no attachments or nearby mode in the browser.</span>
+          <span class="held-nur" data-fuer="ios"><span class="de">Auf dem iPhone ist der Browser der einfachste Weg. Lege BitDM auf den Home-Bildschirm, <a href="#download">bevor du es einrichtest</a>, sonst kann Safari deine ID löschen. </span><span class="en">On iPhone, the browser is the easiest way. Add BitDM to the Home Screen <a href="#download">before you set it up</a>, otherwise Safari may delete your ID. </span></span>
+          <span class="de">Ohne Installation, aber im Browser fehlen Sprachnachrichten und der Nahbereich.</span>
+          <span class="en">Nothing to install, but no voice messages or nearby mode in the browser.</span>
         </p>
       </div>
     </div>
@@ -1129,10 +1142,12 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
       </li>
       <li>
         <h3><span class="de">Geht auch im Funkloch</span><span class="en">Works with no reception too</span></h3>
-        <p><span class="de">Zwei Android-Handys in der Nähe schreiben sich über Bluetooth. Einmal einschalten, beide brauchen Android 12.</span>
-           <span class="en">Two Android phones close together message each other over Bluetooth. Switch it on once; both need Android 12.</span></p>
+        <p><span class="de">Zwei Android-Handys in der Nähe schreiben sich über Bluetooth. Einmal einschalten, beide brauchen Android 12 und ein aktuelles BitDM.</span>
+           <span class="en">Two Android phones close together message each other over Bluetooth. Switch it on once; both need Android 12 and an up-to-date BitDM.</span></p>
       </li>
     </ul>
+    <p class="warum-mehr"><a href="what-bitdm-is-good-for.html">
+      <span class="de">Wofür BitDM gut ist, und wofür nicht</span><span class="en">What BitDM is good for, and what it isn't</span></a></p>
   </section>
 
   <!-- ═══════════ Herunterladen ═══════════
@@ -1144,13 +1159,13 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
        Jetzt: das Skript direkt unter dieser Sektion erkennt das Geraet und
        schiebt dessen Karte nach vorn; die erste Karte ist immer die grosse.
        OHNE JAVASCRIPT bleibt die Reihenfolge, wie sie hier steht: Android,
-       Windows, Linux, Browser. iPhone und Mac bekommen die Browser-Karte mit
-       einem Satz dazu, weil es fuer sie keine App gibt.
+       Windows, Mac, Linux, Browser. Das iPhone bekommt die Browser-Karte mit
+       einem Satz dazu.
 
        Die Pruefwerte stehen in <details>: wer pruefen will, klappt sie auf; wer
        nur laden will, sieht zwei Knoepfe und einen Satz.
 
-       BEIM NEUEN RELEASE: Dateinamen, Groessen und Pruefwerte in allen vier
+       BEIM NEUEN RELEASE: Dateinamen, Groessen und Pruefwerte in allen fuenf
        Karten nachziehen. Die Messwerte zu Windows stehen im Kommentar dort.
        Das F-Droid-Verzeichnis bekommt die APK ueber
        secure-messenger/fdroid/verzeichnis/veroeffentlichen.sh; Adresse und
@@ -1171,8 +1186,8 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
             <span class="en"><b>Invite a friend.</b> Send them your link or show them your QR code.</span></li>
       </ol>
       <p class="gut">
-        <span class="de"><b>Gut zu wissen:</b> Keine Anrufe, Gruppen bis 20 Leute. Für iPhone und Mac gibt es BitDM im Browser.</span>
-        <span class="en"><b>Good to know:</b> No calls, groups of up to 20 people. On iPhone and Mac, BitDM runs in the browser.</span>
+        <span class="de"><b>Gut zu wissen:</b> Keine Anrufe, Gruppen bis 20 Leute. Auf dem iPhone läuft BitDM im Browser.</span>
+        <span class="en"><b>Good to know:</b> No calls, groups of up to 20 people. On iPhone, BitDM runs in the browser.</span>
       </p>
     </div>
 
@@ -1381,8 +1396,8 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
           <span class="dl-etikett"><span class="de">gut als Zweitgerät</span><span class="en">good as a second device</span></span>
         </div>
         <p class="dl-meta">
-          <span class="de">Version 2.3.1 · x64 · Installer 14 MB, Zip 18 MB</span>
-          <span class="en">Version 2.3.1 · x64 · installer 14 MB, zip 18 MB</span>
+          <span class="de">Version 2.3.1 · x64 · Installer 15 MB, Zip 18 MB</span>
+          <span class="en">Version 2.3.1 · x64 · installer 15 MB, zip 18 MB</span>
         </p>
         <div class="act">
           <a class="btn btn-primary" href="bitdm-windows-setup-2.3.1.exe" download>
@@ -1439,6 +1454,73 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
               alle Versionen gleich bleibt, braucht unter Windows eine Signatur.</span>
             <span class="en">Each value only fits its own file. On Windows, a value that
               stays the same across versions would need a signature.</span>
+          </p>
+        </details>
+      </article>
+
+      <!-- MAC, seit X.Y.Z. Das Paket haengt nur am Release. DIESE SEITE ERST ONLINE
+           STELLEN, WENN ES DORT LIEGT, sonst fuehrt der Knopf ins Leere. Die Schritte
+           stehen auch in der Textdatei im Paket (app/apple/ZUERST-LESEN.txt).
+           BEI JEDEM RELEASE NEU: Adresse, Groesse, Pruefwert. -->
+      <article class="dl" data-plattform="mac">
+        <div class="dl-kopf">
+          <h3>Mac</h3>
+          <span class="dl-dein-marke"><span class="de">Dein Gerät</span><span class="en">Your device</span></span>
+          <span class="dl-etikett"><span class="de">zum Ausprobieren</span><span class="en">to try out</span></span>
+        </div>
+        <p class="dl-meta">
+          <span class="de">Version X.Y.Z · ab macOS 12 · Apple-Chip und Intel · dmg MAC_MB MB</span>
+          <span class="en">Version X.Y.Z · macOS 12 or newer · Apple silicon and Intel · dmg MAC_MB MB</span>
+        </p>
+        <div class="act">
+          <a class="btn btn-primary" href="https://github.com/Henner4746/BitDM/releases/download/vX.Y.Z/BitDM-X.Y.Z-mac.dmg">
+            <span class="de">Paket herunterladen</span><span class="en">Download package</span>
+          </a>
+        </div>
+        <div class="dl-hilfe">
+          <p class="de"><b>Beim ersten Öffnen warnt macOS.</b> Das Paket ist nicht von Apple
+            geprüft. Apple prüft nur Programme von Entwicklern, die dafür 99&nbsp;Dollar im Jahr
+            zahlen, und das tut BitDM nicht. Ob deine Datei echt ist, zeigt der Prüfwert unten.</p>
+          <ol class="de">
+            <li>Öffne die Datei und zieh BitDM in den Ordner „Programme“.</li>
+            <li>Öffne BitDM dort. Klick in der Warnung auf „Fertig“, nicht auf „In den Papierkorb legen“.</li>
+            <li>Öffne Systemeinstellungen › Datenschutz &amp; Sicherheit. Ganz unten steht BitDM,
+              daneben „Dennoch öffnen“. Klick darauf und bestätige mit deinem Mac-Passwort.</li>
+          </ol>
+          <p class="de">Danach startet BitDM normal.</p>
+          <p class="en"><b>macOS shows a warning the first time.</b> Apple has not checked this
+            package. It only checks software from developers who pay 99&nbsp;dollars a year for
+            it, and BitDM doesn't. The check value below tells you whether your file is genuine.</p>
+          <ol class="en">
+            <li>Open the file and drag BitDM into the “Applications” folder.</li>
+            <li>Open BitDM there. In the warning, click “Done”, not “Move to Trash”.</li>
+            <li>Open System Settings › Privacy &amp; Security. BitDM is listed at the bottom, with
+              an “Open Anyway” button. Click it and confirm with your Mac password.</li>
+          </ol>
+          <p class="en">After that, BitDM starts normally.</p>
+        </div>
+        <p class="dl-text">
+          <span class="de">Bluetooth und Sicherheitsschlüssel gehen am Mac nicht. Das Thema
+            „Liquid Glass“ gibt es ab macOS&nbsp;26. Getestet haben wir BitDM bisher nur auf
+            einem Mac mit Apple-Chip und macOS&nbsp;27. Sprachnachrichten aufnehmen, QR-Codes
+            scannen und Touch ID sind eingebaut, hat dort aber noch niemand ausprobiert.</span>
+          <span class="en">Bluetooth and security keys don't work on the Mac. The “Liquid Glass”
+            theme needs macOS&nbsp;26 or newer. So far we've only tested BitDM on one Mac with
+            Apple silicon and macOS&nbsp;27. Recording voice messages, scanning QR codes and
+            Touch ID are built in, but nobody has tried them there yet.</span>
+        </p>
+        <details class="pruef-auf">
+          <summary><span class="de">Prüfwerte</span><span class="en">Check values</span></summary>
+          <dl class="pruef">
+            <dt>dmg</dt>
+            <dd><code>MAC_SHA256</code>
+              <code class="befehl">shasum -a 256 BitDM-X.Y.Z-mac.dmg</code></dd>
+          </dl>
+          <p class="hint">
+            <span class="de">Derselbe Wert steht neben der Datei auf der
+              <a href="https://github.com/Henner4746/BitDM/releases/tag/vX.Y.Z" rel="noopener">GitHub-Seite zu X.Y.Z</a>.</span>
+            <span class="en">The same value is next to the file on the
+              <a href="https://github.com/Henner4746/BitDM/releases/tag/vX.Y.Z" rel="noopener">GitHub page for X.Y.Z</a>.</span>
           </p>
         </details>
       </article>
@@ -1503,8 +1585,8 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
 
       <!-- WEB-APP unter /app/: derselbe Quellcode als Browser-Bau, nichts von
            Dritten. Die Grenzen im Text stimmen mit sqlite_zugang.dart ueberein
-           (dauerhaft nur mit App-Passwort). Fuer iPhone und Mac ist das die
-           einzige Fassung; die Saetze mit data-fuer erscheinen nur dort. -->
+           (dauerhaft nur mit App-Passwort). Fuer das iPhone ist das der
+           empfohlene Weg; die Saetze mit data-fuer erscheinen nur dort. -->
       <article class="dl" data-plattform="web">
         <div class="dl-kopf">
           <h3><span class="de">Im Browser</span><span class="en">In the browser</span></h3>
@@ -1522,7 +1604,7 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
                Knopf: von dieser Seite aus landete nicht BitDM, sondern die
                Webseite auf dem Home-Bildschirm (nur /app/ hat ein Manifest).
                Das App-Passwort, weil ohne eines auch dort nichts bleibt. -->
-          <span class="de">Für das iPhone gibt es keine App, aber BitDM läuft in Safari.
+          <span class="de">Auf dem iPhone ist BitDM in Safari der einfachste Weg.
             <b>Lege es auf den Home-Bildschirm, bevor du es einrichtest:</b> Tippe
             hier auf „Im Browser öffnen“, dann in Safari auf „Teilen“ und „Zum
             Home-Bildschirm“. Öffne BitDM ab dann über das neue Symbol und lege
@@ -1530,7 +1612,7 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
             Nachrichten gelöscht werden, wenn du BitDM eine Woche lang nicht
             öffnest. Die ID holst du mit den zwölf Wörtern zurück, die
             Nachrichten nicht.</span>
-          <span class="en">There is no iPhone app, but BitDM runs in Safari.
+          <span class="en">On iPhone, BitDM in Safari is the easiest way.
             <b>Add it to the Home Screen before you set it up:</b> tap “Open in
             the browser” here, then “Share” and “Add to Home Screen” in Safari.
             From then on, open BitDM with the new icon and set an app password
@@ -1539,11 +1621,11 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
             but not the messages.</span>
         </p>
         <p class="dl-text dl-nur" data-fuer="mac">
-          <span class="de">Für den Mac gibt es keine App, aber BitDM läuft im
+          <span class="de">BitDM läuft auf dem Mac auch ohne Installation im
             Browser. In Safari kann deine ID samt Nachrichten verschwinden, wenn
             du BitDM eine Woche lang nicht öffnest. Notiere die zwölf Wörter;
             sie bringen die ID zurück, die Nachrichten nicht.</span>
-          <span class="en">There is no Mac app, but BitDM runs in the browser. In
+          <span class="en">On the Mac, BitDM also runs in the browser, with nothing to install. In
             Safari your ID and messages can disappear if you don't open BitDM for
             a week. Write down the twelve words; they bring the ID back, but not
             the messages.</span>
@@ -1554,14 +1636,32 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
           </a>
         </div>
         <p class="dl-text">
-          <span class="de">Nachrichten, Gruppen und Kontakte gehen, Anhänge,
+          <span class="de">Nachrichten, Gruppen, Fotos und Dateien gehen,
             Sprachnachrichten und der Nahbereich nicht. Nachrichten kommen nur an,
             solange der Tab offen ist. Ohne App-Passwort ist deine ID nach dem Neuladen weg,
-            und du holst sie mit den zwölf Wörtern zurück.</span>
-          <span class="en">Messages, groups and contacts work; attachments, voice
+            und du holst sie mit den zwölf Wörtern zurück. Auf Wunsch sagt dir dein Browser
+            auch bei geschlossenem BitDM, dass vielleicht eine Nachricht wartet.
+            <a href="privacy.html#push">Was Apple, Google oder Mozilla dabei sehen</a>.</span>
+          <span class="en">Messages, groups, photos and files work; voice
             messages and nearby mode don't. Messages only arrive while the tab
             is open. Without an app password your ID is gone after a reload,
-            and you'll need the twelve words again.</span>
+            and you'll need the twelve words again. If you want, your browser tells you
+            that a message may be waiting even while BitDM is closed.
+            <a href="privacy.html#push">What Apple, Google or Mozilla see when it does</a>.</span>
+        </p>
+        <!-- IPHONE-APP: nur, wenn bitdm.net/iphone/ online ist. "Auf keinem echten iPhone"
+             bleibt stehen, solange es stimmt. -->
+        <p class="dl-text">
+          <span class="de"><b>iPhone (Testversion, über SideStore).</b> Nur für Leute, die gern
+            basteln: mehrere Schritte, alle 7&nbsp;Tage erneuern, keine Benachrichtigungen. Wir
+            haben sie auf keinem echten iPhone ausprobiert, und bei SideStore scheitert zurzeit
+            oft schon die Anmeldung. Einfacher ist BitDM im Browser.
+            <a href="/iphone/">Zur Anleitung</a>.</span>
+          <span class="en"><b>iPhone (test version, via SideStore).</b> For tinkerers only:
+            several steps, a refresh every 7&nbsp;days, no notifications. We haven't tried it on a
+            real iPhone, and at the moment signing in to SideStore often fails.
+            BitDM in the browser is easier.
+            <a href="/iphone/">Go to the guide</a>.</span>
         </p>
       </article>
 
@@ -1587,8 +1687,8 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
     </p>
 
     <p class="dl-fehlt">
-      <span class="de">Kein Google Play, keine App für iPhone oder Mac.</span>
-      <span class="en">No Google Play, no app for iPhone or Mac.</span>
+      <span class="de">Kein Google Play, kein App Store.</span>
+      <span class="en">No Google Play, no App Store.</span>
     </p>
 
     <!-- KEIN FORMULAR MEHR (seit 22.12.2026). Bis dahin stand hier ein Feld fuer
@@ -1599,11 +1699,13 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
     <div class="dl-bescheid" id="bescheid">
       <h3><span class="de">Bescheid sagen</span><span class="en">Notify me</span></h3>
       <p>
-        <span class="de">Du willst wissen, wann eine neue Version da ist? Schreib
-          uns kurz, dann sagen wir dir Bescheid. Eine Liste auf einem Server führen
+        <span class="de">BitDM sagt dir selbst, wenn es eine neue Version gibt. Ab
+          Version 3.0.0 kann es sie auch laden; eingerichtet wird sie nie ungefragt.
+          Du willst lieber eine Mail? Schreib uns kurz. Eine Liste auf einem Server führen
           wir nicht; deine Adresse liegt nur in unserem Postfach.</span>
-        <span class="en">Want to know when there's a new version? Drop us a line
-          and we'll let you know. We don't keep a list on a server; your address only
+        <span class="en">BitDM tells you when there's a new version. From version 3.0.0
+          on it can download it too, and it never installs one without asking. Prefer an
+          e-mail? Drop us a line. We don't keep a list on a server; your address only
           sits in our mailbox.</span>
       </p>
       <!--email_off--><a class="btn btn-primary de" href="mailto:kontakt@bitdm.net?subject=BitDM%3A%20neue%20Versionen&amp;body=Bitte%20gebt%20mir%20Bescheid%2C%20wenn%20eine%20neue%20Version%20da%20ist.">Mail öffnen</a><a class="btn btn-primary en" href="mailto:kontakt@bitdm.net?subject=BitDM%3A%20new%20versions&amp;body=Please%20let%20me%20know%20when%20there%20is%20a%20new%20version.">Open mail</a><!--/email_off-->
@@ -1860,22 +1962,27 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
         markiert, wie im Chat oben.</p>
       <!-- AB WERK AUS: naheAn = false in app/lib/core/models.dart. -->
       <p class="de"><strong>Schaltet es vorher ein</strong>, auf beiden Telefonen:
-        Einstellungen, „Bluetooth benutzen“. Beide brauchen Android 12 und
-        Bluetooth 5, und ihr müsst schon Kontakte sein.</p>
+        Einstellungen › Verbindung, „Bluetooth benutzen“. Beide brauchen
+        Android 12, Bluetooth 5 und ein aktuelles BitDM, und ihr müsst schon
+        Kontakte sein.</p>
       <p class="en">If two phones are close together, BitDM finds the other over
         Bluetooth and sends the message directly, without Wi-Fi, mobile data or a
         data centre. Those messages are labelled <strong>Direct</strong>, as in
         the chat at the top.</p>
       <p class="en"><strong>Switch it on first</strong>, on both phones:
-        Settings, “Use Bluetooth”. Both need Android 12 and Bluetooth 5, and you
-        have to be contacts already.</p>
+        Settings › Connection, “Use Bluetooth”. Both need Android 12, Bluetooth 5
+        and an up-to-date BitDM, and you have to be contacts already.</p>
     </div>
 
     <div class="fact">
       <p class="de">Gemessen am 29. Juli 2026 mit zwei Geräten, beide im
-        Flugmodus für Daten: <strong>325 Byte in 1,35 Sekunden</strong>.</p>
+        Flugmodus für Daten: <strong>325 Byte in 1,35 Sekunden</strong>. Der
+        Funk ist seitdem neu gebaut und auf zwei echten Handys noch nicht
+        nachgemessen.</p>
       <p class="en">Measured on 29 July 2026 with two devices, both with data
-        switched off: <strong>325 bytes in 1.35 seconds</strong>.</p>
+        switched off: <strong>325 bytes in 1.35 seconds</strong>. The radio part
+        has been rebuilt since and hasn't been measured again on two real
+        phones yet.</p>
     </div>
 
     <p>
@@ -1914,10 +2021,10 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
              data-en-alt="The nearby settings: two switches and a box that
                   says what currently applies.">
         <figcaption>
-          <span class="de">Es gibt zwei Schalter, und wenn einer allein nichts
-            bewirkt, sagt die App das.</span>
-          <span class="en">There are two switches; if one does nothing on its own,
-            the app says so.</span>
+          <span class="de">Zwei Schalter legen den Weg fest, und wenn einer
+            allein nichts bewirkt, sagt die App das.</span>
+          <span class="en">Two switches decide the route; if one does nothing on
+            its own, the app says so.</span>
         </figcaption>
       </figure>
       <figure>
@@ -2263,7 +2370,8 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
          4 Drei Sperren    — dieselbe Zeile, plus Kanal bitdm/schluesselfach
                              (core/lock/geraete_fach.dart:82) und bitdm/usb_hid
                              (core/fido/usb_hid_geraet.dart:39)
-         5 Push            — main.dart:3791, Takt '-2' nur wenn _nurAufAndroid
+         5 Push            — main.dart:3791, Takt '-2' nur wenn _nurAufAndroid;
+                             im Browser core/web_push.dart
          6 Nahbereich      — main.dart:3837 `if (_nurAufAndroid)`, Kanal
                              bitdm/nahfunk (core/nah/funk.dart:166)
          7 QR scannen      — main.dart:2888, Knopf nur wenn _nurAufAndroid
@@ -2278,21 +2386,21 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
       <li class="yes"><span class="what de">Verschlüsselte Datenbank auf der Platte</span><span class="what en">Encrypted database on disk</span><span class="verdict de">auch am PC</span><span class="verdict en">on the PC too</span></li>
       <li class="yes"><span class="what de">App-Passwort als Sperre</span><span class="what en">App password as a lock</span><span class="verdict de">auch am PC</span><span class="verdict en">on the PC too</span></li>
       <li class="yes"><span class="what de">Anhänge aussuchen, schicken und öffnen</span><span class="what en">Choosing, sending and opening attachments</span><span class="verdict de">auch am PC</span><span class="verdict en">on the PC too</span></li>
-      <!-- Kanal bitdm/sprache gibt es nur in Kotlin (docs/FUNKTIONSVERGLEICH.md). -->
-      <li class="no"><span class="what de">Sprachnachrichten</span><span class="what en">Voice messages</span><span class="verdict de">nur Android</span><span class="verdict en">Android only</span></li>
-      <li class="no"><span class="what de">Fingerabdruck, Gerätesperre, Sicherheitsschlüssel</span><span class="what en">Fingerprint, device lock, security key</span><span class="verdict de">nur Android</span><span class="verdict en">Android only</span></li>
-      <li class="no"><span class="what de">Push als Weckdienst</span><span class="what en">Push as a wake-up service</span><span class="verdict de">nur Android</span><span class="verdict en">Android only</span></li>
+      <!-- Sprache, Kamera und Touch ID am Mac seit X.Y.Z (docs/APPLE.md). -->
+      <li class="no"><span class="what de">Sprachnachrichten</span><span class="what en">Voice messages</span><span class="verdict de">Android, Mac (noch nicht ausprobiert)</span><span class="verdict en">Android, Mac (not tried yet)</span></li>
+      <li class="no"><span class="what de">Fingerabdruck, Gerätesperre, Sicherheitsschlüssel</span><span class="what en">Fingerprint, device lock, security key</span><span class="verdict de">Android, am Mac Touch ID (noch nicht ausprobiert)</span><span class="verdict en">Android, Touch ID on Mac (not tried yet)</span></li>
+      <li class="no"><span class="what de">Push als Weckdienst</span><span class="what en">Push as a wake-up service</span><span class="verdict de">Android, Browser</span><span class="verdict en">Android, browser</span></li>
       <li class="no"><span class="what de">Nahbereich über Bluetooth</span><span class="what en">Nearby exchange over Bluetooth</span><span class="verdict de">nur Android</span><span class="verdict en">Android only</span></li>
-      <li class="no"><span class="what de">Einen QR-Code scannen</span><span class="what en">Scanning a QR code</span><span class="verdict de">nur Android</span><span class="verdict en">Android only</span></li>
+      <li class="no"><span class="what de">Einen QR-Code scannen</span><span class="what en">Scanning a QR code</span><span class="verdict de">Android, Mac (noch nicht ausprobiert)</span><span class="verdict en">Android, Mac (not tried yet)</span></li>
     </ul>
 
     <p class="hint">
       <span class="de">Am PC bleibt die Verbindung offen, solange die App läuft und nicht gesperrt ist,
         also braucht es dort weder Push noch einen Weckdienst von außen. Im
-        Browser ist der Anhangknopf ausgegraut und sagt, warum.</span>
+        Browser speicherst du Anhänge als Download, öffnen kann BitDM sie dort nicht.</span>
       <span class="en">On the PC the connection stays open while the app is unlocked and
         running, so it doesn't need push or any outside wake-up. In the browser
-        the attach button is greyed out and says why.</span>
+        you save attachments as downloads; BitDM can't open them there.</span>
     </p>
   </section>
 
@@ -2325,8 +2433,8 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
         <!-- SEIT 2.0.0 (18.10.2026) lassen sich Geraete abmelden: signierte
              Geraeteliste, ein weiteres Geraet braucht Woerter UND Code
              (docs/GERAETEABMELDUNG.md). -->
-        <dd><span class="de">Bis zu fünf Geräte je Identität. Ein weiteres Gerät braucht die zwölf Wörter und einen Code von einem vorhandenen; abmelden geht unter Einstellungen › Geräte. Wer die zwölf Wörter kennt, kann allerdings alle Geräte abmelden und übernehmen.</span>
-            <span class="en">Up to five devices per identity. Adding another one takes the twelve words plus a code from a device you already have; you sign devices out under Settings › Devices. Anyone who knows your twelve words can sign out all your devices and take over, though.</span></dd>
+        <dd><span class="de">Bis zu fünf Geräte je Identität. Ein weiteres Gerät braucht die zwölf Wörter und einen Code von einem vorhandenen; abmelden geht unter Einstellungen › Identität &amp; Geräte. Wer die zwölf Wörter kennt, kann allerdings alle Geräte abmelden und übernehmen.</span>
+            <span class="en">Up to five devices per identity. Adding another one takes the twelve words plus a code from a device you already have; you sign devices out under Settings › Identity &amp; devices. Anyone who knows your twelve words can sign out all your devices and take over, though.</span></dd>
       </div>
       <div class="plate-row">
         <dt><span class="de">Umfang</span><span class="en">Scope</span></dt>
@@ -2343,8 +2451,8 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
         <!-- "KEINE GRUPPEN" STIMMTE BIS 1.6.0. Seit dem 25.09.2026 gibt es
              Gruppen bis 20 Mitglieder (docs/FUNKTIONSVERGLEICH.md) und
              Sprachnachrichten auf Android; Anrufe weiterhin nicht. -->
-        <dd><span class="de">Einzelchats und Gruppen bis 20, mit Text, Anhängen bis 5 GB und auf Android Sprachnachrichten. Keine Anrufe.</span>
-            <span class="en">One-to-one chats and groups of up to 20, with text, attachments up to 5 GB and, on Android, voice messages. No calls.</span></dd>
+        <dd><span class="de">Einzelchats und Gruppen bis 20, mit Text, Anhängen bis 5 GB und auf Android und am Mac Sprachnachrichten. Keine Anrufe.</span>
+            <span class="en">One-to-one chats and groups of up to 20, with text, attachments up to 5 GB and, on Android and Mac, voice messages. No calls.</span></dd>
       </div>
       <!-- SEIT 1.7.0, HEIC/AVIF/Video seit 1.8.0 (25.09.2026). Belegt durch app/test/anhang/metadaten_test.dart:
            echte Bilder mit GPS, Hersteller, Modell, Zeit und Kommentar; danach
@@ -2486,13 +2594,13 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
       </details>
       <details class="faq-item">
         <summary><span class="de">Funktioniert BitDM ohne Internet?</span><span class="en">Does BitDM work without internet?</span></summary>
-        <p class="de">Ja, zwischen Android-Telefonen in der Nähe über Bluetooth. Schaltet es vorher auf beiden ein: Einstellungen, „Bluetooth benutzen“. Beide brauchen Android 12 oder neuer. Mit „Nur in der Nähe“ laufen Nachrichten über keinen Server mehr.</p>
-        <p class="en">Yes, between nearby Android phones over Bluetooth. Switch it on first on both: Settings, “Use Bluetooth”. Both need Android 12 or newer. With “Nearby only” turned on, messages no longer go through any server.</p>
+        <p class="de">Ja, zwischen Android-Telefonen in der Nähe über Bluetooth. Schaltet es vorher auf beiden ein: Einstellungen › Verbindung, „Bluetooth benutzen“. Beide brauchen Android 12 oder neuer und ein aktuelles BitDM. Mit „Nur in der Nähe“ laufen Nachrichten über keinen Server mehr.</p>
+        <p class="en">Yes, between nearby Android phones over Bluetooth. Switch it on first on both: Settings › Connection, “Use Bluetooth”. Both need Android 12 or newer and an up-to-date BitDM. With “Nearby only” turned on, messages no longer go through any server.</p>
       </details>
       <details class="faq-item">
         <summary><span class="de">Auf welchen Geräten läuft BitDM?</span><span class="en">Which devices does BitDM run on?</span></summary>
-        <p class="de">Android, Windows, Linux und im Browser unter bitdm.net/app. Für iPhone und Mac gibt es noch keine Version.</p>
-        <p class="en">Android, Windows, Linux and in the browser at bitdm.net/app. There's no iPhone or Mac version yet.</p>
+        <p class="de">Android, Windows, Linux, Mac (ab macOS 12) und im Browser unter bitdm.net/app. Auf dem iPhone ist der Browser der empfohlene Weg; dazu gibt es eine Testversion über SideStore.</p>
+        <p class="en">Android, Windows, Linux, Mac (macOS 12 or newer) and in the browser at bitdm.net/app. On iPhone, the browser is the recommended way; there's also a test version via SideStore.</p>
       </details>
       <details class="faq-item">
         <summary><span class="de">Was passiert, wenn mein Telefon weg ist?</span><span class="en">What happens if I lose my phone?</span></summary>
@@ -2556,6 +2664,8 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
     <div class="foot-col">
       <!-- Ratgeber seit 14.10.2026: je eine Suchfrage, die Leute so eintippen. -->
       <span class="screen de">Ratgeber</span><span class="screen en">Guides</span>
+      <a href="what-bitdm-is-good-for.html">
+        <span class="de">Wofür BitDM gut ist</span><span class="en">What BitDM is good for</span></a>
       <a href="messenger-without-phone-number.html">
         <span class="de">Ohne Telefonnummer</span><span class="en">Without a phone number</span></a>
       <a href="messaging-without-internet-bluetooth.html">
@@ -2938,15 +3048,15 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
   }
 
   var seitenlauf = null;
-  var laufend = [];   // Texte des laufenden Durchgangs
+  var laufendeTexte = [];   // Texte des laufenden Durchgangs
 
   function rattereSeite(){
     /* ZUERST DEN ALTEN LAUF ZU ENDE SCHREIBEN. Wer in der ersten Sekunde ein
        zweites Mal umschaltete, bekam sonst die halb verwuerfelten Zeichen als
        neuen "Originaltext" eingesammelt, und die Seite blieb Kauderwelsch,
        bis man sie neu lud (22.12.2026). */
-    laufend.forEach(function(p){ p.knoten.nodeValue = p.ziel; });
-    laufend = [];
+    laufendeTexte.forEach(function(p){ p.knoten.nodeValue = p.ziel; });
+    laufendeTexte = [];
     seitenlauf = null;
     if (reduziert()) return;
 
@@ -2978,7 +3088,7 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
       }
     }
     if (!posten.length) return;
-    laufend = posten;
+    laufendeTexte = posten;
 
     /* Ein neuer Lauf loest den alten ab, statt sich darueberzulegen. */
     var dieser = {};
@@ -3013,7 +3123,7 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
       if (offen > 0) requestAnimationFrame(bild);
       else {
         seitenlauf = null;
-        laufend = [];
+        laufendeTexte = [];
         /* Zum Schluss ausdruecklich den Originaltext zurueckschreiben.
            Die Schleife oben setzt ihn zwar auch — aber wer sie je anfasst,
            soll den Endzustand nicht aus Versehen verlieren. */

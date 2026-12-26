@@ -198,6 +198,8 @@ footer a{color:var(--muted)}
   *,*::before,*::after{animation-duration:.01ms!important; transition-duration:.01ms!important}
 }
 </style>
+<!-- Ohne JavaScript kann der Sprachumschalter nichts tun. -->
+<noscript><style>.toggle{display:none!important}</style></noscript>
 </head>
 
 <body>
@@ -233,8 +235,8 @@ footer a{color:var(--muted)}
   <section>
     <h2><span class="de">Worin sie sich unterscheiden</span><span class="en">Where they differ</span></h2>
     <div class="headline-claim">
-      <p class="de">Verschlüsselt sind alle sechs; sie unterscheiden sich darin, <strong>was du hergibst</strong>. BitDM will keine Telefonnummer und auch keine andere Kennung. Ohne Internet läuft es zwischen Android-Handys über Bluetooth weiter, wenn ihr es vorher einschaltet. Den Server kannst du selbst betreiben, wenn du die App dafür selbst baust.</p>
-      <p class="en">All six encrypt; they differ in <strong>what you have to hand over</strong>. BitDM doesn't want a phone number or any other identifier. With no internet it carries on between Android phones over Bluetooth, if you switch that on beforehand. You can run the server yourself, if you build the app for it.</p>
+      <p class="de">Verschlüsselt sind alle sechs; sie unterscheiden sich darin, <strong>was du hergibst</strong>. BitDM will keine Telefonnummer und auch keine andere Kennung. Ohne Internet läuft es zwischen Android-Handys in der Nähe über Bluetooth weiter, wenn ihr es vorher einschaltet und beide ein aktuelles BitDM habt. Den Server kannst du selbst betreiben, wenn du die App dafür selbst baust.</p>
+      <p class="en">All six encrypt; they differ in <strong>what you have to hand over</strong>. BitDM doesn't want a phone number or any other identifier. With no internet it carries on between nearby Android phones over Bluetooth, if you switch that on beforehand and both have an up-to-date BitDM. You can run the server yourself, if you build the app for it.</p>
     </div>
     <p class="tbl-tipp"><span class="de">Zum Vergleichen die Tabelle seitlich schieben.</span><span class="en">Swipe the table sideways to compare.</span></p>
     <div class="tbl-scroll" role="region" tabindex="0" aria-label="Vergleichstabelle / Comparison table">
@@ -336,7 +338,7 @@ footer a{color:var(--muted)}
           </tr>
           <tr>
             <th scope="row"><span class="de">App fürs iPhone</span><span class="en">iPhone app</span></th>
-            <td class="col-bdm"><span class="de">Nein, nur <a href="/app/">im Browser</a></span><span class="en">No, only <a href="/app/">in the browser</a></span></td>
+            <td class="col-bdm"><span class="de">Nur eine <a href="/iphone/">Testversion</a>, sonst <a href="/app/">im Browser</a></span><span class="en">Only a <a href="/iphone/">test version</a>, otherwise <a href="/app/">in the browser</a></span></td>
             <td><span class="de">Ja</span><span class="en">Yes</span></td>
             <td><span class="de">Ja</span><span class="en">Yes</span></td>
             <td><span class="de">Ja</span><span class="en">Yes</span></td>
@@ -355,8 +357,8 @@ footer a{color:var(--muted)}
         </tbody>
       </table>
     </div>
-    <p class="de">Briar läuft ebenfalls offline und fehlt nur, damit die Tabelle kurz bleibt. Für iPhone und Mac gibt es BitDM nur im Browser, und ein unabhängiges Sicherheitsaudit steht noch aus.</p>
-    <p class="en">Briar works offline too and is left out only to keep the table short. On iPhone and Mac, BitDM only runs in the browser, and there's been no independent security audit so far.</p>
+    <p class="de">Briar läuft ebenfalls offline und fehlt nur, damit die Tabelle kurz bleibt. Auf dem iPhone läuft BitDM am besten im Browser, die App dort ist nur eine Testversion. Ein unabhängiges Sicherheitsaudit steht noch aus.</p>
+    <p class="en">Briar works offline too and is left out only to keep the table short. On iPhone, BitDM works best in the browser; the app there is only a test version. There's been no independent security audit so far.</p>
   </section>
 
   <section>
@@ -403,8 +405,8 @@ footer a{color:var(--muted)}
        muss sie erst auf den Home-Bildschirm, und das steht dort. -->
   <section class="probier">
     <h2><span class="de">BitDM ausprobieren</span><span class="en">Try BitDM</span></h2>
-    <p class="de">Kostenlos, ohne Nummer und ohne Konto. Für Android, Windows und Linux, auf iPhone und Mac im Browser.</p>
-    <p class="en">Free, no number, no account. For Android, Windows and Linux; on iPhone and Mac it runs in the browser.</p>
+    <p class="de">Kostenlos, ohne Nummer und ohne Konto. Für Android, Windows, Linux und Mac, auf dem iPhone im Browser.</p>
+    <p class="en">Free, no number, no account. For Android, Windows, Linux and Mac; on iPhone it runs in the browser.</p>
     <div class="probier-knoepfe">
       <a class="knopf knopf-voll" href="/#download"><span class="de">Herunterladen</span><span class="en">Download</span></a>
       <a class="knopf" href="/#schritte"><span class="de">So geht es</span><span class="en">How it works</span></a>

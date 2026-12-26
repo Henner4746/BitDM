@@ -45,9 +45,10 @@ const String journalModus = 'WAL';
 
 /// Entfernt die Datenbankdateien. Genau die Schleife, die vorher in
 /// `RealMessengerCore.wipeEverything` stand — sie ist nur hierher gewandert,
-/// weil es im Browser keine Dateien gibt.
-Future<void> loescheDatenbank(String pfad) async {
-  for (final endung in const ['', '-wal', '-shm']) {
+/// weil es im Browser keine Dateien gibt. Immer `true`: was hier liegen bleibt, holt
+/// der Vermerk des Kerns nach (`RealMessengerCore._vermerkeLoeschen`).
+Future<bool> loescheDatenbank(String pfad) async {
+  for (final endung in const ['', '-wal', '-shm', _abgemeldet]) {
     final f = File('$pfad$endung');
     try {
       if (f.existsSync()) f.deleteSync();
@@ -56,11 +57,28 @@ Future<void> loescheDatenbank(String pfad) async {
       // wertlos. Kein Grund, den Loeschvorgang deswegen abzubrechen.
     }
   }
+  return true;
 }
 
 /// Hier fragt der Kern die Datei selbst (`RealMessengerCore.alteDatenDa`). Das
 /// Gegenstueck im Browser sieht in IndexedDB nach.
 Future<bool> datenbankVorhanden(String pfad) async => File(pfad).existsSync();
+
+/// Ein leerer Vermerk NEBEN der Datenbank, denn hinein kommt ohne die Woerter
+/// niemand mehr: dieses Geraet wurde abgemeldet. Er verschwindet mit ihr.
+Future<void> merkeAbgemeldet(String pfad, bool ja) async {
+  final f = File('$pfad$_abgemeldet');
+  if (ja) {
+    f.writeAsStringSync('');
+  } else if (f.existsSync()) {
+    f.deleteSync();
+  }
+}
+
+Future<bool> istAlsAbgemeldetVermerkt(String pfad) async =>
+    File('$pfad$_abgemeldet').existsSync();
+
+const String _abgemeldet = '-abgemeldet';
 
 /// Hier gibt es nichts zu holen, SQLite steckt in der App.
 Future<void> sqliteVorladen() async {}
@@ -73,6 +91,10 @@ Future<void> datenbankFestschreiben() async {}
 /// leere Funktion, damit Senden und Bestaetigen hier keinen Umlauf der
 /// Ereignisschleife mehr brauchen als bisher.
 Future<bool> Function()? get bisAllesFest => null;
+
+/// Gibt es hier nicht: ein volles Geraet meldet SQLite beim COMMIT.
+bool get speicherKlemmt => false;
+Stream<bool> get speicherKlemmen => const Stream.empty();
 
 /// Auf dem Geraet liegt die Entropie im Schluesselspeicher und ueberlebt den
 /// Neustart; eine Datenbank ohne Schluessel entsteht hier nicht im Normalfall.

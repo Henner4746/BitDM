@@ -233,6 +233,23 @@ extension _Tastatur on _HomeState {
   /// Liegt nichts ueber dieser Seite?
   bool get _homeObenauf => ModalRoute.of(context)?.isCurrent ?? true;
 
+  /// Einstellungen oder Hilfe, gewaehlt in der Menueleiste des Macs. Dieselben Regeln wie
+  /// bei den Kuerzeln: nicht gesperrt, nicht in der Einrichtung, und nicht, solange etwas
+  /// darueber liegt, das eine Antwort will.
+  void _ausDemMenue(String seite) {
+    if (!mounted || !st.bereit || st.gesperrt || !_homeObenauf || !_hierGiltEinKuerzel) return;
+    if (screen != seite) go(seite);
+  }
+
+  /// Erst wenn es eine Identitaet und eine Chatliste gibt.
+  bool get _hierGiltEinKuerzel =>
+      (_schreibtischSchirme.contains(schirmArt(screen)) ||
+          const {'add', 'test', 'hilfe', 'nahHilfe'}.contains(screen)) &&
+      enroll == null &&
+      !_teilenSichtbar &&
+      !sheet &&
+      !panic;
+
   /// F1 oder ? oeffnet die Uebersicht der Tastenkuerzel (siehe [_zeigeKuerzel]).
   ///
   ///   * F1 gilt immer, solange die App offen ist.
@@ -283,13 +300,7 @@ extension _Tastatur on _HomeState {
         (defaultTargetPlatform == TargetPlatform.macOS && tasten.isMetaPressed);
     final alt = tasten.isAltPressed;
     if (strg == alt || tasten.isShiftPressed) return null;
-    // Erst wenn es eine Identitaet und eine Chatliste gibt — und nicht, solange
-    // etwas darueber liegt, das eine Antwort will.
-    if (!_schreibtischSchirme.contains(screen) &&
-        !const {'add', 'test', 'hilfe', 'nahHilfe'}.contains(screen)) {
-      return null;
-    }
-    if (enroll != null || _teilenSichtbar || sheet || panic) return null;
+    if (!_hierGiltEinKuerzel) return null;
     if (strg && taste == LogicalKeyboardKey.keyF) return _zurSuche;
     // Am Mac setzt Alt + N beim Schreiben die Tilde (ñ).
     final tilde = alt && defaultTargetPlatform == TargetPlatform.macOS && _tipptInFeld();
@@ -421,9 +432,32 @@ extension _Tastatur on _HomeState {
         case 'chat' when _amRechner && _schreibzeileDa:
           _entwurfFokus.requestFocus();
         default:
-          _tastenFokus.requestFocus();
+          (_haltNachTaste() ?? _tastenFokus).requestFocus();
       }
     });
+  }
+
+  /// EINSTELLUNGEN OHNE MAUS: eine Gruppe mit der Eingabetaste geoeffnet, und Tab geht in ihr
+  /// weiter; zurueck steht man wieder auf ihrer Zeile. Sonst finge Tab jedes Mal vorn in der
+  /// Chatliste an. Nach einem Klick bleibt alles, wie es war.
+  FocusNode? _haltNachTaste() {
+    if (!_perTaste || st.gesperrt) return null;
+    final Key teil;
+    if (screen.startsWith('set-')) {
+      teil = ValueKey('einst-seite-${screen.substring(4)}');
+    } else if (screen == 'set' && _davor.startsWith('set-')) {
+      teil = ValueKey('einst-${_davor.substring(4)}');
+    } else {
+      return null;
+    }
+    FocusNode? erster;
+    for (final n in _tastenFokus.descendants) {
+      if (n is FocusScopeNode || !n.canRequestFocus || n.skipTraversal) continue;
+      var darin = false;
+      n.context?.visitAncestorElements((e) => !(darin = e.widget.key == teil));
+      if (darin && (erster == null || n.rect.top < erster.rect.top)) erster = n;
+    }
+    return erster;
   }
 
   /// Legt Strg+Eingabe auf [tun], solange [kind] den Fokus hat — nur im Fenster.

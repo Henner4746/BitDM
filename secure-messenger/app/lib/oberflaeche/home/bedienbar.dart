@@ -49,6 +49,7 @@ Map<Type, Action<Intent>> _aktivierung(VoidCallback tun) => {
 /// jeder Test, wie er war — im Widget-Test meldet Flutter android.
 class _Bedienbar extends StatefulWidget {
   const _Bedienbar({
+    super.key,
     required this.imFenster,
     required this.bau,
     this.onTap,

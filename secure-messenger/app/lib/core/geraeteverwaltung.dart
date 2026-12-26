@@ -30,6 +30,9 @@ const Duration _beitrittsFrist = Duration(minutes: 10);
 /// Relays).
 const Duration _beitrittsTakt = Duration(seconds: 2);
 
+/// Der Nachweis der eigenen Anfrage, auf die niemand mehr wartet.
+const String _beitrittAufgegeben = 'beitritt_aufgegeben';
+
 /// Wie oft hoechstens die Liste einer Gegenstelle nachgeladen wird, weil
 /// Post von einem unbekannten Geraet kam.
 const Duration _listenNachfrage = Duration(minutes: 1);
@@ -93,7 +96,8 @@ extension Geraeteverwaltung on RealMessengerCore {
   DateTime? get beitrittscodeBis => beitrittscode == null ? null : _hinzufuegeBis;
 
   /// Wann und von welchem Geraet dieses abgemeldet wurde — nur im laufenden
-  /// Prozess (die Woerter, und mit ihnen die Datenbank, sind danach weg).
+  /// Prozess (die Woerter, und mit ihnen die Datenbank, sind danach weg). Dass
+  /// es so war, weiss danach noch [warAbgemeldet].
   ({DateTime zeit, String? von})? get abmeldung => _abmeldung;
 
   /// Die Epoche der eigenen Liste, die der Relay NICHT ausliefert — oder
@@ -163,8 +167,14 @@ extension Geraeteverwaltung on RealMessengerCore {
   void beendeHinzufuegen() {
     _hinzufuegeTakt?.cancel();
     _hinzufuegeTakt = null;
-    final c = _hinzufuegeCode;
-    if (c != null) c.fillRange(0, c.length, 0);
+    final c = _hinzufuegeCode, bis = _hinzufuegeBis;
+    if (c != null) {
+      _abgleich.vergissGeschlossen();
+      if (bis != null) {
+        _abgleich.geschlossen = (code: Uint8List.fromList(c), bis: bis);
+      }
+      c.fillRange(0, c.length, 0);
+    }
     _hinzufuegeCode = null;
     _hinzufuegeBis = null;
     _meldeGeraete();
@@ -194,21 +204,33 @@ extension Geraeteverwaltung on RealMessengerCore {
     );
     code.fillRange(0, code.length, 0);
     await relay.beantrageBeitritt(anfrage);
-    _warteAufAufnahme();
+    _abgleich.wartetAuf = base64.encode(anfrage.nachweis);
+    _warteAufAufnahme(DateTime.now().add(_beitrittsFrist));
   }
 
-  void _warteAufAufnahme() {
-    _beitrittBis = DateTime.now().add(_beitrittsFrist);
+  void _warteAufAufnahme(DateTime bis) {
+    _beitrittBis = bis;
+    _abgleich.codeIstZu = false;
     _setzeListenStand(ListenStand.wartetAufBestaetigung);
     _beitrittsTimer?.cancel();
     _beitrittsTimer = Timer.periodic(
         _beitrittsTakt, (_) => unawaited(_schaueObAufgenommen()));
   }
 
+  /// Ob das Warten endete, weil das andere Geraet den Code nicht mehr zeigt.
+  bool get beitrittscodeIstZu => _abgleich.codeIstZu;
+
+  /// Hoert auf zu warten: abgebrochen oder abgelaufen.
+  ///
+  /// UND MERKT SICH DAS. Die Anfrage liegt weiter beim Relay, und bis 25.12.2026
+  /// nahm BitDM sie bei jedem Start wieder auf ([_fragtSchon]): das Eingabefeld
+  /// war weg, und der Kreisel wartete auf eine Antwort, die nicht mehr kam.
   void brichBeitrittAb() {
     _beitrittsTimer?.cancel();
     _beitrittsTimer = null;
     if (_geraeteStand == ListenStand.wartetAufBestaetigung) {
+      final n = _abgleich.wartetAuf;
+      if (n != null) _setzeMeta(_beitrittAufgegeben, n);
       _setzeListenStand(ListenStand.beitrittNoetig);
     }
   }
@@ -287,7 +309,14 @@ extension Geraeteverwaltung on RealMessengerCore {
 
   Future<bool> _mitRelayMitGeraeten(RelayClient relay) async {
     var roh = await relay.holeGeraeteliste(myId);
-    if (roh == null) {
+    // "KEINE LISTE" LOESCHT KEINE GESEHENE (docs/MEHRGERAETE.md §16.3 Punkt 6).
+    // Neu angelegt wird nur, wenn dieses Geraet noch nie eine kannte. Sonst
+    // gilt unten die gemerkte weiter, und "Geraete verwalten" sagt, dass der
+    // Relay sie nicht ausliefert ([_vergleicheMitRelay]).
+    final gemerkt = _listeVon(myId);
+    if (roh == null && gemerkt != null) {
+      roh = await _reicheListeNach(relay, gemerkt);
+    } else if (roh == null) {
       final angelegt = await _legeListeAn(relay);
       if (angelegt == null) return _ohneListe();
       if (angelegt) return true;
@@ -302,6 +331,13 @@ extension Geraeteverwaltung on RealMessengerCore {
     }
     _vergleicheMitRelay(roh);
     final gs = _eigenerSchluesselOderNull();
+    // DER RELAY STEHT NOCH BEI EINER AELTEREN FASSUNG, etwa ein Ersatz mit dem
+    // Stand von vorhin. Ein Geraet, das seither dazukam, liesse er nicht herein.
+    // Also bekommt er die gemerkte; er nimmt sie, wenn sie seine naechste ist.
+    if (_relayVerschweigt != null && roh != null) {
+      final danach = await _reicheListeNach(relay, liste);
+      if (danach != null) _vergleicheMitRelay(danach);
+    }
     if (gs != null && liste.enthaelt(geraetId, gs)) {
       _wirdMitglied(liste);
       relay.geraeteSchluessel = await _gibGeraeteschluessel();
@@ -322,6 +358,39 @@ extension Geraeteverwaltung on RealMessengerCore {
     _abgewiesen = true;
     return false;
   }
+
+  /// Der Relay kennt die gemerkte Liste [gemerkt] nicht (neue Datenbank, ein
+  /// anderer Relay): er bekommt sie wieder, Zeichen fuer Zeichen dieselbe —
+  /// auch eine spaetere als Fassung 1 (§8.3). Ein aelterer Relay nimmt nur
+  /// Fassung 1; dann gilt die gemerkte, und "Geraete verwalten" warnt.
+  /// Rueckgabe: was er danach ausliefert, oder null.
+  Future<Map<String, Object?>?> _reicheListeNach(
+      RelayClient relay, Geraeteliste gemerkt) async {
+    final gs = _eigenerSchluesselOderNull();
+    if (gs == null || !gemerkt.enthaelt(geraetId, gs)) return null;
+    // Von einem Geraet unterschrieben, das sich damit selbst abmeldete: ohne
+    // die Fassung davor kann der Relay sie nicht pruefen und nimmt sie nicht.
+    if (gemerkt.schluesselVon(gemerkt.unterzeichner) == null) return null;
+    try {
+      await relay.setzeGeraeteliste(gemerkt);
+    } on RelayException {
+      // Kennt er keine Listen, nimmt er sie nicht oder war jemand schneller:
+      // die gemerkte gilt.
+      return null;
+    }
+    _meldeSchluesselNeuAn();
+    return relay.holeGeraeteliste(myId);
+  }
+
+  /// Beim naechsten Verbinden (oder gleich, wenn es gerade laeuft) die
+  /// Schluessel neu hinterlegen: den Geraetenachweis am signierten Prekey
+  /// speichert der Relay nur, solange er eine Liste hat (§12.5 a). Meldete
+  /// sich dieses Geraet dort ohne Liste an, fehlt er.
+  ///
+  /// NUR DIESER EINE VERMERK, nicht [_vergissAnmeldung]: welche
+  /// Einmalschluessel der Relay schon hatte, muss stehen bleiben — er gab sie
+  /// sonst ein zweites Mal aus.
+  void _meldeSchluesselNeuAn() => _loescheMeta('relay_prekey_count');
 
   /// Ohne Geraeteliste (alter Relay, Attrappe): alles wie vorher.
   bool _ohneListe() {
@@ -365,9 +434,12 @@ extension Geraeteverwaltung on RealMessengerCore {
     if (liste.geraete.length > 1 && _db!.meta('geraeteliste_mitglied') == null) {
       _setzeMeta('abgleich', 'voll:0');
     }
+    // NUR VORWAERTS: an diesem Merker haengt, ob eine Liste ohne dieses Geraet
+    // neu genug ist, um es abzumelden.
     _db!.transaction((raw) => raw.execute(
         'INSERT INTO meta (key, value) VALUES (?,?) '
-        'ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+        'ON CONFLICT(key) DO UPDATE SET value = excluded.value '
+        'WHERE CAST(excluded.value AS INTEGER) > CAST(meta.value AS INTEGER)',
         ['geraeteliste_mitglied', '${liste.epoche}']));
     _beitrittsTimer?.cancel();
     _beitrittsTimer = null;
@@ -433,9 +505,11 @@ extension Geraeteverwaltung on RealMessengerCore {
     _beitrittsTimer = null;
     beendeHinzufuegen();
     _geraeuschTakt?.cancel();
-    await _raeumeVerbindungAb();
-    await _haltNahe();
-    _nahGeheimnisse.clear();
+    // WIE BEIM SPERREN: Datenbank und Schluessel fallen vor dem ersten Warten,
+    // egal ob Relay oder Funk noch antworten.
+    _vergissKontaktwissen();
+    _vergissFruehere();
+    _trenneNebenher();
 
     db.transaction((raw) {
       raw.execute('DELETE FROM sessions');
@@ -448,6 +522,13 @@ extension Geraeteverwaltung on RealMessengerCore {
           'ON CONFLICT(key) DO UPDATE SET value = excluded.value',
           ['geraete_abgemeldet', jsonEncode({'epoche': liste.epoche, 'zeit': liste.zeit})]);
     });
+    // WAS ES FUER ANDERE TRUG, GEHT MIT. Dieses Geraet funkt nicht mehr und
+    // braechte nichts davon je ans Ziel. Eigene Nachrichten stehen im Verlauf.
+    try {
+      DatenbankRucksack.verwirf(db);
+    } catch (_) {
+      // Es sind Huellen, die hier niemand oeffnen kann. Das Abmelden geht vor.
+    }
     db.close();
     _db = null;
     _store = null;
@@ -462,7 +543,15 @@ extension Geraeteverwaltung on RealMessengerCore {
     _vergissListenZustand();
     _geraetId = null;
 
-    await secretStore.delete();
+    // MIT FRIST, und ein Fehler haelt nichts auf: wer hier abgemeldet ist, muss
+    // es sehen. Was stehen blieb, holt [loescheEintragNochmal] nach oder der
+    // naechste Start.
+    try {
+      _vermerkeLoeschen(ganz: false);
+      await _loescheEintrag(ganz: false).timeout(schluesselFrist);
+    } catch (_) {
+      // Weiter.
+    }
     _hatIdentitaet = false;
     // Die Datenbank liegt noch da; auf dem Geraet sieht [alteDatenDa] selbst nach.
     _alteDatenImBrowser = true;
@@ -471,8 +560,19 @@ extension Geraeteverwaltung on RealMessengerCore {
       von: name,
     );
     _abgewiesen = true;
+    _warAbgemeldet = true;
     _setzeListenStand(ListenStand.abgemeldet);
     _setzeVerbindung(ConnectionState.disconnected);
+    // DER FUNK ZULETZT und mit Frist: das Telefon antwortet, wann es will.
+    try {
+      await _haltNahe().timeout(const Duration(seconds: 2));
+    } catch (_) {
+      // Ohne Identitaet hat er ohnehin nichts mehr zu sagen.
+    }
+    // ZULETZT: scheitert der Vermerk, fehlt nach dem naechsten Start nur ein Satz.
+    try {
+      await merkeAbgemeldet(databasePath, true);
+    } catch (_) {}
   }
 
   // ═══════════════════════════════════════════════════════ Beitritt
@@ -484,12 +584,24 @@ extension Geraeteverwaltung on RealMessengerCore {
     }
     if (_store == null) return brichBeitrittAb();
     try {
-      final liste = _nimmListe(myId, await _httpRelay().holeGeraeteliste(myId));
+      final relay = _httpRelay();
+      final liste = _nimmListe(myId, await relay.holeGeraeteliste(myId));
       final gs = _eigenerSchluesselOderNull();
-      if (liste != null && gs != null && liste.enthaelt(geraetId, gs)) {
+      if (liste == null || gs == null) return;
+      if (liste.enthaelt(geraetId, gs)) {
         _wirdMitglied(liste);
         _abgewiesen = false;
         unawaited(connect());
+        return;
+      }
+      // Die Antwort kommt gleich oder gar nicht: nach einer halben Minute wird
+      // nur noch bei jedem fuenften Mal danach gesehen.
+      final takt = _beitrittsTimer?.tick ?? 0;
+      if (takt > 15 && takt % 5 != 0) return;
+      if (await _codeIstZu(relay, liste) &&
+          _geraeteStand == ListenStand.wartetAufBestaetigung) {
+        _abgleich.codeIstZu = true;
+        brichBeitrittAb();
       }
     } catch (_) {
       // Naechster Takt.
@@ -556,7 +668,8 @@ extension Geraeteverwaltung on RealMessengerCore {
     if (store == null) throw const NotInitializedException();
     final relay = _relay ?? _httpRelay();
     for (var versuch = 0;; versuch++) {
-      final alt = _nimmListe(myId, await relay.holeGeraeteliste(myId));
+      final roh = await relay.holeGeraeteliste(myId);
+      final alt = _nimmListe(myId, roh);
       if (alt == null) throw const RelayException('keine Geraeteliste');
       final neu = Geraeteliste.unterschreibe(
         identitaet: store.identity,
@@ -572,6 +685,7 @@ extension Geraeteverwaltung on RealMessengerCore {
         rethrow;
       }
       _uebernimmEigeneListe(neu);
+      if (roh == null) _meldeSchluesselNeuAn();
       if (neu.kennungen.contains(geraetId)) _wirdMitglied(neu);
       _meldeGeraete();
       final verteilung = _verbreiteListe(neu, alt: alt);
@@ -596,7 +710,14 @@ extension Geraeteverwaltung on RealMessengerCore {
   ///
   /// Bei einer neueren Fassung gehen die Sitzungen zu Geraeten, die fehlen
   /// oder einen anderen Schluessel haben (dieselbe Kennung, anderes Geraet).
-  Geraeteliste? _nimmListe(String adresse, Map<String, Object?>? roh) {
+  ///
+  /// [inDerSperre]: der Aufrufer haelt die Sperre von `_signalExklusiv` schon.
+  ///
+  /// [direkt]: die Fassung kam von einem Geraet (Art 20) und nicht als Antwort
+  /// des Relays auf eine eigene Nachfrage. Dann gilt die Grenze fuer den
+  /// Sprung ([epocheZuWeit], §12.3 Regel 6).
+  Geraeteliste? _nimmListe(String adresse, Map<String, Object?>? roh,
+      {bool inDerSperre = false, bool direkt = false}) {
     final vorige = _listeVon(adresse);
     if (roh == null) return vorige;
     final Geraeteliste neu;
@@ -612,6 +733,11 @@ extension Geraeteverwaltung on RealMessengerCore {
       if (neu.epoche == vorige.epoche && neu.roh != vorige.roh) {
         _merkeWiderspruch(adresse, neu.epoche);
       }
+      return vorige;
+    }
+    if (direkt && epocheZuWeit(neu.epoche, vorige?.epoche)) {
+      // Ein ehrliches Geraet, das so viel verpasst hat, bekommt sie vom Relay.
+      _frageNachListe(adresse);
       return vorige;
     }
     _speichereListe(adresse, neu);
@@ -648,29 +774,47 @@ extension Geraeteverwaltung on RealMessengerCore {
       }
     }
     if (store != null && vorige != null) {
-      var weg = false;
-      for (final e in vorige.geraete) {
-        if (adresse == myId && e.id == geraetId) continue;
-        if (!neu.enthaelt(e.id, e.schluessel)) {
-          unawaited(store.deleteSession(ProtocolAddress(name: adresse, deviceId: e.id)));
-          weg = true;
+      final weg = [
+        for (final e in vorige.geraete)
+          if (!(adresse == myId && e.id == geraetId) &&
+              !neu.enthaelt(e.id, e.schluessel))
+            e.id,
+      ];
+      void loesche() {
+        for (final id in weg) {
+          unawaited(store.deleteSession(ProtocolAddress(name: adresse, deviceId: id)));
         }
       }
-      if (weg) _signalRepo?.commit(store);
+
+      if (weg.isNotEmpty) {
+        // SOFORT, damit der Aufrufer sie nicht mehr sieht und gleich eine neue
+        // Sitzung bauen kann.
+        loesche();
+        if (inDerSperre) {
+          _signalRepo?.commit(store);
+        } else {
+          // UND NOCH EINMAL, WENN DER LAUFENDE VORGANG FERTIG IST: er kann die
+          // Sitzung zurueckschreiben oder einen Schnappschuss von vorher
+          // zuruecksetzen. Nur eingereiht, nicht abgewartet. Festgeschrieben
+          // wird erst dort, nie mitten in einem fremden Vorgang.
+          unawaited(_signalExklusiv(() async {
+            if (!identical(_store, store)) return;
+            loesche();
+            _signalRepo?.commit(store);
+          }));
+        }
+      }
     }
     if (adresse == myId) _meldeGeraete();
     return neu;
   }
 
   /// Fuer die EIGENE Liste nach einer eigenen Aenderung: die eben selbst
-  /// unterschriebene Fassung gilt sofort.
+  /// unterschriebene Fassung gilt sofort — aber nie vor einer neueren, die
+  /// inzwischen Ende-zu-Ende kam.
   void _uebernimmEigeneListe(Geraeteliste neu) {
     final vorige = _listeVon(myId);
-    if (vorige != null && neu.epoche <= vorige.epoche) {
-      // Nur nach einem Zuruecksetzen eines verlorenen Relays (Epoche 1 neu
-      // angelegt) — dann gilt, was wir selbst gerade gesetzt haben.
-      if (neu.epoche != 1) return;
-    }
+    if (vorige != null && neu.epoche <= vorige.epoche) return;
     _speichereListe(myId, neu);
     _meldeGeraete();
   }
@@ -785,6 +929,7 @@ extension Geraeteverwaltung on RealMessengerCore {
     _listeNachgeschickt.clear();
     _relayKenntNicht.clear();
     _relayVerschweigt = null;
+    _listeBeimServerAelter = false;
     _verglichenBis = null;
   }
 
@@ -881,12 +1026,23 @@ extension Geraeteverwaltung on RealMessengerCore {
   /// ob sie weiter verarbeitet wird. SYNCHRON — siehe [_darfEmpfangenSofort],
   /// warum der Empfang hier nicht warten darf; Nachladen und Nachschicken
   /// laufen nebenher.
-  bool _nimmStempel(String von, int vonGeraet, Payload p) {
+  ///
+  /// [neueSitzung]: die Nutzlast kam in einer Erstnachricht.
+  bool _nimmStempel(String von, int vonGeraet, Payload p,
+      {required bool neueSitzung}) {
     if (_db == null) return true;
-    final le = p.listenEpoche;
+    final bekannt = _listeVon(von);
+    var le = p.listenEpoche;
     final lh = p.listenHash;
+    if (le != null && epocheZuWeit(le, bekannt?.epoche)) {
+      // ZU WEIT VORAUS (Regel 6): ab hier wie eine Nutzlast ohne Stempel. Die
+      // Liste holt sich die App beim Relay; die Art 20 bringt sie mit und
+      // fragt selbst nach.
+      if (p.kind != PayloadKind.geraeteliste) _frageNachListe(von);
+      le = null;
+    }
     if (le != null && lh != null) {
-      final bekannt = _listeVon(von);
+      if (!neueSitzung) _merkeStempelAlsNachweis(bekannt, vonGeraet, le, lh);
       if (bekannt != null && le == bekannt.epoche) {
         // Dieselbe Epoche mit anderen Zeichen: zwei Fassungen (Regel 5). Der
         // Stempel gilt trotzdem als Ankuendigung — versandt wird nach Regel 3.
@@ -900,10 +1056,7 @@ extension Geraeteverwaltung on RealMessengerCore {
         // [_darfEmpfangenSofort]. Die Ankuendigung steht trotzdem, und
         // spaetestens die erste Antwort laedt nach (`_sendePayload`). Die
         // Art 20 bringt die Liste selbst mit.
-        if (p.kind != PayloadKind.geraeteliste &&
-            (von == myId || _chats?.kontakt(von) != null)) {
-          unawaited(_holeListeNach(von));
-        }
+        if (p.kind != PayloadKind.geraeteliste) _frageNachListe(von);
       }
     }
 
@@ -931,6 +1084,13 @@ extension Geraeteverwaltung on RealMessengerCore {
     final ank = _ankuendigungVon(von)!;
     return le != null &&
         (le > ank.epoche || (le == ank.epoche && lh == ank.hash));
+  }
+
+  /// [_holeListeNach] nebenher, aber nicht fuer Fremde.
+  void _frageNachListe(String von) {
+    if (von == myId || _chats?.kontakt(von) != null) {
+      unawaited(_holeListeNach(von));
+    }
   }
 
   /// Laedt die Liste von [adresse] beim Relay nach — hoechstens eine Anfrage
@@ -1080,7 +1240,10 @@ extension Geraeteverwaltung on RealMessengerCore {
     final ziel = ProtocolAddress(name: an, deviceId: g);
     if (!await store.containsSession(ziel)) return;
     final ct = await _signalExklusiv(() async {
-      final ct = await _chiffre(store).encrypt(ziel, p.toBytes());
+      // Mit Nachweis, solange die Sitzung unbestaetigt ist: hat das Geraet von
+      // uns schon einmal einen gesehen, naehme es die Liste sonst nicht.
+      final ct = await _chiffre(store)
+          .encrypt(ziel, await _klartextFuer(store, ziel, p, p.toBytes()));
       _signalRepo!.commit(store);
       return ct;
     });
@@ -1094,7 +1257,7 @@ extension Geraeteverwaltung on RealMessengerCore {
     final roh = p.geraetelisteRoh;
     if (roh == null) return null;
     final vorige = _listeVon(von);
-    final l = _nimmListe(von, roh);
+    final l = _nimmListe(von, roh, direkt: true);
     if (von != myId) _liefereNeuemGeraetNach(von, l, vorige);
     if (von != myId || l == null || identical(l, vorige)) return null;
     final gs = _eigenerSchluesselOderNull();
@@ -1155,29 +1318,120 @@ extension Geraeteverwaltung on RealMessengerCore {
     await _pruefeWasDerRelayLiefert(relay);
   }
 
+  // ─────────────────────────── Wer schon einmal einen Nachweis brachte (§12.5)
+  //
+  // Fassungen vor 2.0.1 schicken keinen Geraetenachweis, deshalb wird ein
+  // fehlender allgemein noch geduldet ([RealMessengerCore.
+  // geraeteNachweisPflicht]). Ein Geraet, das einmal einen brachte, laesst ihn
+  // aber nicht wieder weg: fuer dieses ist er ab dann Pflicht.
+  //
+  // ZWEI MERKER, weil die Nachweise verschiedene Wege gehen:
+  //   * `geraetenachweis_gs:<adresse>`: am Anfang einer Sitzung (`gs`).
+  //   * `geraetenachweis_spk:<relay>:<adresse>`: am Buendel. JE RELAY, denn
+  //     einer von vor 2.0.1 liefert das Feld nie aus und sperrte sonst neue
+  //     Sitzungen.
+  //
+  // Beide halten je Kennung den GERAETESCHLUESSEL AUS DER LISTE fest. Bekommt
+  // ein anderes Geraet dieselbe Kennung, passt er nicht mehr, und es faengt
+  // von vorn an. Gesetzt wird nur nach einer Pruefung hier, nie auf eine
+  // Angabe des Relays.
+
+  static String _gsMerker(String adresse) => 'geraetenachweis_gs:$adresse';
+
+  String _spkMerker(String adresse) => 'geraetenachweis_spk:$relayUri:$adresse';
+
+  Map<String, Object?> _nachweise(String merker) {
+    final roh = _db?.meta(merker);
+    if (roh == null) return {};
+    try {
+      return (jsonDecode(roh) as Map).cast<String, Object?>();
+    } catch (_) {
+      return {};
+    }
+  }
+
+  /// Der Vermerk fuer [geraet], wenn er zu seinem Schluessel in [liste]
+  /// gehoert — sonst null.
+  Map<String, Object?>? _nachweisVon(
+      String merker, Geraeteliste liste, int geraet) {
+    final schluessel = liste.schluesselVon(geraet);
+    final v = _nachweise(merker)['$geraet'];
+    if (schluessel == null || v is! Map) return null;
+    return v['k'] == base64.encode(schluessel) ? v.cast<String, Object?>() : null;
+  }
+
+  /// [basis]: der Basisschluessel der Sitzung, die der Nachweis belegt — nur
+  /// bei `gs`. Geschrieben wird nur, was sich aendert.
+  void _merkeNachweis(String merker, Geraeteliste liste, int geraet,
+      {List<int>? basis}) {
+    final schluessel = liste.schluesselVon(geraet);
+    if (schluessel == null) return;
+    final b = basis == null ? null : base64.encode(basis);
+    final da = _nachweisVon(merker, liste, geraet);
+    if (da != null && (b == null || da['b'] == b)) return;
+    _setzeMeta(
+        merker,
+        jsonEncode({
+          for (final e in _nachweise(merker).entries)
+            if (liste.kennungen.contains(int.tryParse(e.key))) e.key: e.value,
+          '$geraet': {'k': base64.encode(schluessel), 'b': ?b},
+        }));
+  }
+
+  /// Ein Listenstempel aus einer BESTEHENDEN Sitzung zeigt eine App ab 2.0.1:
+  /// die weist auch jede neue Sitzung nach. Nur, wenn er genau die bekannte
+  /// Fassung [liste] nennt — dann ist auch klar, welcher Schluessel gemeint
+  /// ist.
+  void _merkeStempelAlsNachweis(
+      Geraeteliste? liste, int geraet, int epoche, String hash) {
+    if (liste == null || epoche != liste.epoche || hash != liste.kurzHash) return;
+    _merkeNachweis(_gsMerker(liste.adresse), liste, geraet);
+  }
+
   /// Gehoert das Buendel zum Geraet der Liste (§12.5 a)? Ohne Liste: ja.
   /// Eine FALSCHE Signatur nie; eine FEHLENDE nur ohne
-  /// [RealMessengerCore.geraeteNachweisPflicht].
-  bool _buendelPasstZurListe(
-      String an, RelayBundleResponse b, Geraeteliste? liste) {
+  /// [RealMessengerCore.geraeteNachweisPflicht] und nur, solange dieser Relay
+  /// fuer dieses Geraet noch nie eine gueltige auslieferte.
+  bool _buendelPasstZurListe(RelayBundleResponse b, Geraeteliste? liste) {
     if (liste == null) return true;
-    final sig = b.spkGeraeteSig;
-    if (sig == null) return !RealMessengerCore.geraeteNachweisPflicht;
+    final merker = _spkMerker(liste.adresse);
+    if (b.spkGeraeteSig == null) {
+      return !RealMessengerCore.geraeteNachweisPflicht &&
+          _nachweisVon(merker, liste, b.deviceId) == null;
+    }
+    if (!_buendelSignaturGilt(b, liste)) return false;
+    _merkeNachweis(merker, liste, b.deviceId);
+    return true;
+  }
+
+  /// Ist der Nachweis am Buendel [b] der des Geraets aus [liste]?
+  bool _buendelSignaturGilt(RelayBundleResponse b, Geraeteliste liste) {
     final schluessel = liste.schluesselVon(b.deviceId);
     if (schluessel == null) return false;
     try {
       return signaturGilt(
           schluessel,
-          spkNachricht(BitdmAddress.normalize(an), b.deviceId, b.signedPreKeyId,
+          spkNachricht(liste.adresse, b.deviceId, b.signedPreKeyId,
               b.signedPreKey),
-          base64.decode(sig));
+          base64.decode(b.spkGeraeteSig!));
     } on FormatException {
       return false;
     }
   }
 
+  /// Dasselbe fuer ein Buendel, das ueber FUNK kam. Ein fehlender Nachweis
+  /// geht hier immer durch: wer sich gerade aus den zwoelf Woertern neu
+  /// eingerichtet hat und noch nie beim Relay war, hat noch keinen.
+  bool _funkBuendelPasst(String von, RelayBundleResponse b) {
+    final liste = _listeVon(von);
+    return liste == null ||
+        b.spkGeraeteSig == null ||
+        _buendelSignaturGilt(b, liste);
+  }
+
   /// Traegt eine Erstnachricht den Nachweis des Geraets, unter dessen
-  /// Kennung sie kam (§12.5 b)? Ohne Liste des Absenders: ja. Eine
+  /// Kennung sie kam (§12.5 b)? Ohne Liste des Absenders: ja. Fehlen darf er
+  /// nur, solange dieses Geraet noch nie einen brachte ([_gsMerker]). Eine
   /// Nutzlast, die sich nicht lesen laesst, entscheidet der Aufrufer.
   bool _sitzungsNachweisGilt(
       String von, int vonGeraet, Uint8List basis, Uint8List klar) {
@@ -1189,10 +1443,18 @@ extension Geraeteverwaltung on RealMessengerCore {
     } on PayloadFormatException {
       return true;
     }
-    if (gs == null) return !RealMessengerCore.geraeteNachweisPflicht;
+    final merker = _gsMerker(liste.adresse);
+    if (gs == null) {
+      final da = _nachweisVon(merker, liste, vonGeraet);
+      // DIESELBE SITZUNG, SCHON BELEGT: bis zur ersten Antwort ist jede
+      // Nachricht eine Erstnachricht, und "tippt" sowie der Abschied an ein
+      // abgemeldetes Geraet gehen bis 2.3.1 ohne `gs` hinaus.
+      if (da != null && da['b'] == base64.encode(basis)) return true;
+      return da == null && !RealMessengerCore.geraeteNachweisPflicht;
+    }
     final schluessel = liste.schluesselVon(vonGeraet);
     if (schluessel == null) return false;
-    return signaturGilt(
+    final gilt = signaturGilt(
         schluessel,
         sitzungsNachricht(
           absender: BitdmAddress.normalize(von),
@@ -1202,6 +1464,8 @@ extension Geraeteverwaltung on RealMessengerCore {
           basisschluessel: basis,
         ),
         base64.decode(gs));
+    if (gilt) _merkeNachweis(merker, liste, vonGeraet, basis: basis);
+    return gilt;
   }
 
   /// Der Klartext fuer [ziel]: der gemeinsame — oder, solange libsignal fuer

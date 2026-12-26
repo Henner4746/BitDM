@@ -11,6 +11,13 @@ const Map<String, Map<String, String>> texteSicherung = {
         'Contacts, groups and history as an encrypted file. It only opens with your 12 words. Keys are never included, attachments only if you choose "With files".',
     'sicherung.einspielenFehler':
         'The backup could not be restored.',
+    // "Mit Dateien", und die Grenze war erreicht.
+    'sicherung.ohneTitel': 'Not all files are included',
+    'sicherung.ohneText':
+        'These files are missing: either they did not fit, since a backup holds only 100 MB of files, or the copy on this device is damaged. If you still need them, save them separately or get them again:',
+    'sicherung.ohneMehr': 'and {n} more',
+    'sicherung.laeuftEin':
+        'Restoring the backup … With many files this can take a while. Please leave BitDM open.',
     'sicherung.erinnernTitel': 'Backup reminder',
     'sicherung.erinnernSub':
         'Once, after 7 days without a backup. Only on this device.',
@@ -29,6 +36,12 @@ const Map<String, Map<String, String>> texteSicherung = {
         'Kontakte, Gruppen und Verlauf als verschlüsselte Datei. Sie geht nur mit deinen 12 Wörtern auf. Schlüssel sind nie darin, Anhänge nur, wenn du „Mit Dateien“ wählst.',
     'sicherung.einspielenFehler':
         'Die Sicherung ließ sich nicht einspielen.',
+    'sicherung.ohneTitel': 'Nicht alle Dateien sind dabei',
+    'sicherung.ohneText':
+        'Diese Dateien fehlen darin: Entweder passten sie nicht mehr hinein, denn es gehen nur 100 MB an Dateien, oder die Kopie auf diesem Gerät ist beschädigt. Brauchst du sie noch, speichere sie einzeln oder hol sie neu:',
+    'sicherung.ohneMehr': 'und {n} weitere',
+    'sicherung.laeuftEin':
+        'Sicherung wird eingespielt … Mit vielen Dateien dauert das etwas. Lass BitDM so lange offen.',
     'sicherung.erinnernTitel': 'An die Sicherung erinnern',
     'sicherung.erinnernSub':
         'Einmal, nach 7 Tagen ohne Sicherung. Nur auf diesem Gerät.',

@@ -18,6 +18,7 @@ import 'package:flutter/material.dart' hide ConnectionState;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/einst.dart';
 import '../support/n_dialoge_hilfe.dart';
 import '../support/n_notfall_hilfe.dart';
 
@@ -26,6 +27,7 @@ Future<AppState> _oeffneBlatt(WidgetTester tester, {String sprache = 'en'}) asyn
   final st = await starteApp(tester, sprache: sprache, groesse: const Size(411, 891));
   await tester.tap(find.text(textFuer(sprache, 'navSet').toUpperCase()).last);
   await warte(tester);
+  await oeffneGruppe(tester, 'konto');
   final knopf = find.text(textFuer(sprache, 'trustCreate').toUpperCase());
   await tester.ensureVisible(knopf);
   await warte(tester, 1);
@@ -102,6 +104,87 @@ void main() {
     expect(find.byKey(const ValueKey('teil-0')), findsNothing);
     await tester.pump(const Duration(seconds: 6));
   }, plattform: TargetPlatform.android);
+
+  aufPlattform('EIN TEIL AN ZWEI LEUTE: beide stehen da, und beide zaehlen bei der Warnung',
+      (tester) async {
+    final st = await _oeffneBlatt(tester);
+    for (final wer in [demoZwei, demoEins]) {
+      await _waehle(tester, 0, wer);
+      await tester.tap(find.text('Send'));
+      await warte(tester);
+    }
+    expect(_imTeil(0, 'Sent to'), findsNWidgets(2), reason: 'der erste war aus dem Blick');
+    expect(_imTeil(0, demoZwei), findsOneWidget);
+    expect(_imTeil(0, demoEins), findsOneWidget);
+    // Zwei Leute, aber nur EIN Teil ist vergeben.
+    expect(find.textContaining('1 of 3 parts handed out'), findsOneWidget);
+    for (final wer in [demoZwei, demoEins]) {
+      await _waehle(tester, 1, wer);
+      expect(find.textContaining('already has part 1'), findsOneWidget, reason: wer);
+      await tester.tap(find.text('Cancel'));
+      await warte(tester);
+    }
+    // Derselbe Teil noch einmal an dieselbe Person: sie steht nur einmal da.
+    await _waehle(tester, 0, demoZwei);
+    expect(find.textContaining('already has part'), findsNothing);
+    await tester.tap(find.text('Send'));
+    await warte(tester);
+    expect(_imTeil(0, 'Sent to'), findsNWidgets(2));
+    expect(st.hatIdentitaet, isTrue);
+    await tester.pump(const Duration(seconds: 6));
+  }, plattform: TargetPlatform.android);
+
+  aufPlattform('OHNE NETZ STEHT NICHT "GESENDET" DA, und die Meldung liegt ueber dem Blatt',
+      (tester) async {
+    final griff = tester.ensureSemantics();
+    final st = await _oeffneBlatt(tester);
+    await tester.runAsync(() => st.core.disconnect());
+    await warte(tester);
+    await _waehle(tester, 0, demoZwei);
+    await tester.tap(find.text('Send'));
+    await tester.pump();
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(_imTeil(0, 'Sent to'), findsNothing, reason: 'der Teil liegt noch hier');
+    expect(_imTeil(0, 'as soon as there is a connection'), findsOneWidget);
+    expect(find.semantics.byLabel(textFuer('en', 'n_notfall.teilWartetSatz')), findsOne,
+        reason: 'die Meldung lag hinter dem Blatt');
+    // Er geht hinaus: das Blatt sagt es, ohne dass jemand etwas tut.
+    await warte(tester, 1600);
+    expect(_imTeil(0, 'Sent to'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 6));
+    griff.dispose();
+  }, plattform: TargetPlatform.android);
+
+  aufPlattform('EIN BLATT UEBER DEN GANZEN SCHIRM HAELT ABSTAND ZUR STATUSLEISTE und laesst '
+      'sich herunterziehen', (tester) async {
+    final st = await starteApp(tester, groesse: const Size(402, 874));
+    // iPhone mit Dynamic Island: oben nimmt iOS die Beruehrungen fuer sich.
+    tester.view
+      ..padding = const FakeViewPadding(top: 62, bottom: 34)
+      ..viewPadding = const FakeViewPadding(top: 62, bottom: 34);
+    await warte(tester);
+    await tester.tap(find.text(textFuer('en', 'navSet').toUpperCase()).last);
+    await warte(tester);
+    await oeffneGruppe(tester, 'konto');
+    final knopf = find.text(textFuer('en', 'trustCreate').toUpperCase());
+    await tester.ensureVisible(knopf);
+    await warte(tester, 1);
+    await tester.tap(knopf);
+    await warte(tester);
+    await tester.tap(find.text('4 / 7'));
+    await tester.pump();
+    await tester.tap(find.text(textFuer('en', 'actCreate')));
+    await warte(tester, 800);
+    expect(find.byKey(const ValueKey('teil-0')), findsOneWidget);
+    final blatt = tester.getRect(find.byType(BottomSheet));
+    expect(blatt.height, greaterThan(700), reason: 'Voraussetzung: es fuellt den Schirm');
+    expect(blatt.top, greaterThanOrEqualTo(62), reason: 'der Griff lag in der Statusleiste');
+    await tester.dragFrom(Offset(201, blatt.top + 10), const Offset(0, 600));
+    await warte(tester, 800);
+    expect(find.byKey(const ValueKey('teil-0')), findsNothing);
+    expect(st.hatIdentitaet, isTrue);
+  }, plattform: TargetPlatform.iOS);
 
   aufPlattform('BLATT ZU, WAEHREND EIN TEIL NOCH KOPIERT WIRD: KEIN FEHLER',
       (tester) async {

@@ -26,6 +26,12 @@ class AnhangFehltException extends MessengerException {
   const AnhangFehltException([super.message = 'die Datei des Anhangs fehlt']);
 }
 
+/// Im Browser: der Speicher mit den Dateien ging bei diesem Start nicht auf.
+/// Die Datei ist womoeglich noch da, deshalb bleibt der Zustand, wie er ist.
+class AnhangSpeicherKlemmt extends MessengerException {
+  const AnhangSpeicherKlemmt([super.message = 'der Dateispeicher ging nicht auf']);
+}
+
 /// The given address is malformed or fails its checksum. Thrown by
 /// `addContact()`. Use `isValidAddress()` to pre-check in the UI.
 class InvalidAddressException extends MessengerException {
@@ -86,6 +92,15 @@ class SchluesselspeicherException extends StorageException {
 class AlteDatenException extends MessengerException {
   const AlteDatenException()
       : super('hier liegen noch verschluesselte Daten einer anderen Identitaet');
+}
+
+/// BitDM kann in seinem eigenen Ordner eine Datei weder entfernen noch leeren.
+///
+/// EIGENE AUSNAHME, weil ein Neustart des Geraets hilft und noch nichts
+/// angefangen wurde: beides soll dastehen.
+class OrdnerFestException extends StorageException {
+  const OrdnerFestException(
+      [super.message = 'eine Datei im eigenen Ordner laesst sich nicht aendern']);
 }
 
 /// Ein ANDERES BitDM auf diesem Rechner hat die Datenbank gerade offen

@@ -2,7 +2,8 @@
 //
 // Fuer die zwoelf Woerter und die Teilgeheimnisse daraus. Die Gegenstellen
 // heissen ueberall "bitdm/ablage": GeheimeAblage.kt (Android),
-// windows/runner/geheime_ablage.cpp und linux/runner/geheime_ablage.cc.
+// windows/runner/geheime_ablage.cpp, linux/runner/geheime_ablage.cc und
+// GeheimeAblage.swift (macos/Runner und ios/Runner).
 //
 // WARUM ES EINEN KOPIERKNOPF FUER DIE WOERTER UEBERHAUPT GIBT (09.11.2026):
 // wer sie in einen Passwortmanager legen will, tippte bis dahin zwoelf Woerter
@@ -18,6 +19,9 @@
 //     Passwortmanager setzen.
 //   * LINUX setzt den Hinweis, den KDE (Klipper) und andere
 //     Zwischenablage-Verlaeufe als "Passwort, nicht merken" lesen.
+//   * MAC UND IPHONE behalten ihn auf diesem Geraet (sonst reicht die
+//     gemeinsame Zwischenablage ihn an die anderen weiter); am Mac traegt er
+//     dazu die Marke, mit der Passwortmanager Verlaeufe abhalten.
 //   * UEBERALL wird die Ablage nach der Frist wieder geleert — aber nur, wenn
 //     dort noch GENAU das steht. Was der Nutzer inzwischen selbst kopiert hat,
 //     bleibt.
@@ -55,8 +59,16 @@ class GeheimeAblage {
   /// Zwischenablage — ein Zeitgeber hier, der nach einer Minute im
   /// Hintergrund nachsieht, bekaeme null und liesse die Woerter stehen.
   /// GeheimeAblage.kt weiss, wie es damit umgeht.
+  ///
+  /// IPHONE UND MAC EBENSO: im Hintergrund steht eine iPhone-App still, dort
+  /// bekommt der Inhalt eine Ablaufzeit von iOS. Und auf beiden meldet das
+  /// System dem Menschen, wenn eine App die Zwischenablage liest; die
+  /// Gegenstellen vergleichen deshalb nur deren Zaehler.
   static bool get _raeumtNativ =>
-      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS ||
+          defaultTargetPlatform == TargetPlatform.macOS);
 
   static Timer? _wecker;
   static String? _inhalt;

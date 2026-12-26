@@ -12,7 +12,13 @@ extension _Sperre on _HomeState {
   /// BEIM STICK IST DAS WICHTIGER ALS SONST: er zaehlt Fehlversuche selbst mit
   /// und sperrt sich nach acht endgueltig. Eine Meldung im Stil von "Fehler
   /// 0x31" laesst den Nutzer weiterraten, bis der Stick unbrauchbar ist.
+  /// Was an der Einrichtung der Sperre schiefging. BEI VOLLEM GERAET stand hier
+  /// der Name des Fehlers samt Pfad der Datei (Android, 25.12.2026).
+  String _sperrFehler(Object e) =>
+      AppState.istKeinPlatz(e) ? t('n_sperre.keinPlatz') : '$e';
+
   String _stickMeldung(Object e) => switch (e) {
+        _ when AppState.istKeinPlatz(e) => t('n_sperre.keinPlatz'),
         PinFalschException(:final verbleibend) => verbleibend == null
             ? t('stickPinWrong')
             : t('stickPinWrongLeft').replaceFirst('{n}', '$verbleibend'),
@@ -24,7 +30,12 @@ extension _Sperre on _HomeState {
         GeraetKannNicht(grund: 'n_sperre.geraet.keineSperre') when st.gesperrt =>
           _ungueltigText(UnlockFactorKind.deviceCredential),
         GeraetKannNicht(:final grund) => t(grund),
-        _ => stickMeldung(e, t),
+        // NIE DER NAME DES FEHLERS am Sperrbildschirm: fehlt etwa das
+        // Schluesselfach, hilft nur ein Neustart oder die zwoelf Woerter.
+        _ => switch (stickMeldung(e, t)) {
+            final s when s == '$e' && st.gesperrt => t('n_sperre.nichtPruefbar'),
+            final s => s,
+          },
       };
 
   /// Warum der Fingerabdruck (oder die Geraetesperre) nicht mehr gilt, und was
@@ -50,11 +61,18 @@ extension _Sperre on _HomeState {
   /// eine Identitaet gibt, ist gerade unbekannt. Das Onboarding saehe aus, als
   /// waere sie weg.
   Widget schluesselspeicherScreen() {
-    final aufLinux = !kIsWeb && defaultTargetPlatform == TargetPlatform.linux;
+    final text = kIsWeb
+        ? 'keyStoreOther'
+        : switch (defaultTargetPlatform) {
+            TargetPlatform.linux => 'keyStoreLinux',
+            TargetPlatform.macOS => 'n_apple.schluesselbundMac',
+            TargetPlatform.iOS => 'n_apple.schluesselbundIphone',
+            _ => 'keyStoreOther',
+          };
     return _startHaeltAn(
       key: const ValueKey('schluesselspeicher-zu'),
       titel: t('keyStoreTitle'),
-      text: t(aufLinux ? 'keyStoreLinux' : 'keyStoreOther'),
+      text: t(text),
       beruhigung: t('keyStoreSafe'),
     );
   }
@@ -67,7 +85,7 @@ extension _Sperre on _HomeState {
   Widget schonOffenScreen() => _startHaeltAn(
         key: const ValueKey('schon-offen'),
         titel: t('n_pcstart.offenTitel'),
-        text: t('n_pcstart.offenText'),
+        text: t(_amMac ? 'n_apple.offenText' : 'n_pcstart.offenText'),
         beruhigung: t('n_pcstart.offenSicher'),
       );
 
@@ -79,6 +97,9 @@ extension _Sperre on _HomeState {
     setState(() {});
   }
 
+  /// Ueber "Gesperrt".
+  Widget _schlossOben() => const SizedBox(height: 40);
+
   /// Der Start kommt nicht weiter: was los ist, dass nichts verloren ist, und
   /// "Erneut versuchen". Mehr nicht.
   Widget _startHaeltAn({
@@ -88,13 +109,22 @@ extension _Sperre on _HomeState {
     required String beruhigung,
   }) {
     final laeuft = st.startetGerade;
+    if (_apple != null) {
+      return _appleTafel(key: key, titel: titel, text: [text], kinder: [
+        _hinweisKasten(beruhigung, warnend: false),
+        const SizedBox(height: 16),
+        _appleBuehnenKnopf(t(laeuft ? 'keyStoreTrying' : 'keyStoreRetry'),
+            laeuft ? null : _nochmalStarten, haupt: true),
+        if (st.schluesselspeicherAusweg) ..._speicherAusweg(laeuft: laeuft),
+      ]);
+    }
     return SingleChildScrollView(
       key: key,
       padding: const EdgeInsets.fromLTRB(28, 28, 28, 28),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const SizedBox(height: 40),
+          _schlossOben(),
           h2(titel),
           const SizedBox(height: 8),
           Text(text,
@@ -140,6 +170,11 @@ extension _Sperre on _HomeState {
     Widget knopf(String text, VoidCallback tun) {
       final hervor = ersterHervorgehoben;
       ersterHervorgehoben = false;
+      if (_apple != null) {
+        return Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: _appleBuehnenKnopf(text, tun, haupt: hervor));
+      }
       return Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: outlineBtn(text, tun,
@@ -159,12 +194,62 @@ extension _Sperre on _HomeState {
         key: const ValueKey('sperre-erklaerung'),
         style: mono(size: 12.5, weight: FontWeight.w300, color: p.muted, height: 1.6));
 
+    if (_apple != null && appleHand) {
+      return _handSperre(bio: bio, pin: pin, pw: pw, stick: stick, hinweise: [
+        ..._einladungWartet('einladungslink_app.wartetSperre'),
+        if (_teilen.wartend != null) ...[
+          KeyedSubtree(
+            key: const ValueKey('teilen-erst-entsperren'),
+            child: _hinweisKasten(t('teilen_nach_bitdm.erstEntsperren'), warnend: false),
+          ),
+          const SizedBox(height: 14),
+        ],
+      ]);
+    }
+    if (_apple != null) {
+      return _appleTafel(
+          titel: t('locked'),
+          textKey: const ValueKey('sperre-erklaerung'),
+          text: [t('lockedSub'), t('n_sperre.empfangGesperrt')],
+          kinder: [
+            ..._einladungWartet('einladungslink_app.wartetSperre'),
+            if (_teilen.wartend != null) ...[
+              KeyedSubtree(
+                key: const ValueKey('teilen-erst-entsperren'),
+                child: _hinweisKasten(t('teilen_nach_bitdm.erstEntsperren'), warnend: false),
+              ),
+              const SizedBox(height: 14),
+            ],
+            if (lockFehler != null) ...[_angesagt(_hinweisKasten(lockFehler!)), const SizedBox(height: 14)],
+            // Am Mac gibt es davon nur Touch ID und das App-Passwort. Im Thema "Glas"
+            // steht hier, was eingerichtet ist: fehlte eine Art, waere ausgesperrt,
+            // wer nur sie hat.
+            if (bio) knopf(t('unlockBio'), _entsperreMitBiometrie),
+            if (pin) knopf(t('unlockDevPin'), _entsperreMitGeraetePin),
+            if (_sperreNurPasswort)
+              KeyedSubtree(
+                  key: const ValueKey('sperr-feld'),
+                  child: Column(children: _appleSperrFeld()))
+            else if (pw)
+              knopf(t('unlockPw'), _fragePasswort),
+            if (stick) ...[
+              knopf(t('unlockStick'), _entsperreMitStick),
+              _appleStickWeg(),
+            ],
+            if (!bio && !pin && !pw && !stick) _hinweisKasten(t('lockedNoFactor')),
+            const SizedBox(height: 6),
+            _appleTextKnopf(
+                t(ersterHervorgehoben && !pw ? 'n_sperre.woerterKnopf' : 'n_sperre.anders'),
+                _oeffneSperrHilfe,
+                key: const ValueKey('sperre-anders')),
+          ]);
+    }
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(28, 28, 28, 28),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(height: eng ? 0 : 40),
+          if (!eng) _schlossOben(),
           h2(t("locked")),
           if (!eng) ...[const SizedBox(height: 8), erklaerung],
           // AM RECHNER bleibt das Fenster oft stundenlang so stehen, und
@@ -190,7 +275,7 @@ extension _Sperre on _HomeState {
           ],
 
           if (lockFehler != null) ...[
-            _hinweisKasten(lockFehler!),
+            _angesagt(_hinweisKasten(lockFehler!)),
             const SizedBox(height: 14),
           ],
 
@@ -240,6 +325,12 @@ extension _Sperre on _HomeState {
     );
   }
 
+  /// Ein Handy quer mit offener Tastatur: Platz fuer Feld und Knopf, mehr nicht.
+  bool get _sperreKnapp {
+    final mq = MediaQuery.of(context);
+    return mq.viewInsets.bottom > 0 && mq.size.height - mq.viewInsets.bottom < 260;
+  }
+
   /// Ob am Sperrbildschirm NUR ein Passwort weiterhilft. Dann steht das Feld
   /// gleich da: ein Knopf, der erst ein Fenster mit dem Feld oeffnet, ist am
   /// Rechner bei jedem Entsperren ein Klick zu viel.
@@ -256,16 +347,24 @@ extension _Sperre on _HomeState {
         _geheimFeld(pwCtl, t('pwHint'),
             feldKey: const ValueKey('sperre-passwort'),
             fokus: _pwFokus,
+            // MIT DER TASTATUR ROLLT DER KNOPF MIT INS BILD, nicht nur das Feld: quer
+            // lag "Entsperren" sonst dahinter.
+            luftUnten: _sperreKnapp ? MediaQuery.textScalerOf(context).scale(13) * 1.6 + 60 : null,
             beiFertig: _entsperreMitFeld,
             beiAenderung: () {
               if (lockFehler != null) setState(() => lockFehler = null);
             }),
-        const SizedBox(height: 6),
-        Text(t('pwUnlockHint'), style: mono(size: 11, color: p.dim, height: 1.5)),
+        if (!_sperreKnapp) ...[
+          const SizedBox(height: 6),
+          Text(t('pwUnlockHint'), style: mono(size: 11, color: p.dim, height: 1.5)),
+        ],
         const SizedBox(height: 12),
-        outlineBtn(t(_oeffnetGerade ? 'n_sperre.laeuft' : 'unlock'),
-            _oeffnetGerade ? null : _entsperreMitFeld,
-            padding: const EdgeInsets.all(13), weight: FontWeight.w500),
+        KeyedSubtree(
+          key: _entsperrKnopf,
+          child: outlineBtn(t(_oeffnetGerade ? 'n_sperre.laeuft' : 'unlock'),
+              _oeffnetGerade ? null : _entsperreMitFeld,
+              padding: const EdgeInsets.all(13), weight: FontWeight.w500),
+        ),
       ];
 
   Future<void> _entsperreMitFeld() async {
@@ -275,6 +374,18 @@ extension _Sperre on _HomeState {
     await _versucheEntsperren(() => st.entsperreMitPasswort(eingabe));
     // Danebengetippt: gleich weitertippen koennen, ohne Maus.
     if (mounted && st.gesperrt && _imFenster) _pwFokus.requestFocus();
+    await _zeigeEntsperrKnopf();
+  }
+
+  /// DIE MELDUNG SCHIEBT ALLES NACH UNTEN: am Handy quer lag "Entsperren" danach
+  /// hinter der Tastatur.
+  Future<void> _zeigeEntsperrKnopf() async {
+    if (!mounted || lockFehler == null || !_sperreKnapp) return;
+    await WidgetsBinding.instance.endOfFrame;
+    final knopf = _entsperrKnopf.currentContext;
+    if (knopf == null || !knopf.mounted) return;
+    await Scrollable.ensureVisible(knopf,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
   }
 
   // ------------------------------------------------------------ Der Ausweg
@@ -311,7 +422,7 @@ extension _Sperre on _HomeState {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           iconBtn('‹', _schliesseSperrHilfe),
-          const SizedBox(width: 11),
+          if (_apple == null) const SizedBox(width: 11),
           Expanded(child: h2(t('n_sperre.titel'), size: 24)),
         ]),
         const SizedBox(height: 12),
@@ -332,7 +443,7 @@ extension _Sperre on _HomeState {
         Text(t('n_sperre.resetText'), style: mono(size: 12, color: p.muted, height: 1.6)),
         if (lockFehler != null) ...[
           const SizedBox(height: 12),
-          _hinweisKasten(lockFehler!),
+          _angesagt(_hinweisKasten(lockFehler!)),
         ],
         const SizedBox(height: 12),
         KeyedSubtree(
@@ -374,7 +485,10 @@ extension _Sperre on _HomeState {
       if (fehler == null) _sperrHilfe = false;
       restoreFehler = fehler == null ? null : t(fehler);
     });
-    if (fehler == null) {
+    if (fehler == null && !st.gesperrt) {
+      // LAEUFT EINE FERNLOESCHUNG, zaehlt nur ihr Balken, siehe
+      // [_erinnereAnWoerter]. Die Sperre laesst sich danach einrichten.
+      if (st.fernloeschung.faellig != null) return st.verwirfNachweis();
       await _bieteNeueSperre(t(st.faktoren.isEmpty
           ? 'n_sperre.neuNachSchaden'
           : 'n_sperre.neuNachWoertern'));
@@ -388,7 +502,7 @@ extension _Sperre on _HomeState {
   /// [mitPasswort] false: das App-Passwort geht ja, ein neues waere hier nur
   /// eine Frage zu viel.
   Future<void> _bieteNeueSperre(String text, {bool mitPasswort = true}) async {
-    final geraet = _nurAufAndroid
+    final geraet = _nurAufAndroid || _glasHier
         ? [
             for (final e in neuEinrichten.entries)
               if (st.hatFaktor(e.key)) e.value
@@ -396,7 +510,7 @@ extension _Sperre on _HomeState {
         : const <NeuEinrichten>[];
     final wahl = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => Rueckfrage(
         key: const ValueKey('neue-sperre'),
         backgroundColor: p.surf,
         title: Text(t('n_sperre.neuTitel'),
@@ -437,11 +551,13 @@ extension _Sperre on _HomeState {
   /// Der letzte Ausweg: alles auf diesem Geraet loeschen. ZWEI RUECKFRAGEN —
   /// die erste sagt, was weg ist, die zweite, dass es endgueltig ist.
   Future<void> _setzeGeraetZurueck() async {
-    Future<bool> frage(String titel, String text, String ja, Key key) async =>
+    Future<bool> frage(String titel, String text, String ja, Key key,
+            {bool endgueltig = false}) async =>
         await showDialog<bool>(
           context: context,
-          builder: (ctx) => AlertDialog(
+          builder: (ctx) => Rueckfrage(
             key: key,
+            warnend: endgueltig,
             backgroundColor: p.surf,
             title: Text(titel, style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
             content: SingleChildScrollView(
@@ -465,7 +581,7 @@ extension _Sperre on _HomeState {
     }
     if (!mounted ||
         !await frage(t('n_sperre.reset2Titel'), t('n_sperre.reset2Text'),
-            t('n_sperre.reset2Ja'), const ValueKey('zuruecksetzen-2'))) {
+            t('n_sperre.reset2Ja'), const ValueKey('zuruecksetzen-2'), endgueltig: true)) {
       return;
     }
     if (!mounted || !st.gesperrt || _oeffnetGerade) return;
@@ -475,13 +591,14 @@ extension _Sperre on _HomeState {
     });
     final sprache = lang;
     try {
-      await st.allesLoeschen();
+      await _loescheInRuhe();
     } on Object {
       if (!mounted) return;
-      setState(() {
-        _oeffnetGerade = false;
-        lockFehler = t('wipeFailed');
-      });
+      _oeffnetGerade = false;
+      _sperrHilfe = false;
+      lang = sprache;
+      _setzeMeldetexte();
+      _zeigeLoeschenGescheitert();
       return;
     }
     if (!mounted) return;
@@ -493,10 +610,32 @@ extension _Sperre on _HomeState {
     lang = sprache;
     _setzeMeldetexte();
     _zeigeGeloescht();
+    _sagObRestBlieb();
   }
+
+  /// Null: der Titel, den das Thema seinen Dialogen gibt, fett wie bei Apple.
+  TextStyle? get _dialogTitel => _apple != null ? null : doto(size: 17, color: p.ink);
 
   Future<void> _entsperreMitBiometrie() =>
       _versucheEntsperren(st.entsperreMitBiometrie);
+
+  /// iPhone: BEIM OEFFNEN FRAGT FACE ID EINMAL VON SELBST, wie bei jeder App damit. Nach
+  /// "Abbrechen" oder einem fremden Gesicht nur noch auf Tipp, und dann ohne Meldung: den
+  /// Dialog hat der Nutzer ja gerade gesehen.
+  ///
+  /// ERST, WENN HOME DIE SPERRE KENNT ([_warGesperrt]): beim Zurueckkommen geht die Datenbank
+  /// womoeglich gerade erst zu.
+  void _frageBioVonSelbst() {
+    if (!_bioFaellig || !_aufIphone || !_warGesperrt || !st.gesperrt || _oeffnetGerade) return;
+    if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
+    _bioFaellig = false;
+    if (_sperrHilfe ||
+        !st.hatFaktor(UnlockFactorKind.biometric) ||
+        st.ungueltigeFaktoren.contains(UnlockFactorKind.biometric)) {
+      return;
+    }
+    unawaited(_versucheEntsperren(st.entsperreMitBiometrie, leise: true));
+  }
 
   Future<void> _entsperreMitGeraetePin() =>
       _versucheEntsperren(st.entsperreMitGeraetePin);
@@ -515,7 +654,7 @@ extension _Sperre on _HomeState {
     await _versucheEntsperren(() => st.entsperreMitPasswort(eingabe));
   }
 
-  Future<void> _versucheEntsperren(Future<bool> Function() tun) async {
+  Future<void> _versucheEntsperren(Future<bool> Function() tun, {bool leise = false}) async {
     if (_oeffnetGerade) return;
     setState(() {
       lockFehler = null;
@@ -529,15 +668,17 @@ extension _Sperre on _HomeState {
       // und soll aussehen wie frisch installiert (AppState._entsperreMit);
       // bis 22.11.2026 stand "Entsperren fehlgeschlagen" danach noch auf dem
       // Einrichtungsbildschirm — ein Hinweis fuer den, der zugesehen hat.
-      if (!ok && mounted && st.hatIdentitaet) {
+      if (!ok && !leise && mounted && st.hatIdentitaet) {
         setState(() => lockFehler = t('unlockFailed'));
       }
+    } on EntsperrenAbgebrochen {
+      // Er weiss, was er getan hat.
     } on UnlockFailedException {
       // ABSICHTLICH OHNE GRUND: falsches Passwort, abgebrochene Anmeldung und
       // beschaedigtes Fach sollen von aussen gleich aussehen. Ein Fehler, der
       // sie unterscheidet, ist ein Hinweis fuer jeden, der Passwoerter
       // durchprobiert. Beim Stick ist es umgekehrt — siehe _stickMeldung.
-      if (mounted) setState(() => lockFehler = t('unlockFailed'));
+      if (mounted && !leise) setState(() => lockFehler = t('unlockFailed'));
     } catch (e) {
       if (mounted) setState(() => lockFehler = _stickMeldung(e));
     } finally {
@@ -551,7 +692,7 @@ extension _Sperre on _HomeState {
   /// gleich anbieten, sie neu einzurichten. Sonst scheitern sie beim naechsten
   /// Mal wieder.
   Future<void> _nachEntsperren() async {
-    if (!mounted || st.gesperrt) return;
+    if (!mounted || st.gesperrt || st.fernloeschung.faellig != null) return;
     final art = neuEinrichten.keys.where(st.ungueltigeFaktoren.contains).firstOrNull;
     if (art == null) return;
     await _bieteNeueSperre(t(neuEinrichten[art]!.offen),
@@ -571,12 +712,16 @@ extension _Sperre on _HomeState {
   /// koennte; dann fragt die App nur nach, wenn [frage] gesetzt ist.
   /// Rueckgabe: ob weitergemacht werden darf.
   /// [ja] und [nein]: eigene Woerter fuer die beiden Knoepfe dieser Frage.
-  Future<bool> frischBestaetigt({String? frage, String? ja, String? nein}) async {
+  /// [melde]: wer noch ein Fenster offen hat, sagt darin, woran es lag. Der Streifen am
+  /// unteren Rand laege dahinter.
+  Future<bool> frischBestaetigt(
+      {String? frage, String? ja, String? nein, void Function(String)? melde}) async {
+    final sag = melde ?? _hinweis;
     if (!st.brauchtFrischeAnmeldung) {
       if (frage == null) return true;
       final ok = await showDialog<bool>(
         context: context,
-        builder: (ctx) => AlertDialog(
+        builder: (ctx) => Rueckfrage(
           key: const ValueKey('nachfrage'),
           title: Text(t('confirmTitle')),
           content: Text(frage, style: mono(size: 12, color: p.muted, height: 1.5)),
@@ -607,14 +752,14 @@ extension _Sperre on _HomeState {
     ];
     if (arten.isEmpty) {
       final nurNeue = hier.any((k) => st.hatFaktor(zeilenArt[k]!));
-      _hinweis(t(nurNeue ? 'freshAuthNew' : 'freshAuthNone'));
+      sag(t(nurNeue ? 'freshAuthNew' : 'freshAuthNone'));
       return false;
     }
     var wahl = arten.first;
     if (arten.length > 1) {
       final gewaehlt = await showDialog<String>(
         context: context,
-        builder: (ctx) => SimpleDialog(
+        builder: (ctx) => Auswahl(
           title: Text(t('freshAuthTitle')),
           children: [
             for (final k in arten)
@@ -629,7 +774,7 @@ extension _Sperre on _HomeState {
       if (gewaehlt == null || !mounted) return false;
       wahl = gewaehlt;
     }
-    if (wahl == 'n_sperre.nachweisWoerter') return _bestaetigeMitWoertern();
+    if (wahl == 'n_sperre.nachweisWoerter') return _bestaetigeMitWoertern(sag);
     try {
       final bool? ok;
       switch (zeilenArt[wahl]!) {
@@ -657,16 +802,18 @@ extension _Sperre on _HomeState {
       }
       // NACH DEM PANIK-WORT KEIN WORT: "Entsperren fehlgeschlagen" ueber einer
       // frisch aussehenden App verriete, dass gerade etwas geschah.
-      if (ok != true && st.hatIdentitaet) _hinweis(t('unlockFailed'));
+      if (ok != true && st.hatIdentitaet) sag(t('unlockFailed'));
       return ok == true;
+    } on EntsperrenAbgebrochen {
+      return false;
     } on AnmeldungFehlgeschlagen catch (e) {
-      if (!e.abgebrochen) _hinweis(t(e.grund));
+      if (!e.abgebrochen) sag(t(e.grund));
       return false;
     } on UnlockFailedException {
-      _hinweis(t('unlockFailed'));
+      sag(t('unlockFailed'));
       return false;
     } catch (e) {
-      _hinweis(_stickMeldung(e));
+      sag(_stickMeldung(e));
       return false;
     } finally {
       stickPinCtl.clear();
@@ -674,7 +821,7 @@ extension _Sperre on _HomeState {
   }
 
   /// Die frische Anmeldung mit den zwoelf Woertern (siehe [frischBestaetigt]).
-  Future<bool> _bestaetigeMitWoertern() async {
+  Future<bool> _bestaetigeMitWoertern(void Function(String) sag) async {
     phraseCtl.clear();
     // Wie auf 'phrase': kein Bildschirmfoto, solange sie im Feld stehen.
     await st.geheimnisSichtbar(true);
@@ -682,23 +829,25 @@ extension _Sperre on _HomeState {
       if (!mounted) return false;
       final ok = await showDialog<bool>(
         context: context,
-        builder: (ctx) => AlertDialog(
+        builder: (ctx) => Rueckfrage(
           key: const ValueKey('nachweis-woerter'),
           backgroundColor: p.surf,
           // Wie in [_frageGeheimnis].
           scrollable: true,
           insetPadding: const EdgeInsets.symmetric(horizontal: 40, vertical: 8),
-          title: Text(t('n_sperre.nachweisWoerter'), style: doto(size: 17, color: p.ink)),
-          content: TextField(
+          title: Text(t('n_sperre.nachweisWoerter'), style: _dialogTitel),
+          content: Feldname(t('restoreHint'), TextField(
+            autofillHints: ausfuellen,
             controller: phraseCtl,
             maxLines: 4,
             autofocus: true,
             autocorrect: false,
             enableSuggestions: false,
+            enableIMEPersonalizedLearning: false,
             style: mono(size: 14, color: p.ink, height: 1.5),
             decoration: InputDecoration(
                 hintText: t('restoreHint'), hintStyle: mono(size: 13, color: p.dim)),
-          ),
+          )),
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(ctx, false),
@@ -713,17 +862,17 @@ extension _Sperre on _HomeState {
       if (ok != true || !mounted) return false;
       final woerter = _woerterAusEingabe();
       if (woerter == null) {
-        _hinweis(restoreFehler ?? t('unlockFailed'));
+        sag(restoreFehler ?? t('unlockFailed'));
         return false;
       }
       if (await st.bestaetigeMitWoertern(woerter)) return true;
-      _hinweis(t('n_sperre.woerterFremd'));
+      sag(t('n_sperre.woerterFremd'));
       return false;
     } on InvalidRecoveryPhraseException {
-      _hinweis(t('restoreChecksum'));
+      sag(t('restoreChecksum'));
       return false;
     } catch (_) {
-      _hinweis(t('unlockFailed'));
+      sag(t('unlockFailed'));
       return false;
     } finally {
       phraseCtl.clear();
@@ -779,6 +928,7 @@ extension _Sperre on _HomeState {
           hinweis: meldung == null
               ? t('stickPinHint')
               : '$meldung\n\n${t('stickPinHint')}',
+          ansagen: meldung != null,
           nurZahlen: true);
       pin = stickPinCtl.text;
       stickPinCtl.clear();
@@ -792,15 +942,55 @@ extension _Sperre on _HomeState {
     required TextEditingController ctl,
     required String hinweis,
     bool nurZahlen = false,
+    // In [hinweis] steht, woran der letzte Versuch lag.
+    bool ansagen = false,
     // Beim Nachweis mitten in der App ist nichts zu entsperren.
     String? tun,
     // Worum es geht, und ein eigenes Wort statt "Abbrechen".
     String? frage,
     String? lassen,
   }) {
+    Widget satz(Color farbe) {
+      final text = Text(hinweis, style: mono(size: 11, color: farbe, height: 1.5));
+      return ansagen ? _angesagt(text) : text;
+    }
+
+    // AUF DEM iPHONE EIN BLATT mit den Knoepfen oben: quer mit Tastatur war das Feld in der
+    // Mitte halb abgeschnitten. Hat "Abbrechen" hier ein eigenes Wort, bleibt es bei der
+    // Rueckfrage: das X sagte es nicht.
+    if (_apple != null && appleHand && lassen == null) {
+      return zeigeBogen<bool>(
+        context: context,
+        builder: (ctx) => HandBogen(
+          titel: titel,
+          schliessen: t('cancel'),
+          zu: () => Navigator.of(ctx).pop(false),
+          haken: (
+            name: tun ?? t('unlock'),
+            tun: () => Navigator.of(ctx).pop(true),
+            key: const ValueKey('geheimnis-fertig'),
+          ),
+          kinder: [
+            if (frage != null) ...[
+              Text(frage, style: mono(size: 12, color: p.muted, height: 1.5)),
+              const SizedBox(height: 14),
+            ],
+            _nacktesGeheimFeld(ctl, nurZahlen ? '' : t('pwHint'),
+                autofokus: true,
+                nurZahlen: nurZahlen,
+                beiFertig: () => Navigator.of(ctx).pop(true)),
+            const SizedBox(height: 10),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: satz(p.muted),
+            ),
+          ],
+        ),
+      );
+    }
     return showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => Rueckfrage(
         backgroundColor: p.surf,
         // DIE UEBERSCHRIFT ROLLT MIT, und der Rand oben und unten ist schmal:
         // quer mit Tastatur bleiben 160 dp, und Titel und Knoepfe nahmen sie
@@ -810,8 +1000,11 @@ extension _Sperre on _HomeState {
         shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
             side: BorderSide(color: p.line)),
-        title: Text(titel, style: doto(size: 17, color: p.ink)),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
+        title: Text(titel, style: _dialogTitel),
+        content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: _apple == null ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+            children: [
           if (frage != null) ...[
             Text(frage, style: mono(size: 12, color: p.muted, height: 1.5)),
             const SizedBox(height: 10),
@@ -823,7 +1016,7 @@ extension _Sperre on _HomeState {
               nurZahlen: nurZahlen,
               beiFertig: () => Navigator.of(ctx).pop(true)),
           const SizedBox(height: 10),
-          Text(hinweis, style: mono(size: 11, color: p.dim, height: 1.5)),
+          satz(p.dim),
         ]),
         actions: [
           TextButton(
@@ -859,6 +1052,16 @@ extension _Sperre on _HomeState {
   // hervorgehoben. Bei etwas, das ueber den Verlust der Identitaet
   // entscheidet, ist das kein Feinschliff.
 
+  /// Dasselbe in "Liquid Glass" und "Glas": Einstecken oder Auflegen.
+  Widget _appleStickWeg() => IgnorePointer(
+        ignoring: stickSchritt != null,
+        child: _appleSegmente(
+            [for (final w in const [StickWeg.usb, StickWeg.nfc]) w.name],
+            [t('stickUsb'), t('stickNfc')],
+            stickWeg.name,
+            (k) => setState(() => stickWeg = StickWeg.values.byName(k))),
+      );
+
   Widget _wegKnopf(StickWeg weg, String beschriftung) {
     final an = stickWeg == weg;
     return GestureDetector(
@@ -866,11 +1069,11 @@ extension _Sperre on _HomeState {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 11),
         alignment: Alignment.center,
-        decoration: BoxDecoration(
+        decoration: _deko(
             color: an ? p.tint : p.surf2,
             borderRadius: BorderRadius.circular(8),
             border: Border.all(color: an ? p.tintLine : p.line)),
-        child: Text(beschriftung.toUpperCase(),
+        child: Text(gross(beschriftung),
             style: mono(
                 size: 11,
                 weight: FontWeight.w500,

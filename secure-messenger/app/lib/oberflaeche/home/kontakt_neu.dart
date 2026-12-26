@@ -11,6 +11,17 @@ extension _KontaktNeu on _HomeState {
   /// persoenlichen Gespraech geht durch keinen Kanal, den jemand veraendern
   /// koennte. Bei 56 Zeichen ist Abtippen ausserdem fehleranfaellig.
   Future<void> _scanneQr() async {
+    if (_amMac) {
+      final code = await _qrAmMac(
+        titel: t('scan'),
+        hinweis: t('scanHint'),
+        fremderCode: t('n_einladen.scanFremderCode'),
+        passt: (s) => findeId(s, gueltig: st.adresseGueltig) != null,
+      );
+      final id = code == null ? null : findeId(code, gueltig: st.adresseGueltig);
+      if (id != null && mounted) setState(() => addCtl.text = adresseFormatiert(id));
+      return;
+    }
     final adresse = await Navigator.of(context).push<String>(
       MaterialPageRoute(
         builder: (_) => QrScanScreen(
@@ -41,23 +52,45 @@ extension _KontaktNeu on _HomeState {
     if (id != null) setState(() => addCtl.text = adresseFormatiert(id));
   }
 
-  /// Ob "QR-Bild öffnen" hier geht: am PC (Windows, Linux) ueber die
+  /// Ob es hier einen Scanner gibt: der von Android und iPhone, oder das
+  /// Kamerafenster des Macs ([QrKamera]).
+  bool get _scannerGehtHier => _amMac || kameraFotoMoeglich(imBrowser: imBrowser);
+
+  /// Das Kamerafenster am Mac. Null: abgebrochen, oder es ging nicht auf (dann
+  /// steht da, warum).
+  Future<String?> _qrAmMac({
+    required String titel,
+    required String hinweis,
+    required String fremderCode,
+    required bool Function(String) passt,
+  }) async {
+    final e = await QrKamera.scanne(
+        titel: titel,
+        hinweis: hinweis,
+        abbrechen: t('cancel'),
+        fremderCode: fremderCode,
+        passt: passt);
+    if (e.hindernis != null) {
+      _qrHinweis(e.hindernis == QrKameraHindernis.keinZugriff
+          ? 'n_apple.kameraMac'
+          : 'scanNoCamera');
+    }
+    return e.code;
+  }
+
+  /// Ob "QR-Bild öffnen" hier geht: am Rechner (Windows, Linux, Mac) ueber die
   /// Dateiwahl des Kanals bitdm/dateien, im Browser ueber ein
-  /// <input type=file>. Auf Android gibt es dafuer den Kamera-Scanner; macOS
-  /// und iOS haben keine Dateiwahl ([DateiWahl.auswahlFehlt]) — dort waere es
-  /// ein Knopf, der nichts tut.
+  /// <input type=file>. Auf Android und dem iPhone gibt es dafuer den
+  /// Kamera-Scanner. Ohne Dateiwahl ([DateiWahl.auswahlFehlt]) waere es ein
+  /// Knopf, der nichts tut.
   bool get _qrBildGehtHier =>
-      !_nurAufAndroid && (kIsWeb || st.dateien.auswahlFehlt == null);
+      !kameraFotoMoeglich(imBrowser: imBrowser) &&
+      (kIsWeb || st.dateien.auswahlFehlt == null);
 
   /// Sagt, warum nichts ins Feld kam. Laenger sichtbar als [_hinweis]: es ist
   /// ein ganzer Satz, und er sagt, was man jetzt tun kann.
-  void _qrHinweis(String schluessel) {
-    if (!mounted) return;
-    ScaffoldMessenger.maybeOf(context)
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-          content: Text(t(schluessel)), duration: const Duration(seconds: 5)));
-  }
+  void _qrHinweis(String schluessel) =>
+      _hinweis(t(schluessel), dauer: const Duration(seconds: 5));
 
   /// "Einfügen": holt die ID aus der Zwischenablage — eine rohe ID, einen
   /// Einladungslink oder einen ganzen Einladungstext mit Link darin
@@ -70,6 +103,7 @@ extension _KontaktNeu on _HomeState {
   Future<void> _fuegeEin() async {
     final text = await _ablageText();
     if (!mounted) return;
+    if (text == null) return _qrHinweis('n_apple.einsetzenNein');
     final id = findeId(text, gueltig: st.adresseGueltig);
     if (id == null) {
       _qrHinweis('qr_am_pc.keineIdInAblage');
@@ -178,6 +212,9 @@ extension _KontaktNeu on _HomeState {
       return;
     }
     setState(() => reqErgebnis = r.art == Hinzugefuegt.ungueltig ? null : r);
+    // AUF DEM iPHONE GEHT DIE TASTATUR DANN ZU: sie liegt sonst ueber der Karte mit "Chat
+    // öffnen".
+    if (_aufIphone && reqErgebnis != null) FocusManager.instance.primaryFocus?.unfocus();
     // JETZT und nicht erst bei der Zusage: die ist es ja, die man sonst
     // verpasst.
     if (r.art != Hinzugefuegt.ungueltig && r.art != Hinzugefuegt.schonKontakt) {
@@ -209,10 +246,25 @@ extension _KontaktNeu on _HomeState {
     // Zurueckgezogen, entfernt oder blockiert: dann steht nichts mehr aus.
     if (kontakt == null) return const SizedBox.shrink();
     final offen = kontakt.state != ContactState.active;
+    final satz = t(switch (erg.art) {
+      Hinzugefuegt.schonKontakt => 'reqKnownNote',
+      _ when !offen => 'reqAcceptedNote',
+      Hinzugefuegt.wartet => 'reqWaitsNote',
+      // Kommt die Verbindung, geht sie hinaus — dann stimmt der
+      // gewoehnliche Satz.
+      Hinzugefuegt.wartetAufNetz when st.verbindung != ConnectionState.online =>
+        'n_kontaktweg.wartetAufNetz',
+      Hinzugefuegt.wartetAufPlatz when st.speicherKlemmt => 'n_kontaktweg.wartetAufPlatz',
+      // Voll wurde er erst mit dieser Anfrage.
+      _ when st.anfrageWartetAufPlatz(kontakt) => 'n_kontaktweg.wartetAufPlatz',
+      _ when st.serverKenntNicht(kontakt.id) => 'n_leitung.idUnbekannt',
+      _ => 'reqSentNote',
+    });
+    if (_apple != null) return _appleAnfrageGruppe(kontakt.id, satz, erg.art, offen: offen);
     return Container(
       margin: const EdgeInsets.only(top: 16),
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: p.surf, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.line)),
+      decoration: _deko(color: p.surf, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.line)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           // "Ausstehend" nur, wo etwas aussteht, "Angenommen" nur, wo etwas
@@ -220,8 +272,8 @@ extension _KontaktNeu on _HomeState {
           if (erg.art != Hinzugefuegt.schonKontakt) ...[
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(color: p.tint, borderRadius: BorderRadius.circular(4)),
-              child: Text(t(offen ? 'pending' : 'reqAccepted').toUpperCase(), style: mono(size: 10, weight: FontWeight.w500, color: p.tintInk, spacing: 1.2)),
+              decoration: _deko(color: p.tint, borderRadius: BorderRadius.circular(4)),
+              child: Text(gross(t(offen ? 'pending' : 'reqAccepted')), style: mono(size: 10, weight: FontWeight.w500, color: p.tintInk, spacing: 1.2)),
             ),
             const SizedBox(width: 8),
           ],
@@ -236,21 +288,7 @@ extension _KontaktNeu on _HomeState {
         // etwas gedrueckt hat.
         Semantics(
           liveRegion: true,
-          child: Text(
-              t(switch (erg.art) {
-                Hinzugefuegt.schonKontakt => 'reqKnownNote',
-                _ when !offen => 'reqAcceptedNote',
-                Hinzugefuegt.wartet => 'reqWaitsNote',
-                // Kommt die Verbindung, geht sie hinaus — dann stimmt der
-                // gewoehnliche Satz.
-                Hinzugefuegt.wartetAufNetz
-                    when st.verbindung != ConnectionState.online =>
-                  'n_kontaktweg.wartetAufNetz',
-                _ when st.serverKenntNicht(kontakt.id) =>
-                  'n_leitung.idUnbekannt',
-                _ => 'reqSentNote',
-              }),
-              style: mono(size: 12, color: p.muted, height: 1.4)),
+          child: Text(satz, style: mono(size: 12, color: p.muted, height: 1.4)),
         ),
         if (!offen) ...[
           const SizedBox(height: 12),
@@ -261,14 +299,87 @@ extension _KontaktNeu on _HomeState {
     );
   }
 
+  /// Dasselbe in "Liquid Glass": eine Zeile wie ueberall, mit Bild, Name und einem Haken,
+  /// und "Chat öffnen" ist der eine grosse Knopf. "Anfrage senden" ist dann weg ([addScreen]).
+  Widget _appleAnfrageGruppe(String id, String satz, Hinzugefuegt art, {required bool offen}) {
+    final f = _apple!;
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        settingCard(
+          child: Row(children: [
+            _appleBild(id, mass(32, 44)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Semantics(
+                container: true,
+                liveRegion: true,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(kontaktEinzeilig(id),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: _alsKennung(_zeilenTitel, wenn: st.spitznameVon(id) == null)),
+                  const SizedBox(height: 2),
+                  // Der Stand nur, wo etwas angefragt war.
+                  if (art != Hinzugefuegt.schonKontakt)
+                    Text(t(offen ? 'pending' : 'reqAccepted'),
+                        style: systemschrift(12,
+                            gewicht: FontWeight.w500, farbe: p.muted, hoehe: 1.3)),
+                ]),
+              ),
+            ),
+            const SizedBox(width: 12),
+            ExcludeSemantics(
+              child: Zeichen(offen ? 'clock' : 'checkmark.circle.fill',
+                  groesse: 18, farbe: offen ? p.muted : f.gruen),
+            ),
+          ]),
+        ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(mass(12, 16), 7, 12, 0),
+          child: Text(satz, style: systemschrift(11, farbe: p.muted, hoehe: 1.35)),
+        ),
+        if (!offen) ...[
+          const SizedBox(height: 16),
+          _knopfBreite(outlineBtn(t('openChat'), () => _zumNeuenChat(id),
+              padding: const EdgeInsets.all(13))),
+        ],
+      ]),
+    );
+  }
+
   // ---- ADD ----
   Widget addScreen() {
+    // IST SIE HINAUS, ist "Anfrage senden" nicht mehr der naechste Schritt. Kommt eine andere
+    // ID ins Feld, ist es wieder da ([_addGeaendert]).
+    final hinaus = _apple != null &&
+        st.kontakte.any((k) => k.id == reqErgebnis?.id);
+    final knoepfe = [
+      smallBtn(t('paste'), _fuegeEin),
+      // KEIN QR-SCANNER AUSSERHALB VON ANDROID UND IPHONE. pubspec.lock
+      // bringt nur camera_android_camerax, camera_avfoundation (iPhone)
+      // und camera_web mit — auf Windows, Linux und dem Mac wirft `availableCameras()` eine
+      // MissingPluginException. Der Druck landete also auf einer Seite mit
+      // Fehlermeldung statt auf einem Scanner. Im Web gibt es camera_web,
+      // dort ist aber `startImageStream` nicht umgesetzt — dasselbe Ende.
+      //
+      // Dieselbe Begruendung wie bei den Anmeldefaktoren (`_faktorGehtHier`):
+      // ein Bedienelement, das auf Tippen mit einem Fehler antwortet, laesst
+      // am Rest der App zweifeln. Im Widget-Test meldet Flutter android,
+      // dort bleibt der Knopf sichtbar.
+      if (_scannerGehtHier) smallBtn(t('scan'), _scanneQr),
+      // STATT DES SCANNERS AM PC UND IM BROWSER: ein QR-Code als Bild
+      // (Bildschirmfoto, Bild aus einer Mail). Begruendung bei
+      // [_qrBildGehtHier].
+      if (_qrBildGehtHier)
+        smallBtn(t('qr_am_pc.bildOeffnen'), _qrAusBild),
+    ];
     final Widget inhalt = Padding(
-      padding: const EdgeInsets.fromLTRB(22, 17, 22, 22),
+      padding: _seitenRand(const EdgeInsets.fromLTRB(22, 17, 22, 22)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           iconBtn('‹', () => go('chats')),
-          const SizedBox(width: 11),
+          if (_apple == null) const SizedBox(width: 11),
           // FEHLERBEHEBUNG, AUCH FUER ANDROID: ohne Expanded laeuft eine
           // laengere Uebersetzung aus der Row heraus ("Kontakt hinzufügen" auf
           // einem schmalen Telefon). Dass 'restore', 'test' und 'nahHilfe' das
@@ -278,14 +389,14 @@ extension _KontaktNeu on _HomeState {
         ]),
         const SizedBox(height: 16),
         // Der Name steht am Feld selbst.
-        ExcludeSemantics(child: Text(t('idLabel').toUpperCase(), style: mono(size: 10.5, color: p.dim, spacing: 1.6))),
+        ExcludeSemantics(child: Text(gross(t('idLabel')), style: mono(size: 10.5, color: p.dim, spacing: 1.6))),
         const SizedBox(height: 6),
         // Strg+Eingabe schickt die Anfrage; Begruendung siehe 'restore'. Der
         // Rahmen zeigt den Fokus, damit man das leere Feld am Zug erkennt.
         _mitStrgEingabe(
           sendReq,
           Container(
-          decoration: BoxDecoration(
+          decoration: _deko(
               color: p.surf2,
               borderRadius: BorderRadius.circular(8),
               border: Border.all(
@@ -297,6 +408,7 @@ extension _KontaktNeu on _HomeState {
             container: true,
             label: t('idLabel'),
             child: TextField(
+            autofillHints: ausfuellen,
             key: const ValueKey('neue-id'),
             controller: addCtl,
             focusNode: _addFokus,
@@ -308,53 +420,41 @@ extension _KontaktNeu on _HomeState {
             textInputAction: _amRechner ? eingabeAktion(TextInputAction.done) : null,
             onEditingComplete: _amRechner ? () {} : null,
             onSubmitted: _amRechner ? (_) => unawaited(sendReq()) : null,
-            style: doto(size: 15, weight: FontWeight.w600, color: p.ink, spacing: 1.4, height: 1.7),
+            style: _alsKennung(doto(size: 15, weight: _apple == null ? FontWeight.w600 : FontWeight.w400, color: p.ink, spacing: 1.4, height: 1.7)),
             cursorColor: p.accent,
             decoration: InputDecoration.collapsed(
                 hintText: null,
                 // So viele Zeilen wie das Feld, sonst waechst es mit.
-                hint: ExcludeSemantics(child: Text(beispielAdresse, maxLines: 3, overflow: TextOverflow.ellipsis, style: doto(size: 15, weight: FontWeight.w600, color: p.dim, spacing: 1.4, height: 1.7)))),
+                hint: ExcludeSemantics(
+                    child: Padding(
+                        // Sonst steht die Schreibmarke auf dem ersten Buchstaben.
+                        padding: EdgeInsets.only(left: _apple == null ? 0 : 2),
+                        child: Text(beispielAdresse, maxLines: 3, overflow: TextOverflow.ellipsis, style: _alsKennung(doto(size: 15, weight: _apple == null ? FontWeight.w600 : FontWeight.w400, color: p.dim, spacing: 1.4, height: 1.7)))))),
           )),
         ),
         ),
         const SizedBox(height: 8),
-        Row(children: [
-          smallBtn(t('paste'), _fuegeEin),
-          // KEIN QR-SCANNER AUSSERHALB VON ANDROID. pubspec.lock bringt nur
-          // camera_android_camerax, camera_avfoundation und camera_web mit —
-          // auf Windows und Linux wirft `availableCameras()` eine
-          // MissingPluginException. Der Druck landete also auf einer Seite mit
-          // Fehlermeldung statt auf einem Scanner. Im Web gibt es camera_web,
-          // dort ist aber `startImageStream` nicht umgesetzt — dasselbe Ende.
-          //
-          // Dieselbe Begruendung wie bei den Anmeldefaktoren (`_faktorGehtHier`):
-          // ein Bedienelement, das auf Tippen mit einem Fehler antwortet, laesst
-          // am Rest der App zweifeln. Im Widget-Test meldet Flutter android,
-          // dort bleibt der Knopf sichtbar.
-          if (_nurAufAndroid) const SizedBox(width: 8),
-          if (_nurAufAndroid) smallBtn(t('scan'), _scanneQr),
-          // STATT DES SCANNERS AM PC UND IM BROWSER: ein QR-Code als Bild
-          // (Bildschirmfoto, Bild aus einer Mail). Begruendung bei
-          // [_qrBildGehtHier].
-          if (_qrBildGehtHier) const SizedBox(width: 8),
-          if (_qrBildGehtHier)
-            smallBtn(t('qr_am_pc.bildOeffnen'), _qrAusBild),
-        ]),
+        // Umbrechen darf sie nur auf dem Glas: ein `smallBtn` fuellte sonst je eine Zeile.
+        if (_apple == null) Row(spacing: 8, children: knoepfe) else Wrap(spacing: 8, runSpacing: 8, children: knoepfe),
         // Kam die ID aus einem Einladungslink: sagen, dass noch nichts
         // passiert ist (home/einladungslink.dart).
         if (_einladungsId != null) _einladungsHinweis(),
-        namensFeld(),
-        const SizedBox(height: 16),
-        _knopfBreite(outlineBtn(t('sendReq'), sendReq, padding: const EdgeInsets.all(13))),
+        if (!hinaus) ...[
+          namensFeld(),
+          const SizedBox(height: 16),
+          _knopfBreite(outlineBtn(t('sendReq'), sendReq, padding: const EdgeInsets.all(13))),
+        ],
         if (reqErgebnis case final erg?) _anfrageKarte(erg),
         if (st.adressFehler) ...[
           const SizedBox(height: 12),
           Semantics(
             liveRegion: true,
             child: Text(
-                t(st.letzterFehler == 'eigeneId'
-                    ? 'n_einstieg.eigeneId'
-                    : 'badAddress'),
+                t(switch (st.letzterFehler) {
+                  'eigeneId' => 'n_einstieg.eigeneId',
+                  'anfrageGingNicht' => 'n_einstieg.anfrageGingNicht',
+                  _ => 'badAddress',
+                }),
                 key: const ValueKey('adress-fehler'),
                 style: mono(size: 11.5, color: p.accLight, height: 1.5)),
           ),

@@ -30,6 +30,8 @@ extension _Zahlung on _HomeState {
     // Adresse als falsch, bis man das Fenster neu oeffnete (t03 Fund 17).
     String? testnetz;
     String? ausWallet;
+    var fragt = false;
+    var offen = true;
 
     ZahlungsPruefung pruefe() => Zahlungsanfrage.pruefe(waehrung, ziel.text,
         betragEingabe: betrag.text,
@@ -78,7 +80,8 @@ extension _Zahlung on _HomeState {
               const SizedBox(height: 10),
               Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                 Expanded(
-                  child: TextField(
+                  child: Feldname(t('payReqTarget_${waehrung.code}'), TextField(
+                    autofillHints: ausfuellen,
                     key: const ValueKey('zahlung-ziel'),
                     controller: ziel,
                     maxLines: waehrung == Waehrung.bitcoin ? 1 : 3,
@@ -89,13 +92,17 @@ extension _Zahlung on _HomeState {
                     style: mono(size: 12.5, color: p.ink),
                     decoration: feld(t('payReqTarget_${waehrung.code}')),
                     onChanged: geaendert,
-                  ),
+                  )),
                 ),
                 TextButton(
                   onPressed: () async {
-                    final d = await Clipboard.getData(Clipboard.kTextPlain);
-                    if (d?.text == null) return;
-                    ziel.text = d!.text!;
+                    final text = await _ablageText() ?? '';
+                    if (text.isEmpty) {
+                      _hinweis(t('n_einstieg.ablageNichts'),
+                          dauer: const Duration(seconds: 4));
+                      return;
+                    }
+                    ziel.text = text;
                     geaendert(ziel.text);
                   },
                   child: Text(t('payReqPaste')),
@@ -104,8 +111,23 @@ extension _Zahlung on _HomeState {
               if (waehrung == Waehrung.bitcoin && st.wallet != null)
                 Align(alignment: Alignment.centerLeft, child: TextButton(
                   key: const ValueKey('zahlung-aus-wallet'),
-                  onPressed: () async {
-                    if (st.walletStand == null) await st.aktualisiereWallet();
+                  onPressed: fragt ? null : () async {
+                    // JEDES MAL NACHSEHEN, wie beim Oeffnen der Wallet: auf die
+                    // gemerkte Adresse kann inzwischen gezahlt worden sein. Die
+                    // neue kommt aus derselben Suche, also findet die Wallet sie
+                    // auch wieder. Hier wird nie selbst weitergezaehlt.
+                    final vorher = ziel.text;
+                    neu(() => fragt = true);
+                    try {
+                      await st.aktualisiereWallet(schnell: true)
+                          .timeout(const Duration(seconds: 15));
+                    } on TimeoutException {
+                      // Dann die letzte bekannte, wie ohne Netz.
+                    }
+                    if (!offen) return;
+                    neu(() => fragt = false);
+                    // Inzwischen selbst etwas eingetragen oder umgeschaltet.
+                    if (ziel.text != vorher || waehrung != Waehrung.bitcoin) return;
                     final a = st.walletStand?.empfangsAdresse;
                     if (a == null) return;
                     testnetz = st.walletTestnetz;
@@ -113,7 +135,7 @@ extension _Zahlung on _HomeState {
                     ziel.text = a;
                     geaendert(a);
                   },
-                  child: Text('+ ${t('payFromWallet')}'),
+                  child: Text(fragt ? t('walletLoading') : '+ ${t('payFromWallet')}'),
                 )),
               if (testnetz != null)
                 Text(t('payTestnet').replaceFirst('{n}', testnetz!),
@@ -124,7 +146,8 @@ extension _Zahlung on _HomeState {
                   child: Text(t('payReqLnAmount'), style: mono(size: 11, color: p.muted)),
                 )
               else
-                TextField(
+                Feldname('${t('payReqAmount')} · ${waehrung.einheit}', TextField(
+                  autofillHints: ausfuellen,
                   key: const ValueKey('zahlung-betrag'),
                   controller: betrag,
                   maxLength: 24,
@@ -133,8 +156,9 @@ extension _Zahlung on _HomeState {
                   style: mono(size: 13, color: p.ink),
                   decoration: feld('${t('payReqAmount')} · ${waehrung.einheit}'),
                   onChanged: geaendert,
-                ),
-              TextField(
+                )),
+              Feldname(t('payReqNote'), TextField(
+                autofillHints: ausfuellen,
                 key: const ValueKey('zahlung-notiz'),
                 controller: notiz,
                 maxLength: Zahlungsanfrage.maxNotiz,
@@ -142,7 +166,7 @@ extension _Zahlung on _HomeState {
                 style: mono(size: 13, color: p.ink),
                 decoration: feld(t('payReqNote')),
                 onChanged: geaendert,
-              ),
+              )),
               const SizedBox(height: 10),
               if (fehlerText != null)
                 Padding(
@@ -168,6 +192,7 @@ extension _Zahlung on _HomeState {
         await st.sendeZahlungsanfrage(cid, p.anfrage!);
       },
     );
+    offen = false;
     _entsorgeNachDemSchliessen([ziel, betrag, notiz]);
   }
 
@@ -191,18 +216,24 @@ extension _Zahlung on _HomeState {
     final z = Zahlungsanfrage.lies(m.text);
     // Kann nur eine kaputte Zeile sein (geprueft wurde beim Empfang).
     if (z == null) return Text(t('payReq'), style: mono(size: 12, color: p.dim));
+    final ablauf = z.rechnung?.ablauf;
+    if (ablauf == null) return _zahlungsKarte(cid, m, z);
+    return _BisAblauf(ablauf: ablauf, baue: () => _zahlungsKarte(cid, m, z));
+  }
+
+  Widget _zahlungsKarte(String cid, Message m, Zahlungsanfrage z) {
     final rechnung = z.rechnung;
     final abgelaufen = rechnung?.abgelaufen(DateTime.now()) ?? false;
     final darf = st.zahlungMoeglich(cid, m);
     final von = _zahlungVon(cid, m);
-    final betrag = z.betragText;
+    final betrag = switch (z.betragText) { final b? => zahl(b), null => null };
     final bezahlt = m.isMine ? null : st.bezahltStand(cid, m.id);
     return Column(
       key: ValueKey('zahlung-${m.id}'),
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text('${t('payReq')} · ${z.waehrung.anzeigename}'.toUpperCase(),
+        Text(gross('${t('payReq')} · ${z.waehrung.anzeigename}'),
             style: mono(size: 9, weight: FontWeight.w600, color: p.accLight, spacing: 1.1)),
         if (z.testnetz != null) _testnetzMarke(z.testnetz!),
         const SizedBox(height: 4),
@@ -223,7 +254,7 @@ extension _Zahlung on _HomeState {
         Text(betrag ?? t('payOpen'),
             key: ValueKey('zahlung-betrag-${m.id}'),
             style: TextStyle(
-                fontSize: betrag == null ? 13 : 16,
+                fontSize: _pt(betrag == null ? 13 : 16),
                 fontWeight: FontWeight.w700,
                 color: betrag == null ? p.muted : p.ink,
                 height: 1.3)),
@@ -234,7 +265,7 @@ extension _Zahlung on _HomeState {
           Text(z.notiz ?? rechnung!.beschreibung!,
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12.5, color: p.ink, height: 1.4)),
+              style: TextStyle(fontSize: _pt(12.5), color: p.ink, height: 1.4)),
         ],
         const SizedBox(height: 8),
         // DER QR-CODE ENTSTEHT HIER, auf dem Geraet (zxing2, lib/core/qr_bild.dart)
@@ -312,18 +343,17 @@ extension _Zahlung on _HomeState {
 
   /// Die Rueckfrage vor dem Bezahlen: Absender, GANZE Adresse, Betrag.
   Future<void> _bestaetigeZahlung(String cid, Message m, Zahlungsanfrage z) async {
-    // Die Karte rechnet den Ablauf nur beim Zeichnen; ein offener Chat kann
-    // laenger stehen als eine Rechnung gilt.
+    // Die Karte kann einen Augenblick nachgehen (siehe [_BisAblauf]).
     if (z.rechnung?.abgelaufen(DateTime.now()) ?? false) {
       _hinweis(t('payExpired'));
       return;
     }
     final von = _zahlungVon(cid, m);
-    final betrag = z.betragText;
+    final betrag = switch (z.betragText) { final b? => zahl(b), null => null };
     Widget zeile(String titel, Widget inhalt) => Padding(
           padding: const EdgeInsets.only(bottom: 12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(titel.toUpperCase(),
+            Text(gross(titel),
                 style: mono(size: 9, weight: FontWeight.w600, color: p.dim, spacing: 1.1)),
             const SizedBox(height: 4),
             inhalt,
@@ -331,7 +361,7 @@ extension _Zahlung on _HomeState {
         );
     final ja = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => Rueckfrage(
         backgroundColor: p.surf,
         title: Text(t('payAskTitle'), style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
         content: SingleChildScrollView(
@@ -352,7 +382,7 @@ extension _Zahlung on _HomeState {
                         ),
                       Text(adresseFormatiert(von),
                           key: const ValueKey('zahlung-frage-von'),
-                          style: mono(size: 11.5, color: p.ink, height: 1.45)),
+                          style: _alsKennung(mono(size: 11.5, color: p.ink, height: 1.45))),
                     ]),
                   ),
                 ])),
@@ -362,7 +392,7 @@ extension _Zahlung on _HomeState {
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
+                  decoration: _deko(
                       color: p.surf2,
                       borderRadius: BorderRadius.circular(6),
                       border: Border.all(color: p.line)),
@@ -386,7 +416,7 @@ extension _Zahlung on _HomeState {
                     style: mono(size: 13, weight: FontWeight.w600, color: p.ink))),
             if (z.notiz != null)
               zeile(t('payAskNote'),
-                  Text(z.notiz!, style: TextStyle(fontSize: 13, color: p.ink, height: 1.4))),
+                  Text(z.notiz!, style: TextStyle(fontSize: _pt(13), color: p.ink, height: 1.4))),
             Text(t('payAskInfo'), style: mono(size: 11, color: p.muted, height: 1.5)),
           ]),
         ),
@@ -449,7 +479,7 @@ extension _Zahlung on _HomeState {
 
   Future<void> _keineWallet(Zahlungsanfrage z) => showDialog<void>(
         context: context,
-        builder: (ctx) => AlertDialog(
+        builder: (ctx) => Rueckfrage(
           backgroundColor: p.surf,
           title: Text(t('payNoWalletTitle'), style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
           content: Text(t('payNoWallet').replaceFirst('{schema}', z.waehrung.schema),
@@ -473,9 +503,9 @@ extension _Zahlung on _HomeState {
         child: Container(
           key: const ValueKey('zahlung-testnetz'),
           padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-          decoration: BoxDecoration(
+          decoration: _deko(
               color: p.tint, borderRadius: BorderRadius.circular(4), border: Border.all(color: p.tintLine)),
-          child: Text(t('payTestnet').replaceFirst('{n}', netz).toUpperCase(),
+          child: Text(gross(t('payTestnet').replaceFirst('{n}', netz)),
               style: mono(size: 8.5, weight: FontWeight.w600, color: p.tintInk, spacing: 0.8)),
         ),
       );
@@ -492,11 +522,11 @@ extension _Zahlung on _HomeState {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text('${t('paySent')} · Bitcoin'.toUpperCase(),
+        Text(gross('${t('paySent')} · Bitcoin'),
             style: mono(size: 9, weight: FontWeight.w600, color: p.accLight, spacing: 1.1)),
         if (b.testnetz != null) _testnetzMarke(b.testnetz!),
         const SizedBox(height: 6),
-        Text(b.betragText, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: p.ink, height: 1.3)),
+        Text(zahl(b.betragText), style: TextStyle(fontSize: _pt(16), fontWeight: FontWeight.w700, color: p.ink, height: 1.3)),
         const SizedBox(height: 4),
         Text(_inGruppen(b.adresse), style: mono(size: 10.5, color: p.ink, height: 1.5)),
         const SizedBox(height: 4),
@@ -519,7 +549,7 @@ extension _Zahlung on _HomeState {
                 String text;
                 try {
                   final r = await st.wallet!.pruefeZahlung(b.txid, b.adresse);
-                  final an = '${btcText(r.anAdresse)} BTC';
+                  final an = '${zahl(btcText(r.anAdresse))} BTC';
                   // AELTER ALS DIE ANFRAGE? Dann belegt die Transaktion eine
                   // fruehere Zahlung an dieselbe Adresse, nicht diese
                   // (Review von PR #51). Ohne Bezug gilt der Beleg selbst.
@@ -550,4 +580,62 @@ extension _Zahlung on _HomeState {
       ],
     );
   }
+}
+
+/// Zeichnet [baue] neu, sobald [ablauf] vorbei ist. Sonst sah eine Rechnung im
+/// offenen Chat weiter gueltig aus, samt QR-Code zum Abfotografieren
+/// (Funktionstest vom 25.12.2026).
+///
+/// DER WECKER LAEUFT NUR, SOLANGE DIE KARTE ZU SEHEN IST: aus der Liste
+/// gerollt gibt es sie nicht mehr, und unter einer anderen Seite steht
+/// [TickerMode] auf aus.
+class _BisAblauf extends StatefulWidget {
+  const _BisAblauf({required this.ablauf, required this.baue});
+
+  final DateTime ablauf;
+  final Widget Function() baue;
+
+  @override
+  State<_BisAblauf> createState() => _BisAblaufState();
+}
+
+class _BisAblaufState extends State<_BisAblauf> {
+  Timer? _wecker;
+
+  /// Hoechstens eine Minute am Stueck: schlaeft das Geraet, bleibt ein Timer
+  /// stehen und kaeme sonst um die ganze Schlafzeit zu spaet.
+  void _stelle() {
+    _wecker?.cancel();
+    _wecker = null;
+    if (!TickerMode.valuesOf(context).enabled) return;
+    final rest = widget.ablauf.difference(DateTime.now());
+    if (rest <= Duration.zero) return;
+    const laengstens = Duration(minutes: 1);
+    _wecker = Timer(
+        rest < laengstens ? rest + const Duration(milliseconds: 20) : laengstens, () {
+      if (!widget.ablauf.isAfter(DateTime.now())) setState(() {});
+      _stelle();
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _stelle();
+  }
+
+  @override
+  void didUpdateWidget(_BisAblauf alt) {
+    super.didUpdateWidget(alt);
+    if (alt.ablauf != widget.ablauf) _stelle();
+  }
+
+  @override
+  void dispose() {
+    _wecker?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.baue();
 }

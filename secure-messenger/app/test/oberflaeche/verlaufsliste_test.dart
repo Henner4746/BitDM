@@ -266,13 +266,20 @@ void main() {
     final z = _zeilen(60);
     await tester.pumpWidget(_Buehne(z, mitlaufen: false));
     final vorher = rahmen(tester, 'm59');
-    b(tester).aendere(() {
-      b(tester).eigene = true;
-      z.add(_Zeile('neu', fremd: false));
-    });
+    b(tester).aendere(() => z.add(_Zeile('neu', fremd: true)));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(rahmen(tester, 'm59'), vorher);
+
+    // ABER NICHT BEI DER EIGENEN: sie lag sonst unter dem Rand, und man wusste
+    // nicht, ob sie hinaus ist (Funktionstest vom 25.12.2026, B-015).
+    b(tester).aendere(() {
+      b(tester).eigene = true;
+      z.add(_Zeile('meine', fremd: false));
+    });
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(rahmen(tester, 'meine').bottom, closeTo(ende(tester), 0.01));
   });
 
   testWidgets('IN EINEM KURZEN CHAT IST DIE NEUE IMMER ZU SEHEN, AUCH OHNE MITLAUFEN',

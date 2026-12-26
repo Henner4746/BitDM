@@ -1,4 +1,4 @@
-// chatliste.dart — Chatliste: Filter, Suche, Anfragen, Update-Karte.
+// chatliste.dart — Chatliste: Filter, Suche, Anfragen.
 //
 // Teil von home.dart (part). Der Zustand (Felder) steht in _HomeState,
 // und was beim Sperren vergessen wird, regelt _raeumeOberflaecheAuf dort.
@@ -19,55 +19,59 @@ extension _Chatliste on _HomeState {
       archiviert: kontakt?.archiviert ?? gruppe!.archiviert,
       stumm: kontakt?.stumm ?? gruppe!.stumm,
     );
-    _zeigeMenue(
-      stelle: stelle,
-      (ctx) {
-        Widget eintrag(String text, VoidCallback tun) => InkWell(
-              onTap: () {
-                Navigator.pop(ctx);
-                tun();
-              },
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                child: Text(text, style: mono(size: 13.5, color: p.ink)),
-              ),
-            );
+    Widget inhalt(BuildContext ctx) {
+        Widget eintrag(String text, VoidCallback tun, String zeichen, {bool warnend = false}) =>
+            _menueZeile(ctx, text, tun, zeichen: zeichen, warnend: warnend && _apple != null);
+        final luft = _apple == null || !appleHand;
         return SafeArea(
           child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const SizedBox(height: 8),
+            if (luft) const SizedBox(height: 8),
             eintrag(k.angeheftet ? t('unpin') : t('pin'),
-                () => st.setzeOrdnung(id, angeheftet: !k.angeheftet)),
+                () => st.setzeOrdnung(id, angeheftet: !k.angeheftet), k.angeheftet ? 'pin.slash' : 'pin'),
             eintrag(k.archiviert ? t('unarchive') : t('archive'),
-                () => st.setzeOrdnung(id, archiviert: !k.archiviert)),
+                () => st.setzeOrdnung(id, archiviert: !k.archiviert), 'archivebox'),
             eintrag(k.stumm ? t('unmute') : t('mute'),
-                () => st.setzeOrdnung(id, stumm: !k.stumm)),
+                () => st.setzeOrdnung(id, stumm: !k.stumm), k.stumm ? 'bell' : 'bell.slash'),
             // NICHT AM OFFENEN CHAT: den sieht man gerade an.
             if (st.ungelesenIn(id) > 0)
-              eintrag(t('n_liste.alsGelesen'), () => unawaited(st.markiereGelesen(id)))
+              eintrag(t('n_liste.alsGelesen'), () => unawaited(st.markiereGelesen(id)), 'message')
             else if (st.offeneUnterhaltung != id && st.vorschauen[id]?.nachricht != null && !st.istNotizen(id))
-              eintrag(t('n_liste.alsUngelesen'), () => unawaited(_alsUngelesen(id))),
-            eintrag(t('export.menu'), () => unawaited(chatExportieren(id))),
+              eintrag(t('n_liste.alsUngelesen'), () => unawaited(_alsUngelesen(id)), 'message.badge'),
+            eintrag(t('export.menu'), () => unawaited(chatExportieren(id)), 'square.and.arrow.up'),
             if (st.vorschauen[id]?.nachricht != null)
-              eintrag(t('n_zeit.leeren'), () => unawaited(_leereChat(id))),
+              eintrag(t('n_zeit.leeren'), () => unawaited(_leereChat(id)), 'trash', warnend: true),
             // Nur an einem Gegenueber: die Notizen hat man mit sich selbst,
             // und eine Gruppe hat keine einzelne ID.
             if (kontakt != null && gruppe == null && !st.istNotizen(id))
-              eintrag(t('melden.knopf'), () => unawaited(meldeBlatt(id))),
+              eintrag(t('melden.knopf'), () => unawaited(meldeBlatt(id)), 'exclamationmark.bubble'),
             // Nur an einem Kontakt: eine Gruppe blockiert man nicht, man
             // verlaesst sie, und die Notizen sind man selbst.
             if (kontakt != null && !st.istNotizen(id))
               st.istBlockiert(id)
-                  ? eintrag(t('blockieren.aufheben'), () => unawaited(_hebeBlockierungAuf(id)))
-                  : eintrag(t('blockieren.knopf'), () => _blockiereMitRueckfrage(id)),
+                  ? eintrag(t('blockieren.aufheben'), () => unawaited(_hebeBlockierungAuf(id)), 'hand.raised.slash')
+                  : eintrag(t('blockieren.knopf'), () => _blockiereMitRueckfrage(id), 'hand.raised', warnend: true),
             // Erst wenn man nicht mehr dabei ist: vorher verlaesst man sie.
             if (gruppe != null && !gruppe.aktiv)
               eintrag(t('n_gruppen.loeschen'),
-                  () => unawaited(_loescheGruppeNachRueckfrage(id))),
-            const SizedBox(height: 6),
+                  () => unawaited(_loescheGruppeNachRueckfrage(id)), 'trash', warnend: true),
+            if (luft) const SizedBox(height: 6),
           ])),
         );
-      },
-    );
+    }
+
+    if (_apple != null && appleHand) {
+      _tastaturBleibtZu();
+      if (zeigeGehalten(context,
+          was: RenderAbzug.zu('chat-$id'),
+          karte: () => gruppe == null ? contactRow(id) : gruppenZeile(gruppe),
+          rechts: false,
+          breite: 262,
+          ansage: gruppe?.name ?? (st.istNotizen(id) ? t('notes') : kontaktTitel(id)),
+          menue: (ctx, _) => inhalt(ctx))) {
+        return;
+      }
+    }
+    _zeigeMenue(inhalt, stelle: stelle);
   }
 
   Future<void> _alsUngelesen(String id) async {
@@ -85,7 +89,7 @@ extension _Chatliste on _HomeState {
   Future<void> chatExportieren(String id) async {
     final art = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => Rueckfrage(
         key: const ValueKey('export-dialog'),
         backgroundColor: p.surf,
         title: Text(t('export.title'),
@@ -146,36 +150,6 @@ extension _Chatliste on _HomeState {
         _ => true,
       };
 
-  /// Der ruhige Hinweis auf eine neue Fassung ueber der Chatliste.
-  ///
-  /// KEIN ALARM UND KEINE SPERRE: die App bleibt voll benutzbar, und "Spaeter"
-  /// nimmt die Karte fuer genau diese Fassung weg (AppState.updateSpaeter).
-  /// Im Browser gibt es nichts zu installieren — dort laedt "Neu laden" die
-  /// Seite, und der Server liefert die neue Fassung aus.
-  Widget updateKarte(String neu) {
-    return Container(
-      key: const ValueKey('update-hinweis'),
-      margin: const EdgeInsets.fromLTRB(17, 8, 17, 0),
-      padding: const EdgeInsets.all(11),
-      decoration: BoxDecoration(
-          color: p.surf2,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: p.line)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(t('updateAvail').replaceFirst('{neu}', neu),
-            style: mono(size: 12, color: p.ink, height: 1.4)),
-        const SizedBox(height: 8),
-        _knopfPaar(
-            outlineBtn(
-                kIsWeb ? t('updateReload') : t('updateSite'),
-                kIsWeb ? browserNeuLaden : () => _oeffneLink('https://bitdm.net'),
-                padding: const EdgeInsets.all(8)),
-            outlineBtn(t('updateLater'), () => unawaited(st.updateSpaeter()),
-                accent: false, padding: const EdgeInsets.all(8))),
-      ]),
-    );
-  }
-
   /// Der Server laesst dieses Geraet gerade nicht herein und hat gesagt,
   /// warum: was los ist, ob sich die App selbst kuemmert, und was der Nutzer
   /// tun kann. Bis 22.12.2026 stand in all diesen Lagen nur "keine
@@ -188,7 +162,7 @@ extension _Chatliste on _HomeState {
       key: const ValueKey('relay-absage'),
       margin: const EdgeInsets.fromLTRB(17, 2, 17, 10),
       padding: const EdgeInsets.all(11),
-      decoration: BoxDecoration(
+      decoration: _deko(
           color: p.surf2,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(color: p.line)),
@@ -242,27 +216,31 @@ extension _Chatliste on _HomeState {
             Padding(
               padding: const EdgeInsets.only(right: 6),
               child: Semantics(
+                container: true,
                 button: true,
+                enabled: true,
                 selected: _filter == f,
                 label: f == 'stern' ? t('filterStarred') : namen[f],
-                excludeSemantics: true,
-                // `excludeSemantics` nimmt auch das Antippen des
-                // GestureDetector darunter mit — ohne `onTap` hier hatte der
-                // Knoten fuer die Vorlesefunktion keine Aktion zum Antippen.
-                onTap: () => waehle(f),
-                child: _tippflaeche(
-                  key: ValueKey('filter-$f'),
+                child: _Bedienbar(
+                  imFenster: _imFenster,
                   onTap: () => waehle(f),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: _filter == f ? p.tint : Colors.transparent,
-                      borderRadius: BorderRadius.circular(99),
-                      border: Border.all(color: _filter == f ? p.tintLine : p.line),
-                    ),
-                    child: Text(namen[f]!.toUpperCase(),
-                        style: mono(size: 9.5, weight: FontWeight.w600, spacing: 0.9,
-                            color: _filter == f ? p.tintInk : p.muted)),
+                  bau: (ueber, fokus) => _tippflaeche(
+                    key: ValueKey('filter-$f'),
+                    onTap: () => waehle(f),
+                    child: ExcludeSemantics(child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                      decoration: _deko(
+                        color: _filter == f ? p.tint : fokus ? p.wash : Colors.transparent,
+                        borderRadius: BorderRadius.circular(99),
+                        border: Border.all(
+                            color: ueber || fokus
+                                ? p.accHover
+                                : _filter == f ? p.tintLine : p.line),
+                      ),
+                      child: Text(gross(namen[f]!),
+                          style: mono(size: 9.5, weight: FontWeight.w600, spacing: 0.9,
+                              color: _filter == f ? p.tintInk : p.muted)),
+                    )),
                   ),
                 ),
               ),
@@ -382,8 +360,10 @@ extension _Chatliste on _HomeState {
       Flexible(
         child: AnimatedDefaultTextStyle(
           duration: Bewegung.klein,
-          style: mono(size: 10, weight: FontWeight.w500, color: farbe, spacing: 1.1),
-          child: Text(text.toUpperCase(),
+          // Auf Glas sagt der Punkt die Farbe; Schrift im Akzent waere vor einem Foto
+          // nicht mehr zu lesen.
+          style: mono(size: 10, weight: FontWeight.w500, color: _apple?.seiteText2 ?? farbe, spacing: 1.1),
+          child: Text(gross(text),
               maxLines: 1, overflow: TextOverflow.ellipsis),
         ),
       ),
@@ -412,7 +392,7 @@ extension _Chatliste on _HomeState {
         child: Container(
           width: double.infinity,
           padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
+          decoration: _deko(
             color: p.surf,
             borderRadius: BorderRadius.circular(10),
             border: Border.all(color: p.line),
@@ -420,10 +400,12 @@ extension _Chatliste on _HomeState {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             label6(t('leere_chatliste.titel')),
             _schritt(1, t('leere_chatliste.schritt1_titel'), t('leere_chatliste.schritt1_text')),
-            // Gescannt wird nur auf Android; am PC und im Browser gibt es dafuer
+            // Gescannt wird auf Android, iPhone und Mac; am PC und im Browser gibt es dafuer
             // keinen Knopf ([addScreen]).
             _schritt(2, t('leere_chatliste.schritt2_titel'),
-                t(_nurAufAndroid ? 'leere_chatliste.schritt2_text' : 'n_einstieg.schritt2OhneKamera')),
+                t(_scannerGehtHier
+                    ? 'leere_chatliste.schritt2_text'
+                    : 'n_einstieg.schritt2OhneKamera')),
             _schritt(3, t('leere_chatliste.schritt3_titel'), t('leere_chatliste.schritt3_text')),
             outlineBtn(t('leere_chatliste.einladen'), freundEinladen),
             const SizedBox(height: 8),
@@ -439,7 +421,7 @@ extension _Chatliste on _HomeState {
 
   /// Das Blatt "So funktioniert es": ID tauschen, Anfrage, annehmen, schreiben.
   void _zeigeSoFunktioniertEs() {
-    showModalBottomSheet<void>(
+    zeigeBlatt<void>(
       context: context,
       backgroundColor: p.surf,
       isScrollControlled: true,
@@ -469,12 +451,6 @@ extension _Chatliste on _HomeState {
   }
 
   Widget chatsScreen() {
-    final chats = _chatFolge(
-        (id, gruppe, archiviert) => archiviert == _zeigeArchiv && _passt(id, gruppe));
-    bool oben(String id) =>
-        st.gruppeZu(id)?.angeheftet ??
-        st.kontakte.any((k) => k.id == id && k.angeheftet);
-    final angeheftet = chats.takeWhile(oben).toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Padding(
         // Rechts und oben weniger als links: die Tippflaeche um das "+" bringt
@@ -514,15 +490,15 @@ extension _Chatliste on _HomeState {
               onTap: _zumHinzufuegen,
               child: Container(
                 width: 32, height: 32, alignment: Alignment.center,
-                decoration: BoxDecoration(
+                decoration: _deko(
                     color: fokus ? p.wash : null,
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
                         color: ueber || fokus ? p.accHover : p.accent)),
                 child: ExcludeSemantics(
-                  child: Text('+',
-                      textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.4),
-                      style: TextStyle(color: p.accLight, fontSize: 18, height: 1)),
+                  child: _symbol('+', 'plus',
+                      TextStyle(color: p.accLight, fontSize: 18, height: 1),
+                      textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.4)),
                 ),
               ),
             ),
@@ -533,88 +509,120 @@ extension _Chatliste on _HomeState {
       suchFeld(),
       if (!_sucht && !_zeigeArchiv) filterLeiste(),
       Expanded(
-        child: _sucht
-            ? suchErgebnis()
-            : _wirksamerFilter == 'stern'
-            ? sternListe()
-            : ListView(padding: const EdgeInsets.symmetric(vertical: 6), children: [
-          // IN DER LISTE und nicht darueber: der Text ist lang, und bei grosser
-          // Schrift auf einem kleinen Bildschirm liesse er der Liste keinen
-          // Platz. So rollt er mit.
-          if (st.einstellungen.nurNahbereich && !_zeigeArchiv) nurNaheZeile(),
-          if (st.relayAbsage case final a?
-              when st.verbindung == ConnectionState.error ||
-                  st.verbindung == ConnectionState.connecting)
-            absageKarte(a),
-          if (_torPruefen) _torKarte(),
-          if (_zeigeArchiv)
-            _listenZeile(
-                // Vorgelesen ohne das '‹' davor.
-                Text('‹ ${t('backToChats')}',
-                    semanticsLabel: t('backToChats'),
-                    style: mono(size: 12, color: p.accLight)),
-                () => setState(() => _zeigeArchiv = false)),
-          if (!_zeigeArchiv) ...[
-          // EIN FREMDES GERAET MIT MEINEN WOERTERN geht vor allem anderen
-          // (geraete_seite.dart).
-          if (st.neuesGeraetDa) NeuesGeraetKarte(st: st, stil: _geraeteStil),
-          // Sicherung, Passwort, neue Fassung (listenkarten.dart).
-          ..._listenKarten(),
-          if (_hinweisKarteZeigen)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(22, 8, 22, 10),
-              child: _hinweiseAus(wegklickbar: true),
-            ),
-          for (final k in st.offeneAnfragen) pendingCard(k),
-          ],
-          // ANGEHEFTET HEISST GANZ OBEN — ueber beide Arten hinweg, und auch
-          // ueber den Verteilerlisten. Die haben keine letzte Nachricht (sie
-          // geht in die einzelnen Chats) und stehen deshalb fest dazwischen.
-          for (final id in angeheftet) _chatZeile(id),
-          if (!_zeigeArchiv && _wirksamerFilter == 'alle')
-            for (final v in st.verteiler) verteilerZeile(v),
-          for (final id in chats.skip(angeheftet.length)) _chatZeile(id),
-          if (!_zeigeArchiv && _wirksamerFilter == 'alle') ..._eigeneAnfragenZeilen(),
-          if (!_zeigeArchiv && !st.kontakte.any((k) => st.istNotizen(k.id)) && st.meineAdresse.isNotEmpty)
-            _listenZeile(_plusText(t('notes')), () async {
-              final id = await st.notizenOeffnen();
-              if (mounted) oeffneChat(id);
-            }),
-          // Das Archiv ist ein Eintrag am Ende der Liste, wie bei Signal —
-          // und nur, wenn es etwas enthaelt.
-          if (!_zeigeArchiv && st.meineAdresse.isNotEmpty)
-            _listenZeile(_plusText(t('groupCreate')), _legeGruppeAnDialog),
-          if (!_zeigeArchiv && st.meineAdresse.isNotEmpty)
-            _listenZeile(_plusText(t('listCreate')), _legeVerteilerAnDialog,
-                key: const ValueKey('verteiler-neu')),
-          if (!_zeigeArchiv && _imArchiv > 0)
-            _listenZeile(
-                Row(children: [
-                  Flexible(
-                    child: Text(
-                        '${t('archived').toUpperCase()} ($_imArchiv)',
-                        style: mono(size: 11, color: p.muted, spacing: 1.2)),
-                  ),
-                  // SONST MERKT ES NIEMAND: Eine Nachricht in einem
-                  // archivierten Chat war von der Liste aus nicht zu sehen.
-                  if (_ungelesenImArchiv > 0) ...[
-                    const SizedBox(width: 10),
-                    Semantics(
-                      label: _ungelesenAnsage(_ungelesenImArchiv),
-                      child: ExcludeSemantics(child: ungelesenMarke(_ungelesenImArchiv)),
-                    ),
-                  ],
-                ]),
-                () => setState(() => _zeigeArchiv = true)),
-          if (contacts.isEmpty && st.offeneAnfragen.isEmpty && st.eigeneAnfragen.isEmpty)
-            _ersteSchritte(),
-          // Hier stand bis Dezember 2026 "Namen gibt es nicht, auch nicht
-          // lokal". Jetzt gibt es sie — nur fuer einen selbst (spitznamen.dart).
-          Padding(padding: const EdgeInsets.fromLTRB(22, 16, 22, 16), child: Text(t('spitznamen.liste'), style: mono(size: 11, color: p.dim, height: 1.5))),
-        ]),
+        // FUER SICH: mit einer langen Liste sprang Tab sonst zwischen ihren Zeilen, der Suche
+        // und den Filtern hin und her, weil Zeilen ausserhalb des Bildes auf deren Hoehe
+        // liegen (Funktionstest vom 25.12.2026, B-022).
+        child: FocusTraversalGroup(
+          child: _sucht
+              ? suchErgebnis()
+              : _wirksamerFilter == 'stern'
+              ? sternListe()
+              : ListView(padding: const EdgeInsets.symmetric(vertical: 6), children: _listenInhalt()),
+        ),
       ),
     ]);
   }
+
+  /// Die Zeilen der Chatliste, von den Karten ganz oben bis zum Hinweis ganz unten.
+  List<Widget> _listenInhalt() {
+    final chats = _chatFolge(
+        (id, gruppe, archiviert) => archiviert == _zeigeArchiv && _passt(id, gruppe));
+    bool oben(String id) =>
+        st.gruppeZu(id)?.angeheftet ??
+        st.kontakte.any((k) => k.id == id && k.angeheftet);
+    final angeheftet = chats.takeWhile(oben).toList();
+    return [
+      // IN DER LISTE und nicht darueber: der Text ist lang, und bei grosser
+      // Schrift auf einem kleinen Bildschirm liesse er der Liste keinen
+      // Platz. So rollt er mit.
+      if (st.einstellungen.nurNahbereich && !_zeigeArchiv) nurNaheZeile(),
+      if (st.relayAbsage case final a?
+          when st.verbindung == ConnectionState.error ||
+              st.verbindung == ConnectionState.connecting)
+        absageKarte(a),
+      if (_torPruefen) _torKarte(),
+      if (_zeigeArchiv && _apple != null)
+        _appleListenZeile('chevron.left', t('backToChats'), () => setState(() => _zeigeArchiv = false))
+      else if (_zeigeArchiv)
+        _listenZeile(
+            // Vorgelesen ohne das '‹' davor.
+            Text('‹ ${t('backToChats')}',
+                semanticsLabel: t('backToChats'),
+                style: mono(size: 12, color: p.accLight)),
+            () => setState(() => _zeigeArchiv = false)),
+      if (!_zeigeArchiv) ...[
+      // EIN FREMDES GERAET MIT MEINEN WOERTERN geht vor allem anderen
+      // (geraete_seite.dart).
+      if (st.neuesGeraetDa) NeuesGeraetKarte(st: st, stil: _geraeteStil),
+      // Sicherung, Passwort, neue Fassung (listenkarten.dart).
+      ..._listenKarten(),
+      if (_hinweisKarteZeigen)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(22, 8, 22, 10),
+          child: _hinweiseAus(wegklickbar: true),
+        ),
+      for (final k in st.offeneAnfragen) pendingCard(k),
+      ],
+      // ANGEHEFTET HEISST GANZ OBEN — ueber beide Arten hinweg, und auch
+      // ueber den Verteilerlisten. Die haben keine letzte Nachricht (sie
+      // geht in die einzelnen Chats) und stehen deshalb fest dazwischen.
+      for (final id in angeheftet) _chatZeile(id),
+      if (!_zeigeArchiv && _wirksamerFilter == 'alle')
+        for (final v in st.verteiler) verteilerZeile(v),
+      for (final id in chats.skip(angeheftet.length)) _chatZeile(id),
+      if (chats.isEmpty && _wirksamerFilter == 'ungelesen')
+        _suchHinweis(t('n_liste.leerUngelesen')),
+      if (chats.isEmpty && _wirksamerFilter == 'gruppen')
+        _suchHinweis(t('n_liste.leerGruppen')),
+      if (!_zeigeArchiv && _wirksamerFilter == 'alle') ..._eigeneAnfragenZeilen(),
+      if (!_zeigeArchiv && !st.kontakte.any((k) => st.istNotizen(k.id)) && st.meineAdresse.isNotEmpty)
+        _neuZeile('note.text', t('notes'), () async {
+          final id = await st.notizenOeffnen();
+          if (mounted) oeffneChat(id);
+        }),
+      // Das Archiv ist ein Eintrag am Ende der Liste, wie bei Signal —
+      // und nur, wenn es etwas enthaelt.
+      if (!_zeigeArchiv && st.meineAdresse.isNotEmpty)
+        _neuZeile('person.2.badge.plus', t('groupCreate'), _legeGruppeAnDialog),
+      if (!_zeigeArchiv && st.meineAdresse.isNotEmpty)
+        _neuZeile('megaphone', t('listCreate'), _legeVerteilerAnDialog,
+            key: const ValueKey('verteiler-neu')),
+      if (!_zeigeArchiv && _imArchiv > 0)
+        if (_apple != null)
+          _appleListenZeile('archivebox', '${t('archived')} ($_imArchiv)',
+              () => setState(() => _zeigeArchiv = true), zahl: _ungelesenImArchiv)
+        else
+        _listenZeile(
+            Row(children: [
+              Flexible(
+                child: Text(
+                    '${gross(t('archived'))} ($_imArchiv)',
+                    style: mono(size: 11, color: p.muted, spacing: 1.2)),
+              ),
+              // SONST MERKT ES NIEMAND: Eine Nachricht in einem
+              // archivierten Chat war von der Liste aus nicht zu sehen.
+              if (_ungelesenImArchiv > 0) ...[
+                const SizedBox(width: 10),
+                Semantics(
+                  label: _ungelesenAnsage(_ungelesenImArchiv),
+                  child: ExcludeSemantics(child: ungelesenMarke(_ungelesenImArchiv)),
+                ),
+              ],
+            ]),
+            () => setState(() => _zeigeArchiv = true)),
+      // Die Notizen zaehlen nicht: mit ihnen allein schreibt man niemandem.
+      if (contacts.every(st.istNotizen) && st.offeneAnfragen.isEmpty && st.eigeneAnfragen.isEmpty)
+        _ersteSchritte(),
+      // Hier stand bis Dezember 2026 "Namen gibt es nicht, auch nicht
+      // lokal". Jetzt gibt es sie — nur fuer einen selbst (spitznamen.dart).
+      Padding(padding: const EdgeInsets.fromLTRB(22, 16, 22, 16), child: Text(t('spitznamen.liste'), style: mono(size: 11, color: p.dim, height: 1.5))),
+    ];
+  }
+
+  /// "+ Neue Gruppe" am Ende der Liste. [zeichen]: was Apple dafuer nimmt.
+  Widget _neuZeile(String zeichen, String text, VoidCallback tun, {Key? key}) => _apple != null
+      ? _appleListenZeile(zeichen, text, tun, key: key)
+      : _listenZeile(_plusText(text), tun, key: key);
 
   Widget unbekannteWoerterKarte() => Padding(
         key: const ValueKey('woerter-unbekannt'),
@@ -631,10 +639,10 @@ extension _Chatliste on _HomeState {
         ]),
       );
 
-  Widget pendingCard(Contact k) => Container(
+  Widget pendingCard(Contact k) => _apple != null ? _appleAnfrage(k) : Container(
         margin: const EdgeInsets.fromLTRB(17, 8, 17, 11),
         padding: const EdgeInsets.all(11),
-        decoration: BoxDecoration(color: p.tint, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.tintLine)),
+        decoration: _deko(color: p.tint, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.tintLine)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           // DIE GANZE ADRESSE UND DAS BILD DAZU, nicht nur 4…4 Zeichen. Hier
           // entscheidet der Nutzer, wen er annimmt — und acht Zeichen (rund
@@ -678,8 +686,8 @@ extension _Chatliste on _HomeState {
                 onTap: () => acceptReq(k.id),
                 child: ExcludeSemantics(child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-                  decoration: BoxDecoration(color: fokus ? p.wash : null, borderRadius: BorderRadius.circular(4), border: Border.all(color: ueber || fokus ? p.accHover : p.accent)),
-                  child: Text(t('accept').toUpperCase(), style: mono(size: 11, weight: FontWeight.w600, color: p.ink, spacing: 1.2)),
+                  decoration: _deko(color: fokus ? p.wash : null, borderRadius: BorderRadius.circular(4), border: Border.all(color: ueber || fokus ? p.accHover : p.accent)),
+                  child: Text(gross(t('accept')), style: mono(size: 11, weight: FontWeight.w600, color: p.ink, spacing: 1.2)),
                 )),
               ),
             )),
@@ -690,8 +698,8 @@ extension _Chatliste on _HomeState {
                 onTap: () => unawaited(_lehneAb(k.id)),
                 child: ExcludeSemantics(child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-                  decoration: BoxDecoration(color: fokus ? p.wash : null, borderRadius: BorderRadius.circular(4), border: Border.all(color: ueber || fokus ? p.accHover : p.line)),
-                  child: Text(t('decline').toUpperCase(), style: mono(size: 11, color: p.muted, spacing: 1.2)),
+                  decoration: _deko(color: fokus ? p.wash : null, borderRadius: BorderRadius.circular(4), border: Border.all(color: ueber || fokus ? p.accHover : p.line)),
+                  child: Text(gross(t('decline')), style: mono(size: 11, color: p.muted, spacing: 1.2)),
                 )),
               ),
             )),
@@ -706,8 +714,8 @@ extension _Chatliste on _HomeState {
                 onTap: () => meldeBlatt(k.id),
                 child: ExcludeSemantics(child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-                  decoration: BoxDecoration(color: fokus ? p.wash : null, borderRadius: BorderRadius.circular(4), border: Border.all(color: ueber || fokus ? p.accHover : p.line)),
-                  child: Text(t('melden.knopf').toUpperCase(), style: mono(size: 11, color: p.muted, spacing: 1.2)),
+                  decoration: _deko(color: fokus ? p.wash : null, borderRadius: BorderRadius.circular(4), border: Border.all(color: ueber || fokus ? p.accHover : p.line)),
+                  child: Text(gross(t('melden.knopf')), style: mono(size: 11, color: p.muted, spacing: 1.2)),
                 )),
               ),
             )),
@@ -763,6 +771,23 @@ extension _Chatliste on _HomeState {
     // die zuletzt geoeffnete Unterhaltung aus, auch nachdem man sie verlassen
     // hatte.
     final zahl = (screen == 'chat' && chat == id) ? 0 : st.ungelesenIn(id);
+    if (_apple != null) {
+      final name = st.spitznameVon(id);
+      return _appleChatZeile(
+        id: id,
+        ansage: _zeilenAnsage(_ansageName(id), zahl, last, time, marken),
+        bild: _appleBild(id, mass(40, 56)),
+        titel: st.istNotizen(id) ? t('notes') : kontaktTitel(id),
+        titelIstId: !st.istNotizen(id) && name == null,
+        vorschau: last,
+        zeit: time,
+        zahl: zahl,
+        angeheftet: k?.angeheftet ?? false,
+        stumm: k?.stumm ?? false,
+        onTap: () => oeffneChat(id),
+        menue: (wo) => unterhaltungMenue(id, stelle: wo),
+      );
+    }
     // Die Zeilen der Chatliste sind die am haeufigsten angetippten der App und
     // waren im Fenster die letzten ohne Zeiger, Ueberfahren und Tab. Die
     // Fuellung ist die Rueckmeldung: die Zeile hat keinen Rahmen, den man
@@ -798,7 +823,7 @@ extension _Chatliste on _HomeState {
               Text(st.istNotizen(id) ? t('notes') : kontaktTitel(id), maxLines: 1, overflow: TextOverflow.ellipsis, style: doto(size: 15, weight: FontWeight.w600, color: p.ink, spacing: 0.8, height: 1.1)),
               if (!st.istNotizen(id)) ...kurzIdUnterName(id),
               const SizedBox(height: 3),
-              Text(last, maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(size: 12, color: p.dim)),
+              EmojiText(last, maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(size: 12, color: p.dim)),
             ]),
           ),
           const SizedBox(width: 8),

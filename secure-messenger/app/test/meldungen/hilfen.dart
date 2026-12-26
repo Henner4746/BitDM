@@ -1,5 +1,6 @@
 // hilfen.dart — was die Tests dieses Ordners gemeinsam brauchen.
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:bitdm/app_state.dart';
@@ -64,8 +65,15 @@ class FakeWecker implements Empfangswecker {
   Merkzettel zettel = const Merkzettel();
   EmpfangsPlan get plan => plaene.last;
 
+  /// Android braucht dafuer einen Moment.
+  Future<void> Function()? beimPlanen;
+
   @override
-  Future<void> plane(EmpfangsPlan p) async => plaene.add(p);
+  Future<void> plane(EmpfangsPlan p) async {
+    if (beimPlanen case final warte?) await warte();
+    plaene.add(p);
+  }
+
   @override
   Future<Merkzettel> merkzettel() async => zettel;
   int einstellungenGeoeffnet = 0;
@@ -106,6 +114,17 @@ class ZaehlKern extends FakeMessengerCore {
     if (netz) await super.connect();
   }
 
+  /// Haelt das Einspielen einer Sicherung an, bis der Test es weiterlaesst.
+  Completer<void>? einspielenHaelt;
+  int eingespielt = 0;
+
+  @override
+  Future<int> spieleSicherungEin(Uint8List daten) async {
+    eingespielt++;
+    await einspielenHaelt?.future;
+    return super.spieleSicherungEin(daten);
+  }
+
   @override
   Future<void> disconnect() async {
     getrennt++;
@@ -122,8 +141,12 @@ class AndroidTeil extends Fake implements AndroidFlutterLocalNotificationsPlugin
   bool antwort = true;
   int gefragt = 0;
 
+  /// Jeder Aufruf: eine schon vergebene Kennung benennt Android nur um.
+  final List<AndroidNotificationChannel> kanaele = [];
+
   @override
-  Future<void> createNotificationChannel(AndroidNotificationChannel c) async {}
+  Future<void> createNotificationChannel(AndroidNotificationChannel c) async =>
+      kanaele.add(c);
   @override
   Future<bool?> areNotificationsEnabled() async => an;
   @override

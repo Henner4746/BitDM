@@ -410,15 +410,14 @@ void main() {
     expect(code.where((z) => z.contains(RegExp(r'<<\s*(3[2-9]|[4-9]\d)'))), isEmpty);
   });
 
-  // Auch das laeuft nur im Browser: flush() kehrt sofort zurueck, wenn gerade
-  // schon geschrieben wird, und dann fehlen im anderen Tab die letzten
-  // Nachrichten (gemessen am 22.12.2026, siehe sqlite_zugang_web.dart).
-  test('vor der Abgabe wird das Dateisystem zugemacht, nicht nur angestossen', () {
+  // Auch das laeuft nur im Browser. Was `schliesse` zusagt, prueft
+  // test/core/ablage_vfs_test.dart.
+  test('vor der Abgabe wird das Dateisystem zugemacht', () {
     final s = File('lib/core/store/sqlite_zugang_web.dart').readAsStringSync();
     final zeile = s
         .split('\n')
         .singleWhere((z) => z.startsWith('Future<void> datenbankFestschreiben('));
-    expect(zeile, contains('_dateisystem?.close()'));
+    expect(zeile, contains('_dateisystem?.schliesse()'));
   });
 
   group('AppState vor der Abgabe', () {

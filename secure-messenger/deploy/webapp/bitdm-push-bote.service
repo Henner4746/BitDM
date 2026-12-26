@@ -1,0 +1,65 @@
+[Unit]
+Description=BitDM: leere Anstoesse an die Push-Dienste der Browser
+Documentation=file:///opt/bitdm/secure-messenger/docs/WEB-PUSH.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+# Ein Nutzer, den es nur gibt, solange der Dienst laeuft. Ihm gehoert nichts.
+DynamicUser=yes
+# systemd liest den Schluessel als root und reicht ihn hinein. Die Datei selbst
+# bleibt bei root (0600), niemand sonst kann sie lesen.
+LoadCredential=webpush.pem:/etc/bitdm/webpush.pem
+WorkingDirectory=/opt/bitdm/secure-messenger/server
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+# Nur 127.0.0.1, und --no-access-log wie beim Relay.
+ExecStart=/opt/bitdm-relay/venv-bote/bin/uvicorn push_bote:app \
+    --host 127.0.0.1 --port 8092 --no-access-log --log-level warning
+Restart=on-failure
+RestartSec=5s
+
+# ══════ Haertung ══════
+# DIESER DIENST DARF HINAUS, der Relay nicht. Die Adressen von Apple, Google und
+# Mozilla wechseln, deshalb steht hier keine Liste; welche Namen er anschreibt,
+# prueft push_bote.py. Gesperrt ist dafuer alles, was kein Internet ist: das
+# Netz des Hosters, andere Container, der Metadaten-Dienst (169.254.169.254).
+# Steht in /etc/resolv.conf ein Nameserver aus so einem Netz, gehoert genau diese
+# Adresse zu IPAddressAllow.
+IPAddressDeny=10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 100.64.0.0/10 169.254.0.0/16 fc00::/7 fe80::/10 multicast
+IPAddressAllow=localhost
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+PrivateUsers=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectProc=invisible
+ProcSubset=pid
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources @obsolete @debug @mount @swap @reboot @module @raw-io @cpu-emulation
+MemoryMax=128M
+TasksMax=32
+LimitCORE=0
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

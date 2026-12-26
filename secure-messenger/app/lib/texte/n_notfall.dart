@@ -26,6 +26,8 @@ const Map<String, Map<String, String>> texteNNotfall = {
         'Important: this only works while BitDM on this device is unlocked and online. If BitDM is locked, it cannot read the request. Then the lock protects your messages.',
     'n_notfall.fernZuWenige':
         'You now have too few trusted contacts. Remote wipe will not work until you choose new ones.',
+    'n_notfall.fernBleibtAus':
+        'Saved. Remote wipe stays off until you turn on “Allow remote wipe”.',
     'n_notfall.fernStoppen': 'Stop the wipe',
     'n_notfall.fernWeiter': 'Let it run',
     // Der Balken, wenn die Tastatur offen ist: dann ist nur eine Zeile Platz.
@@ -33,6 +35,11 @@ const Map<String, Map<String, String>> texteNNotfall = {
     'n_notfall.fernKurzSek': 'Remote wipe in {s} s',
 
     // "Alles loeschen".
+    'n_notfall.restBlieb':
+        'One file could not be deleted. Another program is probably using it. BitDM will try again the next time it starts.',
+    // Linux: es fehlt nur noch der Schluesselbund.
+    'n_notfall.bundZu':
+        'Your messages and files are deleted. Only the BitDM entry in your keyring is still there, because the keyring is locked or not responding. BitDM removes it as soon as the keyring is open.',
     'n_notfall.walletGehtMit':
         'Your Bitcoin wallet is deleted too. It has its own 12 words. If you did not write them down, the money is lost.',
 
@@ -44,6 +51,9 @@ const Map<String, Map<String, String>> texteNNotfall = {
         '{name} already has part {j}. Better give each part to a different person. Whoever has {k} parts has your identity.',
     'n_notfall.teilSenden': 'Send',
     'n_notfall.teilBei': 'Sent to {name}',
+    // Ohne Verbindung.
+    'n_notfall.teilWartet': 'Goes to {name} as soon as there is a connection',
+    'n_notfall.teilWartetSatz': 'Saved. The part goes out as soon as there is a connection.',
     'n_notfall.teilKopiert': 'Copied',
     'n_notfall.teileStand': '{n} of {von} parts handed out. You need at least {k}.',
     'n_notfall.teileKontakte':
@@ -78,11 +88,17 @@ const Map<String, Map<String, String>> texteNNotfall = {
         'Wichtig: Das wirkt nur, solange BitDM auf diesem Gerät entsperrt und online ist. Ist BitDM gesperrt, kann es die Bitte nicht lesen. Dann schützt die Sperre deine Nachrichten.',
     'n_notfall.fernZuWenige':
         'Du hast jetzt zu wenige Vertrauenskontakte. Die Fernlöschung wirkt erst wieder, wenn du neue auswählst.',
+    'n_notfall.fernBleibtAus':
+        'Gespeichert. Die Fernlöschung bleibt aus, bis du „Fernlöschung erlauben“ einschaltest.',
     'n_notfall.fernStoppen': 'Löschung stoppen',
     'n_notfall.fernWeiter': 'Weiterlaufen lassen',
     'n_notfall.fernKurz': 'Fernlöschung in {m} Min.',
     'n_notfall.fernKurzSek': 'Fernlöschung in {s} s',
 
+    'n_notfall.restBlieb':
+        'Eine Datei ließ sich nicht löschen. Wahrscheinlich benutzt sie gerade ein anderes Programm. BitDM versucht es beim nächsten Start noch einmal.',
+    'n_notfall.bundZu':
+        'Deine Nachrichten und Dateien sind gelöscht. Nur der Eintrag von BitDM im Schlüsselbund steht noch, weil der Schlüsselbund gesperrt ist oder nicht antwortet. BitDM entfernt ihn, sobald er offen ist.',
     'n_notfall.walletGehtMit':
         'Auch deine Bitcoin-Wallet wird gelöscht. Sie hat eigene 12 Wörter. Hast du sie nicht aufgeschrieben, ist das Geld verloren.',
 
@@ -93,6 +109,9 @@ const Map<String, Map<String, String>> texteNNotfall = {
         '{name} hat schon Teil {j}. Gib jeden Teil lieber einer anderen Person. Wer {k} Teile hat, hat deine Identität.',
     'n_notfall.teilSenden': 'Senden',
     'n_notfall.teilBei': 'Gesendet an {name}',
+    'n_notfall.teilWartet': 'Geht an {name}, sobald eine Verbindung da ist',
+    'n_notfall.teilWartetSatz':
+        'Gespeichert. Der Teil geht hinaus, sobald eine Verbindung da ist.',
     'n_notfall.teilKopiert': 'Kopiert',
     'n_notfall.teileStand': '{n} von {von} Teilen verteilt. Mindestens {k} müssen es sein.',
     'n_notfall.teileKontakte':

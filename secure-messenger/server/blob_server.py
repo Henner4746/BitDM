@@ -53,6 +53,7 @@ geht: das eine braucht eine Erlaubnis, das andere nicht.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import hmac
 import os
@@ -139,6 +140,74 @@ KENNUNG_MUSTER = re.compile(r"[a-z2-7]{52}")
 MARKE_MUSTER = re.compile(r"[0-9a-f]{64}")
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+
+
+# --------------------------------------------------------------------------- #
+#  Absagen, waehrend noch gesendet wird
+# --------------------------------------------------------------------------- #
+
+# Wie viel und wie lange nach einer Absage noch gelesen wird. KLEIN: wer
+# abgewiesen ist, soll hier nicht noch 33 MiB abladen koennen.
+REST_BYTES = 256 * 1024
+REST_SEKUNDEN = 2.0
+
+
+class AbsageKommtAn:
+    """Laesst eine Absage ankommen, bevor die Verbindung zugeht.
+
+    Bis 25.12.2026 machte nginx aus 507 und 409 oft ein 502, bei grossen
+    Stuecken in zwei von drei Faellen: Die Absage faellt, bevor der Koerper
+    gelesen ist, uvicorn schliesst sofort (nginx fragt mit
+    "Connection: close"), und weil noch Bytes ungelesen
+    sind, wird daraus ein harter Abbruch (RST). Traf der nginx beim
+    Weiterschicken, las er die fertige Antwort nicht mehr.
+
+    Jetzt geht erst die ganze Antwort hinaus, die Verbindung bleibt aber
+    offen, bis die Gegenseite fertig ist oder auflegt (nginx tut das, sobald
+    es die Antwort hat), hoechstens REST_BYTES und REST_SEKUNDEN lang.
+    """
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        zu_ende = False
+        status = 0
+
+        async def lies():
+            nonlocal zu_ende
+            m = await receive()
+            zu_ende = m["type"] != "http.request" or not m.get("more_body", False)
+            return m
+
+        async def lies_rest():
+            gelesen = 0
+            while not zu_ende and gelesen < REST_BYTES:
+                gelesen += len((await lies()).get("body", b""))
+            if not zu_ende:
+                # Genug gelesen. Der Gegenseite bleibt die Frist, um die
+                # Antwort zu verarbeiten.
+                await asyncio.sleep(REST_SEKUNDEN)
+
+        async def sende(m):
+            nonlocal status
+            if m["type"] == "http.response.start":
+                status = m["status"]
+            elif status >= 400 and not zu_ende and not m.get("more_body", False):
+                await send({**m, "more_body": True})
+                try:
+                    await asyncio.wait_for(lies_rest(), REST_SEKUNDEN)
+                except asyncio.TimeoutError:
+                    pass
+                m = {"type": "http.response.body", "body": b""}
+            await send(m)
+
+        await self.app(scope, lies, sende)
+
+
+app.add_middleware(AbsageKommtAn)
 
 
 # --------------------------------------------------------------------------- #
@@ -233,6 +302,11 @@ _reserviert = 0
 # hoechstens die Tagesmenge eines Tages ein zweites Mal und ist den Aufwand
 # einer Datei auf der Platte nicht wert.
 _verbraucht: dict[str, int] = {}
+# Kennungen, fuer die gerade ein PUT laeuft. Sie werden zusammen mit der
+# Reservierung unter _buchsperre gesetzt und erst beim Verlassen des Handlers
+# wieder entfernt. Ohne das konnten zwei PUTs mit derselben Marke beide die
+# Anfangspruefung bestehen und dieselbe Tagesmenge doppelt reservieren.
+_in_arbeit: set[str] = set()
 
 
 def _raeume_verbraucht_auf(jetzt: float) -> None:
@@ -378,23 +452,19 @@ async def lege_ab(
         raise HTTPException(403, "Marke ungueltig")
 
     ziel = pfad_im_lager(kennung)
+    # Pruefung, In-Arbeit-Marke und Reservierung sind EIN Schritt unter
+    # derselben Sperre. Frueher lagen zwei getrennte Sperrblöcke dazwischen;
+    # der zweite PUT mit derselben Marke kam durch und reservierte die
+    # Tagesmenge ein zweites Mal, bevor der erste fertig und _verbraucht
+    # gesetzt war. _in_arbeit schliesst dieses Fenster; ein abgebrochener PUT
+    # gibt die Kennung im finally wieder frei, damit derselbe Client sie
+    # erneut versuchen darf.
     with _buchsperre:
         _raeume_verbraucht_auf(time.time())
-        schon_benutzt = kennung in _verbraucht
-    if schon_benutzt or ziel.exists():
-        # Kennungen sind Zufall; dass eine zweimal vorkommt, ist praktisch
-        # ausgeschlossen. Passiert es doch, darf die alte Datei nicht
-        # ueberschrieben werden — sie gehoert jemand anderem. Und mit einer
-        # schon verbrauchten Marke wird nichts ein zweites Mal abgelegt,
-        # auch wenn die Datei inzwischen geloescht ist (siehe _verbraucht).
-        #
-        # 409 in beiden Faellen: fuer den Client heisst es dasselbe — unter
-        # dieser Kennung wurde schon abgelegt.
-        raise HTTPException(409, "gibt es schon")
-
-    # PLATZ RESERVIEREN, BEVOR ES LOSGEHT — unter der Sperre, damit zwei
-    # gleichzeitige Uploads nicht denselben freien Platz fuer sich zaehlen.
-    with _buchsperre:
+        if kennung in _verbraucht or kennung in _in_arbeit or ziel.exists():
+            # 409 in allen Faellen: fuer den Client heisst es dasselbe — unter
+            # dieser Kennung wurde schon abgelegt bzw. gerade begonnen.
+            raise HTTPException(409, "gibt es schon")
         if freier_platz() - _reserviert - x_bitdm_size < MIN_FREI_BYTES:
             raise HTTPException(507, "kein Platz mehr")
         # Dieselbe Antwort wie bei voller Platte: fuer den Client heisst
@@ -405,6 +475,7 @@ async def lege_ab(
             raise HTTPException(507, "Zwischenlager fuer heute ausgelastet")
         _reserviert += x_bitdm_size
         _tag_vorgemerkt += x_bitdm_size
+        _in_arbeit.add(kennung)
     noch_reserviert = x_bitdm_size
 
     # In eine EIGENE Nebendatei schreiben und erst danach unter den echten
@@ -467,13 +538,12 @@ async def lege_ab(
         # kostet deshalb auch nichts von der Tagesmenge.
         with _buchsperre:
             _buche_geschrieben(geschrieben, time.time())
+            _verbraucht[kennung] = x_bitdm_expires
     finally:
         with _buchsperre:
+            _in_arbeit.discard(kennung)
             _reserviert -= noch_reserviert
             _tag_vorgemerkt -= x_bitdm_size
-
-    with _buchsperre:
-        _verbraucht[kennung] = x_bitdm_expires
     return {"ok": True, "bytes": geschrieben}
 
 

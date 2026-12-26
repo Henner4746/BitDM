@@ -9,6 +9,10 @@
 part of '../home.dart';
 
 extension _Wallet on _HomeState {
+  /// In "Liquid Glass" steht auch diese Seite in einer Spalte.
+  double _walletRand(BuildContext ctx) =>
+      _apple == null ? 20 : math.max(20, (MediaQuery.sizeOf(ctx).width - 640) / 2);
+
   void oeffneWallet() {
     unawaited(st.ladeWallet().then((_) {
       // BEI JEDEM OEFFNEN. Bis 2.2.0 nur ohne Stand: Geld, das inzwischen da
@@ -18,7 +22,12 @@ extension _Wallet on _HomeState {
     Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (ctx) => ListenableBuilder(
         listenable: st,
-        builder: (ctx, _) => Scaffold(
+        builder: (ctx, _) => _apple != null && appleHand
+            ? _handUnterseite(ctx,
+                key: const ValueKey('wallet-seite'),
+                titel: t('wallet'),
+                kind: _walletInhalt(ctx))
+            : UnterDemTitel(child: Scaffold(
           key: const ValueKey('wallet-seite'),
           backgroundColor: p.bg,
           appBar: AppBar(
@@ -28,27 +37,31 @@ extension _Wallet on _HomeState {
           ),
           body: _escapeAusFeld(SafeArea(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
-              child: !st.walletMoeglich
-                  ? Text(t('walletWeb'), style: mono(size: 12.5, color: p.muted))
-                  : (st.wallet != null
-                      ? _walletAnsicht(ctx)
-                      : (st.walletUnlesbar ? _walletUnlesbar(ctx) : _WalletAnlegen(h: this))),
+              padding: EdgeInsets.fromLTRB(_walletRand(ctx), 8, _walletRand(ctx), 28),
+              child: _walletInhalt(ctx),
             ),
           )),
-        ),
+        )),
       ),
     ));
   }
 
+  Widget _walletInhalt(BuildContext ctx) => !st.walletMoeglich
+      ? Text(t('walletWeb'), style: mono(size: 12.5, color: p.muted))
+      : st.wallet != null
+          ? _walletAnsicht(ctx)
+          : st.walletUnlesbar
+              ? _walletUnlesbar(ctx)
+              : _WalletAnlegen(h: this);
+
   Widget _netzMarke(BitcoinNetz n) => Container(
         key: ValueKey('wallet-netz-${n.code}'),
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-        decoration: BoxDecoration(
+        decoration: _deko(
             color: n.echtesGeld ? p.tint : p.surf2,
             borderRadius: BorderRadius.circular(4),
             border: Border.all(color: n.echtesGeld ? p.tintLine : p.line)),
-        child: Text(n.echtesGeld ? 'MAINNET' : t('payTestnet').replaceFirst('{n}', n.code).toUpperCase(),
+        child: Text(gross(n.echtesGeld ? 'Mainnet' : t('payTestnet').replaceFirst('{n}', n.code)),
             style: mono(size: 9, weight: FontWeight.w600, color: n.echtesGeld ? p.tintInk : p.accLight, spacing: 1)),
       );
 
@@ -82,7 +95,7 @@ extension _Wallet on _HomeState {
   Future<void> _walletWoerterDialog(BuildContext ctx, List<String> woerter) => showDialog<void>(
         context: ctx,
         barrierDismissible: false,
-        builder: (c) => AlertDialog(
+        builder: (c) => Rueckfrage(
           backgroundColor: p.surf,
           title: Text(t('walletWordsTitle'), style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
           content: SingleChildScrollView(
@@ -93,7 +106,7 @@ extension _Wallet on _HomeState {
                 for (var i = 0; i < woerter.length; i++)
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                    decoration: BoxDecoration(border: Border.all(color: p.line), borderRadius: BorderRadius.circular(4)),
+                    decoration: _deko(border: Border.all(color: p.line), borderRadius: BorderRadius.circular(4)),
                     child: Text('${i + 1}. ${woerter[i]}', style: mono(size: 13, color: p.ink)),
                   ),
               ]),
@@ -106,6 +119,7 @@ extension _Wallet on _HomeState {
       );
 
   Widget _walletAnsicht(BuildContext ctx) {
+    if (_apple != null && appleHand) return _handWalletAnsicht(ctx);
     final w = st.wallet!;
     final s = st.walletStand;
     final ohneNetz = st.walletOhneNetz;
@@ -128,16 +142,16 @@ extension _Wallet on _HomeState {
         ),
       ),
       const SizedBox(height: 10),
-      Text(t('walletBalance').toUpperCase(), style: mono(size: 9.5, weight: FontWeight.w600, color: p.dim, spacing: 1.1)),
+      Text(gross(t('walletBalance')), style: mono(size: 9.5, weight: FontWeight.w600, color: p.dim, spacing: 1.1)),
       // "…" heisst "wird geladen" — ohne Netz kommt nichts.
       // Nach einem Fehler auch nicht mehr.
       Text(s == null
               ? (ohneNetz == null && st.walletFehler == null ? '…' : '–')
-              : '${btcText(s.bestaetigt + s.wechselUnterwegs)} BTC',
+              : '${zahl(btcText(s.bestaetigt + s.wechselUnterwegs))} BTC',
           key: const ValueKey('wallet-guthaben'),
           style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: p.ink)),
       if (s != null && s.unbestaetigt != s.wechselUnterwegs)
-        Text('+ ${btcText(s.unbestaetigt - s.wechselUnterwegs)} BTC ${t('walletPending')}', style: mono(size: 11.5, color: p.muted)),
+        Text('+ ${zahl(btcText(s.unbestaetigt - s.wechselUnterwegs))} BTC ${t('walletPending')}', style: mono(size: 11.5, color: p.muted)),
       if (ohneNetz != null || st.walletFehler != null)
         Padding(
           padding: const EdgeInsets.only(top: 6),
@@ -152,7 +166,7 @@ extension _Wallet on _HomeState {
       _walletUnklare(ctx),
       const SizedBox(height: 18),
       if (s != null) ...[
-        Text(t('walletReceive').toUpperCase(), style: mono(size: 9.5, weight: FontWeight.w600, color: p.dim, spacing: 1.1)),
+        Text(gross(t('walletReceive')), style: mono(size: 9.5, weight: FontWeight.w600, color: p.dim, spacing: 1.1)),
         const SizedBox(height: 6),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Container(
@@ -183,7 +197,7 @@ extension _Wallet on _HomeState {
         // dasselbe und der getippte Text stehen.
         _WalletSenden(key: const ValueKey('wallet-senden'), h: this, netz: w.netz),
         const SizedBox(height: 18),
-        Text(t('walletHistory').toUpperCase(), style: mono(size: 9.5, weight: FontWeight.w600, color: p.dim, spacing: 1.1)),
+        Text(gross(t('walletHistory')), style: mono(size: 9.5, weight: FontWeight.w600, color: p.dim, spacing: 1.1)),
         const SizedBox(height: 6),
         if (s.verlauf.isEmpty)
           Text(t('walletNoHistory'), style: mono(size: 11.5, color: p.muted))
@@ -196,7 +210,7 @@ extension _Wallet on _HomeState {
                   child: Text('${b.txid.substring(0, 10)}…  ${b.bestaetigt ? (b.zeit == null ? '' : zeitVon(b.zeit!)) : t('walletUnconfirmed')}',
                       style: mono(size: 11, color: p.muted)),
                 ),
-                Text('${b.saldo >= 0 ? '+' : ''}${btcText(b.saldo)} BTC',
+                Text('${b.saldo >= 0 ? '+' : ''}${zahl(btcText(b.saldo))} BTC',
                     style: mono(size: 12, weight: FontWeight.w600, color: b.saldo >= 0 ? p.accLight : p.ink)),
               ]),
             ),
@@ -214,24 +228,30 @@ extension _Wallet on _HomeState {
     ]);
   }
 
-  Widget _walletLoeschenKnopf(BuildContext ctx) => outlineBtn(t('walletDelete'), () async {
-        final ja = await showDialog<bool>(
-          context: ctx,
-          builder: (c) => AlertDialog(
-            backgroundColor: p.surf,
-            content: Text(t('walletDeleteAsk'), style: mono(size: 12.5, color: p.ink, height: 1.5)),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(c, false), child: Text(t('cancel'))),
-              TextButton(onPressed: () => Navigator.pop(c, true), child: Text(t('walletDelete'))),
-            ],
-          ),
-        );
-        if (ja != true) return;
-        try {
-          await st.loescheWallet();
-        } on Object {
-          // Der Schluesselspeicher antwortet nicht: dann ist sie noch da.
-          _hinweis(t('n_sicher.walletNichtGeloescht'));
-        }
-      });
+  Widget _walletLoeschenKnopf(BuildContext ctx) =>
+      outlineBtn(t('walletDelete'), () => unawaited(_loescheWalletNachFrage(ctx)));
+
+  Future<void> _loescheWalletNachFrage(BuildContext ctx) async {
+    final ja = await showDialog<bool>(
+      context: ctx,
+      builder: (c) => Rueckfrage(
+        warnend: true,
+        backgroundColor: p.surf,
+        content: Text(t('walletDeleteAsk'), style: mono(size: 12.5, color: p.ink, height: 1.5)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(t('cancel'))),
+          TextButton(onPressed: () => Navigator.pop(c, true), child: Text(t('walletDelete'))),
+        ],
+      ),
+    );
+    if (ja != true || !await frischBestaetigt()) return;
+    // Der Satz vom letzten Versuch gilt nicht mehr.
+    Melder.raeume();
+    try {
+      await st.loescheWallet();
+    } on Object {
+      // Der Schluesselspeicher antwortet nicht: dann ist sie noch da.
+      _hinweisBleibt(t('n_sicher.walletNichtGeloescht'));
+    }
+  }
 }

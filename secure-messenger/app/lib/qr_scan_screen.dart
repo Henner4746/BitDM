@@ -10,8 +10,11 @@ import 'dart:async';
 
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 
 import 'core/qr_leser.dart';
+import 'oberflaeche/apple_bogen.dart';
+import 'oberflaeche/systemschrift.dart';
 
 class QrScanScreen extends StatefulWidget {
   const QrScanScreen({
@@ -236,9 +239,64 @@ class _QrScanScreenState extends State<QrScanScreen> {
             style: const TextStyle(color: Colors.white70, fontSize: 13, height: 1.6)),
       );
 
+  /// Auf dem iPhone in "Liquid Glass": die Kamera ueber den ganzen Schirm.
+  Widget _hand(BuildContext context) {
+    final kamera = _kamera;
+    final ohne = kamera == null && (_fehler != null || _dauert);
+    return HandSchwarz(
+      schliessen: widget.abbrechen,
+      zuKey: const ValueKey('qr-abbrechen'),
+      titel: widget.titel,
+      unten: ohne
+          ? null
+          : Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+              child: Semantics(
+                liveRegion: _fremd,
+                child: Text(_fremd && widget.fremderCode != null ? widget.fremderCode! : widget.hinweis,
+                    textAlign: TextAlign.center,
+                    style: systemschrift(15, genau: true, farbe: HandSchwarz.schrift, hoehe: 1.35).copyWith(
+                        shadows: const [Shadow(color: Color(0xCC000000), blurRadius: 8)])),
+              ),
+            ),
+      child: Stack(fit: StackFit.expand, children: [
+        if (kamera != null)
+          VollesKamerabild(kamera)
+        else
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 32),
+              child: ohne
+                  ? Semantics(
+                      liveRegion: true,
+                      child: Text(_fehler ?? _mitAusweg(widget.keineKamera),
+                          textAlign: TextAlign.center,
+                          style: systemschrift(16, genau: true, farbe: HandSchwarz.schrift, hoehe: 1.4)))
+                  : const CircularProgressIndicator(strokeWidth: 2, color: Colors.white54),
+            ),
+          ),
+        if (kamera != null)
+          Center(
+            child: Container(
+              width: 250,
+              height: 250,
+              decoration: ShapeDecoration(
+                  shape: RoundedSuperellipseBorder(
+                      borderRadius: BorderRadius.circular(38),
+                      side: const BorderSide(color: Color(0xE6FFFFFF), width: 3))),
+            ),
+          ),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    if (glasHand(context)) return _hand(context);
+    // WEISSE UHR AUF SCHWARZ, in jedem Thema: in einem hellen stand sie schwarz darauf.
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
       backgroundColor: Colors.black,
       body: SafeArea(
         child: Stack(children: [
@@ -295,21 +353,52 @@ class _QrScanScreenState extends State<QrScanScreen> {
           ),
           Positioned(
             left: 24, right: 24, bottom: 24,
-            child: GestureDetector(
-              onTap: () => Navigator.of(context).pop(),
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 13),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.white38),
+            child: Semantics(
+              container: true,
+              button: true,
+              label: widget.abbrechen,
+              child: GestureDetector(
+                onTap: () => Navigator.of(context).pop(),
+                child: ExcludeSemantics(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: Colors.white38),
+                    ),
+                    child: Text(widget.abbrechen.toUpperCase(),
+                        style: const TextStyle(color: Colors.white, fontSize: 12, letterSpacing: 1.2)),
+                  ),
                 ),
-                child: Text(widget.abbrechen.toUpperCase(),
-                    style: const TextStyle(color: Colors.white, fontSize: 12, letterSpacing: 1.2)),
               ),
             ),
           ),
         ]),
+      ),
+      ),
+    );
+  }
+}
+
+/// Das Kamerabild ueber den ganzen Platz, beschnitten statt mit Balken.
+class VollesKamerabild extends StatelessWidget {
+  const VollesKamerabild(this.kamera, {super.key});
+  final CameraController kamera;
+
+  @override
+  Widget build(BuildContext context) {
+    final g = kamera.value.previewSize;
+    if (g == null) return const SizedBox.shrink();
+    final hoch = MediaQuery.orientationOf(context) == Orientation.portrait;
+    return ClipRect(
+      child: FittedBox(
+        fit: BoxFit.cover,
+        // Die Kamera nennt ihre Masse quer.
+        child: SizedBox(
+            width: hoch ? g.shortestSide : g.longestSide,
+            height: hoch ? g.longestSide : g.shortestSide,
+            child: CameraPreview(kamera)),
       ),
     );
   }

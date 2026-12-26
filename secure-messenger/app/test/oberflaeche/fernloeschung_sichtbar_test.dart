@@ -14,6 +14,7 @@ import 'package:bitdm/data.dart' show textFuer;
 import 'package:flutter/material.dart' hide ConnectionState;
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/einst.dart';
 import '../support/n_dialoge_hilfe.dart';
 import '../support/n_notfall_hilfe.dart';
 
@@ -104,6 +105,27 @@ void main() {
         reason: 'danach soll sie kommen');
   }, plattform: TargetPlatform.android);
 
+  aufPlattform('/wipe OHNE NETZ SAGT, DASS DIE BITTE NOCH WARTET', (tester) async {
+    final st = await starteApp(tester);
+    await oeffneDemoChat(tester);
+    Future<void> bitte() async {
+      await tester.enterText(schreibzeile, '/wipe');
+      await tester.testTextInput.receiveAction(TextInputAction.send);
+      await warte(tester);
+      await tester.tap(find.text(textFuer('en', 'wipeSend')));
+      await warte(tester);
+    }
+
+    await bitte();
+    expect(find.text(textFuer('en', 'wipeSent')), findsOneWidget);
+    await warte(tester, 3000);
+    await tester.runAsync(() => st.core.disconnect());
+    await bitte();
+    expect(find.text(textFuer('en', 'wipeSent')), findsNothing);
+    expect(find.text(textFuer('en', 'n_gruppen.anfrageWartet')), findsOneWidget);
+    await warte(tester, 8000);
+  });
+
   aufPlattform('ENTFERNT HEISST SOFORT NICHT MEHR VERTRAUT, AUCH NACH DEM BLOCKIEREN',
       (tester) async {
     final st = await starteApp(tester);
@@ -118,8 +140,10 @@ void main() {
     });
     expect(st.fernloeschung.vertraute, [drei[1]]);
     await _zuDenEinstellungen(tester, 'en');
+    await oeffneGruppe(tester, 'notfall');
     final hinweis = find.textContaining('too few trusted contacts');
     expect(hinweis, findsOneWidget);
+    expect(textMit('of 1 contacts'), findsNothing, reason: '"An (2 von 1 Kontakten)"');
     await tester.runAsync(() => st.blockiere(drei[1]));
     expect(st.fernloeschung.vertraute, isEmpty);
     await warte(tester);
@@ -133,6 +157,55 @@ void main() {
     await tester.runAsync(() => st.entferneKontakt(st.fernloeschung.vertraute.first));
     expect(st.fernloeschung.faellig, faellig);
     await _raeume(tester, st);
+  });
+
+  aufPlattform('KONTAKTE ANGEKREUZT, SCHALTER AUS: BEIM SPEICHERN STEHT DA, DASS SIE AUS BLEIBT',
+      (tester) async {
+    final st = await starteApp(tester);
+    await _zuDenEinstellungen(tester, 'en');
+    await oeffneGruppe(tester, 'notfall');
+    final knopf = find.descendant(
+        of: find
+            .ancestor(of: find.text(textFuer('en', 'n_einst.fernloeschung')), matching: find.byType(Column))
+            .at(1),
+        matching: find.text(textFuer('en', 'wipeSetup').toUpperCase()));
+    final dialog = find.byKey(const ValueKey('fern-einrichten'));
+    final hinweis = find.text(textFuer('en', 'n_notfall.fernBleibtAus'));
+    Future<void> oeffne() async {
+      await tester.ensureVisible(knopf);
+      await warte(tester);
+      await tester.tap(knopf);
+      await warte(tester);
+      expect(dialog, findsOneWidget);
+    }
+
+    Future<void> tippe(Finder f) async {
+      await tester.ensureVisible(f);
+      await warte(tester);
+      await tester.tap(f);
+      await warte(tester);
+    }
+
+    await oeffne();
+    final haken = find.descendant(of: dialog, matching: find.byType(CheckboxListTile));
+    await tippe(haken.at(0));
+    await tippe(haken.at(1));
+    await tester.tap(find.text(textFuer('en', 'actSave')));
+    await warte(tester);
+    expect(dialog, findsNothing);
+    expect(hinweis, findsOneWidget);
+    expect(st.fernloeschung.an, isFalse, reason: 'am Verhalten aendert sich nichts');
+    expect(st.fernloeschung.vertraute, hasLength(2));
+    await warte(tester, 8000);
+
+    // Mit dem Schalter steht der Satz nicht da.
+    await oeffne();
+    await tippe(find.descendant(of: dialog, matching: find.byType(SwitchListTile)));
+    await tester.tap(find.text(textFuer('en', 'actSave')));
+    await warte(tester);
+    expect(st.fernloeschung.an, isTrue);
+    expect(hinweis, findsNothing);
+    await warte(tester, 2400);
   });
 
   for (final (groesse, plattform) in [
@@ -150,6 +223,7 @@ void main() {
               sprache: sprache,
               groesse: groesse.width < 700 ? const Size(411, 891) : groesse);
           await _zuDenEinstellungen(tester, sprache);
+          await oeffneGruppe(tester, 'notfall');
           setzeGroesse(tester, groesse);
           await stelleSchrift(tester, schrift);
           expect(tester.takeException(), isNull, reason: 'die Einstellungen selbst');
@@ -158,7 +232,7 @@ void main() {
           final knopf = find.descendant(
               of: find
                   .ancestor(
-                      of: find.text(textFuer(sprache, 'wipeTitle')),
+                      of: find.text(textFuer(sprache, 'n_einst.fernloeschung')),
                       matching: find.byType(Column))
                   .at(1),
               matching: find.text(textFuer(sprache, 'wipeSetup').toUpperCase()));

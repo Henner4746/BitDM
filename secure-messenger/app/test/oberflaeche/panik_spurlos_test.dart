@@ -23,6 +23,7 @@ import 'package:flutter/material.dart' hide ConnectionState;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/einst.dart';
 import '../support/n_dialoge_hilfe.dart' show aufPlattform;
 
 class FakeBasis implements SecretStore {
@@ -157,6 +158,7 @@ void main() {
     await starte(tester);
     await tester.tap(find.text('SETTINGS'));
     await warte(tester);
+    await oeffneGruppe(tester, 'konto');
     await tester.ensureVisible(find.byKey(const ValueKey('woerter-zeigen')));
     await tester.tap(find.byKey(const ValueKey('woerter-zeigen')));
     await warte(tester);

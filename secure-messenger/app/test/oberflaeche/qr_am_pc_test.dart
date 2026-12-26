@@ -247,9 +247,22 @@ void main() {
       await ausklingen(tester);
     });
 
-    testWidgets('macOS ohne Dateiwahl: kein Knopf, der nichts tut',
+    testWidgets('iPhone: der Scanner, kein Bildknopf', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      try {
+        st = AppState(FakeMessengerCore(), dateien: wahl);
+        await zumHinzufuegen(tester);
+        expect(textEgalWie(en('scan')), findsOneWidget);
+        expect(textEgalWie(en('qr_am_pc.bildOeffnen')), findsNothing);
+        await ausklingen(tester);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
+    testWidgets('ohne Dateiwahl (fuchsia): kein Knopf, der nichts tut',
         (tester) async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      debugDefaultTargetPlatformOverride = TargetPlatform.fuchsia;
       try {
         st = AppState(FakeMessengerCore())..funk = FunkAttrappe();
         await zumHinzufuegen(tester);
@@ -261,7 +274,11 @@ void main() {
       }
     });
 
-    for (final pl in [TargetPlatform.windows, TargetPlatform.linux]) {
+    for (final pl in [
+      TargetPlatform.windows,
+      TargetPlatform.linux,
+      TargetPlatform.macOS,
+    ]) {
       testWidgets('${pl.name}: ein Bildschirmfoto mit Einladungslink fuellt '
           'das Feld', (tester) async {
         debugDefaultTargetPlatformOverride = pl;
@@ -274,8 +291,11 @@ void main() {
           wahl.datei = datei;
 
           await zumHinzufuegen(tester);
-          expect(textEgalWie(en('scan')), findsNothing,
-              reason: 'den Kamera-Scanner gibt es nur auf Android');
+          // Der Mac hat ein eigenes Kamerafenster (core/qr_kamera.dart), und
+          // "QR-Bild öffnen" bleibt daneben stehen.
+          expect(textEgalWie(en('scan')),
+              pl == TargetPlatform.macOS ? findsOneWidget : findsNothing,
+              reason: 'unter Windows und Linux gibt es keinen Kamera-Scanner');
           await tester.tap(textEgalWie(en('qr_am_pc.bildOeffnen')));
           for (var i = 0; i < 100 && feld(tester).isEmpty; i++) {
             await warte(tester, 1);

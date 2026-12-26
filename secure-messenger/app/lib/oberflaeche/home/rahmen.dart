@@ -132,7 +132,7 @@ extension _Rahmen on _HomeState {
                     // ganzen Rahmen sieht er aus wie ein Dialog, der auf eine
                     // Antwort wartet. Zwei Linien sagen "hier ist die Spalte"
                     // und sonst nichts.
-                    decoration: BoxDecoration(
+                    decoration: _deko(
                       border: Border.symmetric(
                         vertical: BorderSide(color: p.lineSoft),
                       ),
@@ -177,7 +177,8 @@ extension _Rahmen on _HomeState {
   /// LINKS UND NICHT MITTIG, weil aller Text dieser Bildschirme links
   /// anschlaegt (`CrossAxisAlignment.start`). Ein mittiger Knopf unter linkem
   /// Text sieht aus wie ein Knopf, der zu einem anderen Abschnitt gehoert.
-  Widget _knopfBreite(Widget knopf) => !_imFenster
+  // Im Browser am Handy, im Thema "Glas", so breit wie auf dem iPhone.
+  Widget _knopfBreite(Widget knopf) => !_imFenster || _apple != null && appleHand
       ? knopf
       : Align(
           alignment: Alignment.centerLeft,
@@ -242,27 +243,31 @@ extension _Rahmen on _HomeState {
   // behoben werden muss.
 
   bool get _zweiSpalten =>
-      _imFenster && MediaQuery.sizeOf(context).width >= _zweiSpaltenAb;
+      _imFenster &&
+      // Ein Handy quer im Browser ist breit genug, im Thema "Glas" aber ein Handy.
+      !(_apple != null && appleHand) &&
+      MediaQuery.sizeOf(context).width >= _zweiSpaltenAb;
 
   bool get _amSchreibtisch =>
       _zweiSpalten &&
       st.bereit &&
       !st.gesperrt &&
-      _schreibtischSchirme.contains(screen);
+      _schreibtischSchirme.contains(schirmArt(screen));
 
   /// Liste links, Inhalt rechts.
   Widget schreibtischGeruest() => Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // TAB GEHT SPALTE FUER SPALTE, nicht Zeile fuer Zeile quer ueber beide.
           SizedBox(
             width: _listenbreite,
-            child: Column(children: [
+            child: FocusTraversalGroup(child: Column(children: [
               Expanded(child: chatsScreen()),
               KeyedSubtree(key: _navSchluessel, child: buildNav()),
-            ]),
+            ])),
           ),
           Container(width: 1, color: p.lineSoft),
-          Expanded(child: _rechteSpalte()),
+          Expanded(child: FocusTraversalGroup(child: _rechteSpalte())),
         ],
       );
 
@@ -278,7 +283,7 @@ extension _Rahmen on _HomeState {
   /// (`foregroundDecoration`) und nicht als Rand, damit nichts verrutscht,
   /// wenn man weiterklickt.
   BoxDecoration? _offenStreifen(String id) => _offenDaneben(id)
-      ? BoxDecoration(
+      ? _deko(
           border: Border(left: BorderSide(color: p.accent, width: 3)))
       : null;
 
@@ -291,6 +296,7 @@ extension _Rahmen on _HomeState {
       'chat' => _unterhaltungsFlaeche(),
       'id' => idScreen(),
       'set' => settingsScreen(),
+      final s when istEinstellung(s) => einstSeiteScreen(s),
       _ => _nichtsGewaehlt(),
     };
     // Auch rechts nicht unbegrenzt: eine Textzeile ueber 1200 Pixel liest
@@ -333,29 +339,64 @@ extension _Rahmen on _HomeState {
     final mq = MediaQuery.of(context);
     // Vom Systemrand rueckt das Scaffold die Meldung schon selbst ab — bei
     // offener Tastatur gibt es ihn nicht (genau wie dort).
-    final system = mq.viewInsets.bottom > 0 ? 0.0 : mq.viewPadding.bottom;
+    final tastatur = mq.viewInsets.bottom;
+    final system = tastatur > 0 ? 0.0 : mq.viewPadding.bottom;
     final links = _amSchreibtisch ? _listenbreite + 1 : 0.0;
     final seite = math.max(15.0, (mq.size.width - links - _meldungMax) / 2);
     final double boden;
     if (screen == 'chat') {
-      boden = Masse.eingabeHoehe + 23;
+      // UEBER DER ZEILE "1 geplante Nachricht", wenn es sie gibt: nach dem
+      // Planen lag die Meldung sieben Sekunden genau darauf, und jeder Klick
+      // ging ins Leere. Quer mit offener Tastatur ist
+      // darueber kein Platz mehr, dann bleibt sie unten.
+      final platz = mq.size.height - mq.viewInsets.bottom - system - _geplantOben;
+      boden = math.max(
+          Masse.eingabeHoehe + 23, platz >= 200 ? _geplantOben : 0.0);
     } else if (!_amSchreibtisch && reiter.contains(screen)) {
       boden = math.max(0.0, _navHoehe - system);
     } else {
       boden = 0;
     }
+    if (tastatur > 0 && _apple != null && appleHand) {
+      // DORT WEICHT DAS SCAFFOLD DER TASTATUR NICHT AUS (home.dart, resizeToAvoidBottomInset), und
+      // die Meldung laege dahinter. Vom Systemrand rueckt es sie trotzdem ab. Die Reiterleiste ist
+      // dann selbst verdeckt.
+      final ueber = tastatur - mq.viewPadding.bottom + (screen == 'chat' ? boden : 0);
+      // Quer ist darueber kaum Platz: dann tiefer, statt oben aus dem Bild zu ragen.
+      final hoechstens = mq.size.height - mq.viewPadding.vertical - mq.textScaler.scale(60);
+      return EdgeInsets.fromLTRB(
+          links + seite, 5, seite, math.max(0, math.min(ueber + 10, hoechstens)));
+    }
     return EdgeInsets.fromLTRB(links + seite, 5, seite, boden + 10);
   }
 
-  /// Misst die Reiterleiste nach dem Bild. Gemessen und nicht gerechnet: ihre
-  /// Hoehe haengt an der Schriftgroesse und an der Systemleiste darunter.
+  /// Misst die Reiterleiste und die Zeile "… geplante Nachricht" nach dem Bild.
+  /// Gemessen und nicht gerechnet: ihre Lage haengt an der Schriftgroesse, an
+  /// der Systemleiste und an dem, was darunter steht.
   void _missNavigation() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final hoehe = _navSchluessel.currentContext?.size?.height;
-      if (hoehe == null || hoehe == _navHoehe) return;
-      setState(() => _navHoehe = hoehe);
+      final hoehe = _navSchluessel.currentContext?.size?.height ?? _navHoehe;
+      final oben = _messeGeplant();
+      if (hoehe == _navHoehe && (oben - _geplantOben).abs() < 1) return;
+      setState(() {
+        _navHoehe = hoehe;
+        _geplantOben = oben;
+      });
     });
+  }
+
+  double _messeGeplant() {
+    final ort = _geplantOrt;
+    if (ort == null || !ort.mounted) return 0;
+    final zeile = ort.findRenderObject();
+    if (zeile is! RenderBox || !zeile.hasSize) return 0;
+    final mq = MediaQuery.of(context);
+    final system = mq.viewInsets.bottom > 0 ? 0.0 : mq.viewPadding.bottom;
+    return math.max(
+        0.0,
+        mq.size.height - mq.viewInsets.bottom - system -
+            zeile.localToGlobal(Offset.zero).dy);
   }
 
   /// "Noch keine Chats" nur, wenn es keine gibt. Bis 21.12.2026 stand der

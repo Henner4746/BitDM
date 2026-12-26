@@ -36,9 +36,9 @@ import 'wegwahl.dart' show Ausgangsfehler;
 
 /// Ein Geraet in Reichweite, das Leuchtfeuer aussendet.
 ///
-/// [leuchtfeuer] enthaelt ALLE Sechser aus seiner Werbung — meist vierzig,
-/// von denen die allermeisten Fuellbytes sind. Das Aussortieren gehoert
-/// nicht hierher.
+/// [leuchtfeuer] enthaelt ALLE Sechser aus seiner Werbung — bei einem Telefon
+/// zwanzig, von denen die allermeisten Fuellbytes sind. Das Aussortieren
+/// gehoert nicht hierher.
 class Gesehen {
   const Gesehen({
     required this.geraet,
@@ -81,7 +81,9 @@ class Funkzustand {
   final bool an;
   final bool rechte;
 
-  /// Wie viele Leuchtfeuer in eine Werbung passen. Gemessen: 40.
+  /// Wie viele Leuchtfeuer in eine Werbung passen. Seit die Leuchtwerbung
+  /// verbindbar ist (29.07.2026): 20, nicht mehr die 40 der ersten Messung.
+  /// Siehe `Nahbereich.jeWerbung` in nahbereich.dart.
   final int jeWerbung;
 
   /// Ob das Geraet ueberhaupt einen BLE-Werber herausgibt.
@@ -117,7 +119,7 @@ class Funkzustand {
         vorhanden: k['vorhanden'] == true,
         an: k['an'] == true,
         rechte: k['rechte'] == true,
-        jeWerbung: (k['jeWerbung'] as int?) ?? 40,
+        jeWerbung: (k['jeWerbung'] as int?) ?? 20,
         // FEHLT DAS FELD, WIRD "JA" ANGENOMMEN. Eine aeltere Fassung des
         // Kotlin-Teils schickt es nicht mit; daraus "kein Werber" zu machen
         // hiesse, den Nahbereich auf Geraeten abzuschalten, auf denen er
@@ -199,6 +201,8 @@ class Nahfunk {
   final _gesehen = StreamController<Gesehen>.broadcast();
   final _eingang = StreamController<Eingegangen>.broadcast();
   final _pannen = StreamController<String>.broadcast();
+  final _abonniert = StreamController<String>.broadcast();
+  final _verbindungZu = StreamController<String>.broadcast();
 
   /// Ein Sammler JE GEGENSTELLE. Zwei Geraete wuerfeln ihre Sendungsnummern
   /// unabhaengig voneinander; ein gemeinsamer Sammler machte daraus einen
@@ -209,6 +213,12 @@ class Nahfunk {
 
   Stream<Gesehen> get gesehen => _gesehen.stream;
   Stream<Eingegangen> get eingang => _eingang.stream;
+
+  /// Ein Geraet hat eine Begegnung mit uns begonnen und hoert auf Antworten.
+  Stream<String> get abonniert => _abonniert.stream;
+
+  /// Eine Verbindung ist zu Ende, egal wer sie aufgebaut hat.
+  Stream<String> get verbindungZu => _verbindungZu.stream;
 
   /// Was schiefging, ohne dass ein Aufruf fehlschlug — eine abgebrochene
   /// Suche etwa. Fuer den Verbindungstest, nicht fuer die Oberflaeche.
@@ -238,6 +248,24 @@ class Nahfunk {
   static const int groesstesMass = 512;
 
   var _sendungsnummer = 0;
+
+  /// Begegnungen, die WIR aufgebaut haben, und wie viel in ein Haeppchen passt.
+  final _begegnungen = <String, int>{};
+
+  /// Was in ein Haeppchen an ein Geraet passt, das bei UNS zuhoert.
+  final _zuhoerer = <String, int>{};
+
+  /// Begegnungen, die gerade zustande kommen oder zu Ende gehen.
+  final _aufbau = <String, Future<void>>{};
+
+  /// Wohin gerade eine einzelne Sendung laeuft ([sende]).
+  final _einzeln = <String>{};
+
+  final _zuletztGehoert = <String, DateTime>{};
+
+  /// Wann das letzte Haeppchen von [geraet] kam. Ein Paket am Rand der
+  /// Reichweite braucht Sekunden; solange etwas kommt, ist nicht Schluss.
+  DateTime? zuletztGehoert(String geraet) => _zuletztGehoert[geraet];
 
   Future<Funkzustand> zustand() async {
     final k = await _kanal.invokeMethod<Map<Object?, Object?>>('zustand');
@@ -288,15 +316,35 @@ class Nahfunk {
         // die Frist im Sammler faenge es zwar auch ab, aber erst nach 30
         // Sekunden und mit belegtem Speicher bis dahin.
         if (roh['verbunden'] != true) {
-          _sammler.remove(roh['geraet'] as String? ?? '');
+          _vergiss(roh['geraet'] as String? ?? '');
         }
+      case 'abonniert':
+        final g = roh['geraet'] as String? ?? '';
+        if (g.isEmpty) return;
+        _zuhoerer[g] = _passend(roh['nutzbar'] as int?);
+        _abonniert.add(g);
+      case 'begegnungZu':
+        final g = roh['geraet'] as String? ?? '';
+        _begegnungen.remove(g);
+        _vergiss(g);
       case 'fehler':
         _pannen.add('${roh['wo']}: Status ${roh['status']} ${roh['grund'] ?? ''}');
     }
   }
 
+  void _vergiss(String geraet) {
+    _sammler.remove(geraet);
+    _zuletztGehoert.remove(geraet);
+    _zuhoerer.remove(geraet);
+    if (geraet.isNotEmpty) _verbindungZu.add(geraet);
+  }
+
+  static int _passend(int? nutzbar) =>
+      (nutzbar ?? kleinstesMass).clamp(kleinstesMass, groesstesMass);
+
   void _nimmStueck(String geraet, Object? daten) {
     if (daten is! Uint8List || geraet.isEmpty) return;
+    _zuletztGehoert[geraet] = DateTime.now();
     final s = _sammler.putIfAbsent(geraet, Sammler.new);
     try {
       final fertig = s.nimm(daten);
@@ -323,14 +371,139 @@ class Nahfunk {
   Future<void> sucheAus() => _rufe('sucheAus');
 
   /// Oeffnet das Postfach, damit andere etwas hineinlegen koennen.
-  Future<void> postfachAuf() => _rufe('postfachAuf');
+  ///
+  /// [begegnungen]: auch Fremde duerfen anrufen und bekommen auf derselben
+  /// Verbindung Antwort ("Fuer andere weiterreichen").
+  Future<void> postfachAuf({bool begegnungen = false}) =>
+      _rufe('postfachAuf', {'begegnungen': begegnungen});
   Future<void> postfachZu() => _rufe('postfachZu');
 
   /// Schickt einen Umschlag an ein Geraet in Reichweite.
   ///
   /// Wirft [FunkFehler], wenn es nicht geklappt hat. Der Aufrufer — die
   /// Wegwahl — macht daraus einen Zustand, keine Ausnahme.
+  ///
+  /// LAEUFT MIT DIESEM GERAET EINE BEGEGNUNG, geht es ueber sie. Eine zweite
+  /// Verbindung zum selben Handy vertraegt sich damit nicht (NahfunkKanal.kt,
+  /// "Begegnungen").
   Future<void> sende(String geraet, Uint8List umschlag) async {
+    final wird = _aufbau[geraet];
+    if (wird != null) {
+      try {
+        await wird;
+      } on FunkFehler {
+        // Dann eben ohne sie.
+      }
+    }
+    if (_begegnungen.containsKey(geraet)) return sageAuf(geraet, umschlag);
+    _einzeln.add(geraet);
+    try {
+      await _sendeEinzeln(geraet, umschlag);
+    } finally {
+      _einzeln.remove(geraet);
+    }
+  }
+
+  /// Baut eine Verbindung auf, die offen bleibt und in beide Richtungen traegt.
+  Future<void> begegne(String geraet) {
+    if (_begegnungen.containsKey(geraet) ||
+        _aufbau.containsKey(geraet) ||
+        _einzeln.contains(geraet)) {
+      throw FunkFehler('BESETZT', 'mit $geraet laeuft schon etwas');
+    }
+    final wird = () async {
+      try {
+        _begegnungen[geraet] = _passend(
+            await _kanal.invokeMethod<int>('begegne', {'geraet': geraet}));
+      } on PlatformException catch (e) {
+        throw FunkFehler(e.code, e.message ?? 'ohne Angabe');
+      } on MissingPluginException {
+        // Ein System, das Bluetooth kann, aber noch keine Begegnungen.
+        throw const FunkFehler('GEHT_NICHT', 'hier gibt es keine Begegnungen');
+      } finally {
+        // Keinen Rueckgabewert: `remove` gaebe das Future zurueck, auf das
+        // hier gerade jemand wartet.
+        // ignore: unawaited_futures
+        _aufbau.remove(geraet);
+      }
+    }();
+    _aufbau[geraet] = wird;
+    return wird;
+  }
+
+  /// Ob mit [geraet] gerade eine Verbindung steht, ueber die sich [sageAuf]
+  /// laesst.
+  bool verbunden(String geraet) =>
+      _begegnungen.containsKey(geraet) || _zuhoerer.containsKey(geraet);
+
+  /// Schickt etwas ueber eine Verbindung, die schon steht.
+  Future<void> sageAuf(String geraet, Uint8List nachricht) {
+    final kette = (_sageKetten[geraet] ?? Future<void>.value())
+        .then((_) => _sageAufJetzt(geraet, nachricht));
+    final ende = kette.then<void>((_) {}, onError: (Object _) {});
+    _sageKetten[geraet] = ende;
+    unawaited(ende.then((_) {
+      if (identical(_sageKetten[geraet], ende)) _sageKetten.remove(geraet);
+    }));
+    return kette;
+  }
+
+  /// Je Verbindung nacheinander: der native Teil nimmt immer nur eine Sendung.
+  final _sageKetten = <String, Future<void>>{};
+
+  /// Ob ueber die Verbindung mit [geraet] gerade etwas hinausgeht. Auch eine
+  /// Nachricht an einen Kontakt nimmt diesen Weg ([sende]), und wer dabei
+  /// auflegt, schneidet sie ab.
+  bool sagtGerade(String geraet) => _sageKetten.containsKey(geraet);
+
+  /// Laenger dauert keine Sendung ueber eine stehende Verbindung. Ein Paket am
+  /// Rand der Reichweite braucht Sekunden, und nach 30 s ohne Antwort trennt
+  /// Android selbst. Das hier faengt nur, was dabei unbeantwortet bliebe.
+  static const Duration sageFrist = Duration(seconds: 90);
+
+  Future<void> _sageAufJetzt(String geraet, Uint8List nachricht) async {
+    final mass = _begegnungen[geraet] ?? _zuhoerer[geraet];
+    if (mass == null) {
+      throw FunkFehler('NICHT_DA', 'keine Verbindung mit $geraet');
+    }
+    final List<Uint8List> stuecke;
+    try {
+      stuecke = zerlege(nachricht,
+          sendungsnummer: _sendungsnummer = (_sendungsnummer + 1) & 0xFFFF,
+          nutzlastJeStueck: mass - Rahmen.laenge);
+    } on StueckKaputt catch (e) {
+      throw FunkFehler('ZERLEGEN', e.grund);
+    } on SendungZuGross catch (e) {
+      throw FunkFehler('ZU_GROSS', e.grund);
+    }
+    try {
+      await _kanal.invokeMethod<bool>('sageAuf',
+          {'geraet': geraet, 'stuecke': stuecke}).timeout(sageFrist);
+    } on PlatformException catch (e) {
+      throw FunkFehler(e.code, e.message ?? 'ohne Angabe');
+    } on TimeoutException {
+      throw FunkFehler('ZEIT', 'keine Antwort von $geraet');
+    }
+  }
+
+  /// Beendet eine Begegnung, die wir aufgebaut haben.
+  ///
+  /// AB HIER GEHT NICHTS MEHR UEBER SIE, auch nicht das, was schon ansteht:
+  /// [sende] wartet das Ende ab und baut dann eine eigene Verbindung auf.
+  Future<void> begegnungEnde(String geraet) {
+    _begegnungen.remove(geraet);
+    late final Future<void> ende;
+    ende = _rufe('begegnungEnde', {'geraet': geraet}).whenComplete(() {
+      if (identical(_aufbau[geraet], ende)) {
+        // ignore: unawaited_futures
+        _aufbau.remove(geraet);
+      }
+    });
+    _aufbau[geraet] = ende;
+    return ende;
+  }
+
+  Future<void> _sendeEinzeln(String geraet, Uint8List umschlag) async {
     final nummer = _sendungsnummer = (_sendungsnummer + 1) & 0xFFFF;
     var mass = _mass[geraet] ?? _erstesMass;
 
@@ -378,6 +551,9 @@ class Nahfunk {
   Future<void> allesAus() async {
     await _rufe('allesAus');
     _sammler.clear();
+    _begegnungen.clear();
+    _zuhoerer.clear();
+    _zuletztGehoert.clear();
   }
 
   Future<void> _rufe(String was, [Map<String, Object?>? mit]) async {
@@ -394,5 +570,7 @@ class Nahfunk {
     await _gesehen.close();
     await _eingang.close();
     await _pannen.close();
+    await _abonniert.close();
+    await _verbindungZu.close();
   }
 }

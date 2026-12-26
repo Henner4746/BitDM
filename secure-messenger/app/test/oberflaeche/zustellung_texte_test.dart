@@ -6,6 +6,7 @@ import 'package:bitdm/data.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/einst.dart';
 import '../support/verlauf_hilfe.dart';
 
 void main() {
@@ -29,10 +30,11 @@ void main() {
     await tester.longPressAt(tester.getTopLeft(sendeknopf) + amSendeRand);
     await warte(tester);
     // Tag und Uhrzeit so lassen, wie sie vorgeschlagen sind.
-    for (var i = 0; i < 2; i++) {
-      await tester.tap(find.text('OK'));
-      await warte(tester);
-    }
+    await tester.tap(find.text('OK'));
+    await warte(tester);
+    await tester.tap(find.byWidgetPredicate((w) => w is Text &&
+        [for (final s in ['de', 'en']) textFuer(s, 'n_meldungen.uhrFertig')].contains(w.data)));
+    await warte(tester);
   }
 
   for (final (groesse, schrift, sprache) in [
@@ -98,6 +100,7 @@ void main() {
     await bisZurListe(tester, st);
     await tester.tap(find.text('SETTINGS'));
     await warte(tester);
+    await oeffneGruppe(tester, 'sicherung');
     // Erst jetzt klein: im Testbau liegt unten der Entwicklerknopf.
     stelleGroesse(tester, const Size(360, 640), schrift: 1.5);
     await warte(tester);

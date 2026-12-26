@@ -15,12 +15,7 @@ extension _SicherungAblauf on _HomeState {
   /// Sagt, was herauskam. EINE MELDUNG ERSETZT DIE VORIGE: sonst stand nach
   /// einem geglueckten zweiten Versuch noch "nicht gespeichert" da, und das
   /// "Gespeichert" kam erst, wenn der alte Satz abgelaufen war.
-  void _sicherungMelden(String text) {
-    if (!mounted) return;
-    ScaffoldMessenger.maybeOf(context)
-      ?..clearSnackBars()
-      ..showSnackBar(SnackBar(content: Text(text)));
-  }
+  void _sicherungMelden(String text) => _hinweis(text, dauer: const Duration(seconds: 4));
 
   /// Der rote Satz unter den Knoepfen gilt dem VORIGEN Versuch.
   void _vergissSicherungsfehler() {
@@ -31,11 +26,10 @@ extension _SicherungAblauf on _HomeState {
   /// liegt — oder dass es nicht ging.
   Future<void> _sicherungErstellen() async {
     // Mit oder ohne die Dateien selbst — ohne ist klein und verschickbar,
-    // mit ist vollstaendig (bis 100 MB). Im Browser gibt es keine Dateien
-    // ('attachWeb'), dort waere es eine Frage ohne Bedeutung.
-    final mit = kIsWeb ? false : await showDialog<bool>(
+    // mit ist vollstaendig (bis 100 MB).
+    final mit = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => Rueckfrage(
         title: Text(t('backup')),
         content: SingleChildScrollView(child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -65,10 +59,47 @@ extension _SicherungAblauf on _HomeState {
       return;
     }
     if (wo == null) return;
-    _sicherungMelden(wo.geprueft
+    final satz = wo.geprueft
         ? '${t('backupSaved')} ${wo.wo}'
-        : t('n_rest.sicherungOffen').replaceAll('{name}', wo.wo));
+        : t('n_rest.sicherungOffen').replaceAll('{name}', wo.wo);
+    final ohne = mit ? st.sicherungOhne : const <AnhangEintrag>[];
+    if (ohne.isEmpty) return _sicherungMelden(satz);
+    if (mounted) await _sagWasFehlt(satz, ohne);
   }
+
+  /// EIN FENSTER UND KEIN STREIFEN: vier Sekunden am unteren Rand uebersieht man,
+  /// und dann fehlt nach einem Umzug gerade die groesste Datei.
+  Future<void> _sagWasFehlt(String satz, List<AnhangEintrag> ohne) => showDialog<void>(
+        context: context,
+        builder: (ctx) => Rueckfrage(
+          key: const ValueKey('sicherung-ohne'),
+          title: Text(t('sicherung.ohneTitel')),
+          scrollable: true,
+          content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(satz, style: mono(size: 12, color: p.ink, height: 1.5)),
+                const SizedBox(height: 10),
+                Text(t('sicherung.ohneText'),
+                    style: mono(size: 12, color: p.muted, height: 1.5)),
+                const SizedBox(height: 10),
+                // Die groessten zuerst: sie liegen am Ende der Auswahl.
+                for (final a in ohne.reversed.take(8))
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Text('• ${a.name} · ${groesseText(a.groesse, lang)}',
+                        style: mono(size: 12, color: p.ink, height: 1.4)),
+                  ),
+                if (ohne.length > 8)
+                  Text(t('sicherung.ohneMehr').replaceFirst('{n}', '${ohne.length - 8}'),
+                      style: mono(size: 12, color: p.muted, height: 1.4)),
+              ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('close'))),
+          ],
+        ),
+      );
 
   /// Laesst eine Sicherung waehlen und spielt sie ein. Passt sie nicht zu
   /// diesen Woertern, steht das unter dem Knopf (`sicherungPasstNicht`);
@@ -92,15 +123,23 @@ extension _SicherungAblauf on _HomeState {
     }
   }
 
+  /// Steht da, solange eine Sicherung eingespielt wird.
+  Widget _sicherungLaeuft() => Semantics(
+        key: const ValueKey('sicherung-laeuft'),
+        liveRegion: true,
+        child: Text(t('sicherung.laeuftEin'),
+            style: mono(size: 11.5, color: p.ink, height: 1.4)),
+      );
+
   /// Eine ruhige Karte ueber der Chatliste — derselbe Aufbau wie die Karte
   /// "neue Fassung" (updateKarte), damit sie nicht lauter ist als die.
-  Widget _sicherungKarte(Key key, String text, String ja, VoidCallback aufJa,
-      VoidCallback aufNichtJetzt, {Widget? darunter}) {
+  Widget _sicherungKarte(Key key, String text, String ja, VoidCallback? aufJa,
+      VoidCallback? aufNichtJetzt, {Widget? darunter}) {
     return Container(
       key: key,
       margin: const EdgeInsets.fromLTRB(17, 8, 17, 0),
       padding: const EdgeInsets.all(11),
-      decoration: BoxDecoration(
+      decoration: _deko(
           color: p.surf2,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(color: p.line)),
@@ -124,9 +163,11 @@ extension _SicherungAblauf on _HomeState {
         const ValueKey('sicherung-angebot'),
         t('sicherung.angebotText'),
         t('sicherung.angebotEinspielen'),
-        () => unawaited(_sicherungEinspielen()),
-        st.sicherungAngebotWeg,
-        darunter: st.letzterFehler == 'sicherungPasstNicht'
+        st.sicherungLaeuftEin ? null : () => unawaited(_sicherungEinspielen()),
+        st.sicherungLaeuftEin ? null : st.sicherungAngebotWeg,
+        darunter: st.sicherungLaeuftEin
+            ? _sicherungLaeuft()
+            : st.letzterFehler == 'sicherungPasstNicht'
             ? Text(t('backupWrong'),
                 style: mono(size: 11.5, color: p.tintInk, height: 1.4))
             : null,
@@ -139,7 +180,7 @@ extension _SicherungAblauf on _HomeState {
         const ValueKey('sicherung-erinnerung'),
         t('sicherung.erinnerungText'),
         t('sicherung.erinnerungSichern'),
-        () => unawaited(_sicherungErstellen()),
+        st.sicherungLaeuftEin ? null : () => unawaited(_sicherungErstellen()),
         () => unawaited(st.sicherungErinnerungWeg()),
       );
 }

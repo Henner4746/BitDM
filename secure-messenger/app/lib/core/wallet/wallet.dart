@@ -122,6 +122,10 @@ class Wallet {
   /// Wie viele unbenutzte Adressen in Folge die Suche beendet (BIP44).
   static const int luecke = 20;
 
+  /// Weiter sucht BitDM je Kette nicht. Der Server sagt, welche Adressen
+  /// benutzt sind; ohne Grenze entschiede er, wie lange gesucht wird.
+  static const int hoechstAdressen = 1000;
+
   /// Baut die Wallet aus [daten]. Der Seed (PBKDF2, 2048 Runden) wird hier
   /// einmal gerechnet; danach liegt nur der Kontoschluessel im Speicher.
   static Future<Wallet> aus(WalletDaten daten,
@@ -171,7 +175,11 @@ class Wallet {
   /// [schnell]: fuer die Abfragen, die von selbst kommen (Oeffnen der Seite,
   /// nach dem Senden). Sie brauchen rund ein Dutzend Fragen statt vierzig;
   /// die erste seit dem Start ist immer gruendlich.
-  Future<WalletStand> aktualisiere({bool schnell = false}) async {
+  ///
+  /// [gilt] sagt, ob das Ergebnis noch jemand will. Nach dem Sperren hoert die
+  /// Suche auf ([AbfrageAbgebrochen]), statt die Schluessel im Speicher zu
+  /// halten.
+  Future<WalletStand> aktualisiere({bool schnell = false, bool Function()? gilt}) async {
     final kurz = schnell && _gruendlich;
     final weite = kurz ? _kurzeLuecke : luecke;
     final schritt = kurz ? _kurzeLuecke : 10;
@@ -187,6 +195,11 @@ class Wallet {
       final bis = [for (final (k, j) in _bekannt) if (k == kette) j]
           .fold(-1, (a, b) => a > b ? a : b);
       while (frei < weite || i <= bis) {
+        if (!(gilt?.call() ?? true)) throw const AbfrageAbgebrochen();
+        if (i >= hoechstAdressen) {
+          _bekannt.removeWhere((x) => x.$1 == kette);
+          throw const EsploraFehler('zu viele benutzte Adressen');
+        }
         // Zehn auf einmal: eine Wallet mit wenigen Adressen ist so in zwei
         // Runden durch statt in zwanzig. Wie viele davon zugleich
         // hinausgehen, sagt der Takt (esplora_takt.dart).
@@ -213,6 +226,7 @@ class Wallet {
       naechste[kette] = letzte + 1;
     }
     if (!kurz) _gruendlich = true;
+    if (!(gilt?.call() ?? true)) throw const AbfrageAbgebrochen();
 
     final muenzen = <Muenze>[];
     final wechsel = <String>{};
@@ -233,6 +247,19 @@ class Wallet {
     // ERST GANZ ZUM SCHLUSS: die Zahlung kann hinausgegangen sein, waehrend
     // diese Abfrage lief.
     muenzen.removeWhere((m) => _ebenAusgegeben('${m.txid}:${m.vout}'));
+
+    // DIE NAECHSTE ADRESSE HOECHSTENS EINE LUECKE HINTER DER LETZTEN, die in
+    // einer Buchung vorkommt: so weit sucht jede Wallet mit denselben Woertern.
+    final belegt = <int, int>{};
+    for (final a in txs.values.expand(_genannt)) {
+      if (eigene[a] case (final kette, final index)) {
+        if (index > (belegt[kette] ?? -1)) belegt[kette] = index;
+      }
+    }
+    for (final kette in [0, 1]) {
+      final weit = (belegt[kette] ?? -1) + luecke;
+      if (naechste[kette]! > weit) naechste[kette] = weit;
+    }
 
     final verlauf = [for (final t in txs.values) _buchung(t, eigene.keys.toSet())]
       ..sort((a, b) {
@@ -261,6 +288,20 @@ class Wallet {
   }
 
   static int _zahl(Object? o) => o is num ? o.toInt() : 0;
+
+  /// Die Adressen, an die [t] zahlt oder aus denen es zahlt.
+  static Iterable<Object?> _genannt(Map<String, Object?> t) sync* {
+    if (t['vout'] case final List<Object?> aus) {
+      yield* aus.whereType<Map>().map((o) => o['scriptpubkey_address']);
+    }
+    if (t['vin'] case final List<Object?> ein) {
+      yield* ein
+          .whereType<Map>()
+          .map((i) => i['prevout'])
+          .whereType<Map>()
+          .map((p) => p['scriptpubkey_address']);
+    }
+  }
 
   static WalletBuchung _buchung(Map<String, Object?> t, Set<String> eigene) {
     var rein = 0, raus = 0;
@@ -406,6 +447,12 @@ class Wallet {
       langsam: nimm([24, 144, 25, 12], 1),
     );
   }
+}
+
+/// Niemand will das Ergebnis der Abfrage mehr: gesperrt, geloescht oder ein
+/// anderer Server ([Wallet.aktualisiere]).
+class AbfrageAbgebrochen implements Exception {
+  const AbfrageAbgebrochen();
 }
 
 /// Satoshi als BTC-Text ohne Nullen hinten.

@@ -21,6 +21,7 @@ const Map<String, Map<String, String>> texteNGruppen = {
     'n_gruppen.keinKontakt': 'Not in your contacts. You only know each other from the group.',
     'n_gruppen.istKontakt': 'In your contacts.',
     'n_gruppen.angefragt': 'Contact request sent. It is still open.',
+    'n_gruppen.angefragtNurNah': 'Contact request still open. With “Nearby only” on, none goes out.',
     'n_gruppen.fragtAn': 'Wants to be your contact. The request is in your chat list.',
     'n_gruppen.blockiert': 'Blocked. You do not see their new messages.',
     'n_gruppen.nameHinweis':
@@ -53,6 +54,8 @@ const Map<String, Map<String, String>> texteNGruppen = {
     // Hinzufuegen, Umbenennen, Anlegen
     'n_gruppen.hinzufuegen': 'Add',
     'n_gruppen.nameFehlt': 'The group needs a name.',
+    'n_gruppen.wahlStand': '{n} of up to {max} selected',
+    'n_gruppen.zuViele': 'Too many selected. A group has at most 20 members, including you.',
     'n_gruppen.verwerfenFrage': 'Discard the new group?',
     'n_gruppen.verwerfenText': 'The name and your selection are not saved.',
 
@@ -96,6 +99,7 @@ const Map<String, Map<String, String>> texteNGruppen = {
     'n_gruppen.keinKontakt': 'Nicht in deinen Kontakten. Ihr kennt euch nur aus der Gruppe.',
     'n_gruppen.istKontakt': 'Steht in deinen Kontakten.',
     'n_gruppen.angefragt': 'Kontaktanfrage gesendet. Sie ist noch offen.',
+    'n_gruppen.angefragtNurNah': 'Kontaktanfrage noch offen. Mit „Nur in der Nähe“ geht keine hinaus.',
     'n_gruppen.fragtAn': 'Möchte dein Kontakt werden. Die Anfrage steht in deiner Chatliste.',
     'n_gruppen.blockiert': 'Blockiert. Neue Nachrichten dieser Person siehst du nicht.',
     'n_gruppen.nameHinweis':
@@ -125,6 +129,8 @@ const Map<String, Map<String, String>> texteNGruppen = {
 
     'n_gruppen.hinzufuegen': 'Hinzufügen',
     'n_gruppen.nameFehlt': 'Die Gruppe braucht einen Namen.',
+    'n_gruppen.wahlStand': '{n} von höchstens {max} ausgewählt',
+    'n_gruppen.zuViele': 'Zu viele ausgewählt. Eine Gruppe hat höchstens 20 Mitglieder, dich eingerechnet.',
     'n_gruppen.verwerfenFrage': 'Neue Gruppe verwerfen?',
     'n_gruppen.verwerfenText': 'Der Name und deine Auswahl werden nicht gespeichert.',
 

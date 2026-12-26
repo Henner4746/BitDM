@@ -94,6 +94,22 @@ const Map<UnlockFactorKind, NeuEinrichten> neuEinrichten = {
 bool get _nurAufAndroid =>
     !imBrowser && defaultTargetPlatform == TargetPlatform.android;
 
+/// Wo das System einen Teilen-Dialog hat, den BitDM oeffnen kann: Android
+/// (MainActivity.kt) und iPhone (FensterKanal.swift).
+bool get _teilenDialogDa =>
+    !imBrowser &&
+    (defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS);
+
+bool get _aufIphone => !imBrowser && defaultTargetPlatform == TargetPlatform.iOS;
+bool get _amMac => !imBrowser && defaultTargetPlatform == TargetPlatform.macOS;
+
+/// Wo es "Liquid Glass" geben kann. Ob, sagt das System ([GlasStand.moeglich]).
+bool get _glasHier => _amMac || _aufIphone;
+
+/// Wo BitDM das Glas selbst zeichnet: Android, Windows, Linux, Browser (Thema "Glas").
+bool get _glasEigen => !_glasHier && eigenesGlas;
+
 extension _Zugriff on _HomeState {
   /// Richtet einen Faktor ein oder entfernt ihn.
   ///
@@ -165,7 +181,7 @@ extension _Zugriff on _HomeState {
     if (!mounted) return;
     if (geklappt) {
       _hinweis(t(s.fertig));
-    } else if (lockFehler != null && screen != 'set' && screen != 'secure') {
+    } else if (lockFehler != null && screen != 'set-sperre' && screen != 'secure') {
       // Der Fehlerkasten steht nur auf den beiden Seiten mit den Zeilen.
       _hinweis(lockFehler!);
     }
@@ -209,7 +225,7 @@ extension _Zugriff on _HomeState {
     } on UnlockFailedException {
       if (mounted) setState(() => lockFehler = t('unlockFailed'));
     } catch (e) {
-      if (mounted) setState(() => lockFehler = '$e');
+      if (mounted) setState(() => lockFehler = _sperrFehler(e));
     } finally {
       if (mounted) setState(() => laeuftZeile = null);
     }
@@ -242,14 +258,17 @@ extension _Zugriff on _HomeState {
     if (sekunden == st.sperrfristAlsZahl) return;
     // "Sofort" nimmt dem Hintergrundempfang den Boden — einmal deutlich
     // sagen, bevor es gilt. Vor der Anmeldung, damit Abbrechen nichts kostet.
-    if (sofortSperreWarnen(
+    // NICHT AUF DEM iPHONE: dort haelt iOS BitDM ohnehin nach Sekunden an, es
+    // gibt also keinen Empfang zu verlieren. Bis 25.12.2026 sprach die Frage
+    // dort vom Fenster und versprach, mit "Nie" komme immer alles an.
+    if (!_aufIphone && sofortSperreWarnen(
         takt: st.empfangsTakt,
         sekunden: sekunden,
         hatFaktor: st.faktoren.isNotEmpty,
         leitungBleibt: !_nurAufAndroid)) {
       final trotzdem = await showDialog<bool>(
         context: context,
-        builder: (ctx) => AlertDialog(
+        builder: (ctx) => Rueckfrage(
           key: const ValueKey('sofort-warnung'),
           title: Text(t('empfang_hinweise.sofortTitel')),
           content: SingleChildScrollView(
@@ -276,7 +295,7 @@ extension _Zugriff on _HomeState {
     try {
       await st.setzeSperrfrist(sekunden);
     } catch (e) {
-      if (mounted) setState(() => lockFehler = '$e');
+      if (mounted) setState(() => lockFehler = _sperrFehler(e));
     }
   }
 
@@ -298,7 +317,7 @@ extension _Zugriff on _HomeState {
     } on AnmeldungFehlgeschlagen catch (e) {
       if (mounted && !e.abgebrochen) setState(() => lockFehler = t(e.grund));
     } catch (e) {
-      if (mounted) setState(() => lockFehler = '$e');
+      if (mounted) setState(() => lockFehler = _sperrFehler(e));
     } finally {
       if (mounted) setState(() => laeuftZeile = null);
     }
@@ -390,7 +409,7 @@ extension _Zugriff on _HomeState {
         setState(() => lockFehler = t(ablehnungFuerPasswort(pw)));
       }
     } catch (e) {
-      if (mounted) setState(() => lockFehler = '$e');
+      if (mounted) setState(() => lockFehler = _sperrFehler(e));
     } finally {
       _pwLaeuft = false;
       if (mounted) setState(() {});
@@ -439,6 +458,7 @@ extension _Zugriff on _HomeState {
         keinNfc: t('fidoNoNfc'),
         schliessen: t('close'),
         text: t,
+        p: p,
       ),
     ));
   }
@@ -455,13 +475,17 @@ extension _Zugriff on _HomeState {
   /// ausdruecklich bestaetigen. Ein Zwang ist es nicht — ob ein Faktor Pflicht
   /// wird, ist eine eigene Entscheidung.
   Future<void> _weiterNachSchutz() async {
+    // WIRD DAS PASSWORT GERADE FESTGELEGT, gibt es nichts zu fragen: gleich geht es von
+    // selbst weiter. "Zurück" des Browsers fragte bis 25.12.2026 trotzdem, und die Frage
+    // stand dann ueber der fertigen App.
+    if (_pwLaeuft) return;
     if (st.faktoren.isNotEmpty) {
       go('id');
       return;
     }
     final ohne = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => Rueckfrage(
         backgroundColor: p.surf,
         title: Text(t('secureSkipAsk'),
             style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
@@ -571,6 +595,11 @@ extension _Zugriff on _HomeState {
             ? (on ? t('on2') : t('offMethod'))
             : (on ? t(key == 'pw' ? 'n_notfall.aendern' : 'remove') : t('add'));
 
+    if (_apple != null) {
+      return _appleMethode(key,
+          an: on, laeuft: laeuft, blockiert: blockiert, ungueltig: ungueltig, rechts: right);
+    }
+
     // ALS KNOPF ANSAGEN, UND OB ER GERADE GEHT.
     //
     // Die ganze Zeile ist das Bedienelement; ein eigenes "SET UP" gibt es
@@ -603,7 +632,7 @@ extension _Zugriff on _HomeState {
         onTap: blockiert ? null : () => methodAct(key),
         child: Container(
           padding: const EdgeInsets.all(11),
-          decoration: BoxDecoration(
+          decoration: _deko(
               color: ueber || fokus ? p.surf : p.surf2,
               borderRadius: BorderRadius.circular(8)),
           child: Builder(builder: (ctx) {
@@ -616,13 +645,13 @@ extension _Zugriff on _HomeState {
                 MediaQuery.sizeOf(ctx).width < 400;
             final schild = Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(color: on ? p.tint : Colors.transparent, borderRadius: BorderRadius.circular(4), border: Border.all(color: on ? p.tintLine : p.line)),
-              child: Text(right.toUpperCase(), style: mono(size: 10, weight: FontWeight.w500, color: on ? p.tintInk : p.dim, spacing: 1.2)),
+              decoration: _deko(color: on ? p.tint : Colors.transparent, borderRadius: BorderRadius.circular(4), border: Border.all(color: on ? p.tintLine : p.line)),
+              child: Text(gross(right), style: mono(size: 10, weight: FontWeight.w500, color: on ? p.tintInk : p.dim, spacing: 1.2)),
             );
             return Row(children: [
             Container(
               width: 26, height: 26, alignment: Alignment.center,
-              decoration: BoxDecoration(color: on ? p.tint : p.surf, borderRadius: BorderRadius.circular(8), border: Border.all(color: on || laeuft ? p.accent : p.line)),
+              decoration: _deko(color: on ? p.tint : p.surf, borderRadius: BorderRadius.circular(8), border: Border.all(color: on || laeuft ? p.accent : p.line)),
               child: laeuft
                   // Sichtbar, dass etwas laeuft. Fehlte das, sah ein Antippen
                   // waehrend der Anmeldung aus wie ein Antippen ins Leere.
@@ -638,7 +667,7 @@ extension _Zugriff on _HomeState {
             const SizedBox(width: 11),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(t(key), style: TextStyle(fontSize: 13.5, color: p.ink)),
+                Text(t(key), style: _zeilenTitel),
                 Text(t(ungueltig ? 'n_sperre.bioZeile' : '${key}Sub'), style: mono(size: 11, color: p.dim, height: 1.35)),
                 if (darunter) ...[const SizedBox(height: 6), schild],
               ]),
@@ -668,7 +697,10 @@ extension _Zugriff on _HomeState {
   /// "the PIN, pattern or password of this phone" auf einem PC.
   ///
   /// Im Test meldet Flutter Android, dort bleiben also alle vier sichtbar.
-  bool _faktorGehtHier(String k) => k == 'pw' || _nurAufAndroid;
+  /// AUF MAC UND IPHONE DAZU TOUCH ID ODER FACE ID, wenn ein Sensor da ist
+  /// (SchluesselfachKanal.swift).
+  bool _faktorGehtHier(String k) =>
+      k == 'pw' || _nurAufAndroid || (k == 'bio' && _glasHier && _touchIdHier);
 
   /// Die Blaetter, die ueber dem Zugriffs-Bildschirm liegen.
   Widget enrollModal() {
@@ -696,6 +728,10 @@ extension _Zugriff on _HomeState {
     return const SizedBox.shrink();
   }
 
+  /// Zwei Knoepfe nebeneinander in einem Fenster. In "Glas" fuellen sie ihre Haelfte: mit weniger
+  /// Abstand waeren es kleine Kapseln, die links darin kleben ([_appleKnopfWie]).
+  EdgeInsets get _fensterKnopf => EdgeInsets.all(_apple != null && eigenesGlas ? 12 : 11);
+
   /// Das App-Passwort wird eingerichtet.
   ///
   /// Dieses Fach haengt an NICHTS ausser dem Passwort — kein gesicherter
@@ -703,18 +739,44 @@ extension _Zugriff on _HomeState {
   /// Hardware, so lange er will. Deshalb steht die Anforderung hier deutlich
   /// da und wird nicht erst beim Absenden nachgereicht.
   Widget passwortModal() {
+    final titel = t(_pwErsetzt ? 'n_notfall.pwNeuTitel' : 'enrollPw');
+    if (_apple != null && appleHand) {
+      return scrim(
+        titel: t('enrollPw'),
+        bogen: true,
+        onTapOutside: _pwLaeuft ? null : _schliesseBlatt,
+        HandBogen(
+          titel: titel,
+          schliessen: t('cancel'),
+          zu: _pwLaeuft ? null : _schliesseBlatt,
+          haken: (
+            name: t(_pwLaeuft ? 'n_sperre.pwLaeuft' : _pwErsetzt ? 'actSave' : 'add'),
+            tun: _pwLaeuft ? null : _passwortAnlegen,
+            key: const ValueKey('passwort-fertig'),
+          ),
+          kinder: [
+            ..._passwortFelder(_passwortAnlegen),
+            const SizedBox(height: 20),
+            Text(t('pwIntro'), style: mono(size: 11.5, color: p.muted, height: 1.6)),
+            const SizedBox(height: 10),
+            Text(t('pwLostNote'), style: mono(size: 11.5, color: p.muted, height: 1.5)),
+          ],
+        ),
+      );
+    }
     return scrim(
       titel: t('enrollPw'),
-      onTapOutside: _schliesseBlatt,
+      // SOLANGE ES RECHNET, bleibt das Blatt stehen ([_schliesseBlatt]).
+      onTapOutside: _pwLaeuft ? null : _schliesseBlatt,
       sheetCard(children: [
         Center(
             child: Container(
                 width: 36,
                 height: 3,
-                decoration: BoxDecoration(
+                decoration: _deko(
                     color: p.line, borderRadius: BorderRadius.circular(99)))),
         const SizedBox(height: 11),
-        h2(t(_pwErsetzt ? 'n_notfall.pwNeuTitel' : 'enrollPw'), size: 20),
+        h2(titel, size: 20),
         const SizedBox(height: 10),
         ..._passwortFelder(_passwortAnlegen),
         const SizedBox(height: 12),
@@ -722,7 +784,7 @@ extension _Zugriff on _HomeState {
           Expanded(
               child: outlineBtn(t('cancel'), _pwLaeuft ? null : _schliesseBlatt,
                   accent: false,
-                  padding: const EdgeInsets.all(11),
+                  padding: _fensterKnopf,
                   weight: FontWeight.w400)),
           const SizedBox(width: 8),
           Expanded(
@@ -730,7 +792,7 @@ extension _Zugriff on _HomeState {
                       ? 'n_sperre.pwLaeuft'
                       : _pwErsetzt ? 'actSave' : 'add'),
                   _pwLaeuft ? null : _passwortAnlegen,
-                  padding: const EdgeInsets.all(11))),
+                  padding: _fensterKnopf)),
         ]),
         const SizedBox(height: 12),
         // UNTER DEM FELD. Darueber schob die lange Erklaerung es bei offener
@@ -739,6 +801,16 @@ extension _Zugriff on _HomeState {
         Text(t('pwIntro'), style: mono(size: 11.5, color: p.muted, height: 1.6)),
         const SizedBox(height: 10),
         Text(t('pwLostNote'), style: mono(size: 11, color: p.dim, height: 1.5)),
+        // DAS ERSTE FACH STELLT AM MAC FUENF MINUTEN EIN. Wer BitDM in der
+        // Menueleiste laufen laesst, erfaehrt hier, was das fuer den Empfang heisst.
+        if (_amMac && st.einstellungen.menueleiste && st.faktoren.isEmpty) ...[
+          const SizedBox(height: 10),
+          Text(
+              t('n_apple.pwLeiste').replaceFirst(
+                  '{frist}', _fristWort(AppState.sperrfristVorgabeAmRechner)),
+              key: const ValueKey('pw-leiste'),
+              style: mono(size: 11, color: p.dim, height: 1.5)),
+        ],
       ]),
     );
   }
@@ -791,7 +863,7 @@ extension _Zugriff on _HomeState {
                 Expanded(
                     child: Container(
                         height: 4,
-                        decoration: BoxDecoration(
+                        decoration: _deko(
                             color: i < voll ? p.accent : p.line,
                             borderRadius: BorderRadius.circular(2)))),
               ],
@@ -818,13 +890,13 @@ extension _Zugriff on _HomeState {
     final laeuft = stickSchritt != null;
     return scrim(
       titel: t('enrollHw'),
-      onTapOutside: laeuft ? () {} : _schliesseBlatt,
+      onTapOutside: laeuft ? null : _schliesseBlatt,
       sheetCard(children: [
         Center(
             child: Container(
                 width: 36,
                 height: 3,
-                decoration: BoxDecoration(
+                decoration: _deko(
                     color: p.line, borderRadius: BorderRadius.circular(99)))),
         const SizedBox(height: 11),
         h2(t('enrollHw'), size: 20),
@@ -833,14 +905,17 @@ extension _Zugriff on _HomeState {
         const SizedBox(height: 14),
 
         // Der Weg zum Stick.
-        Row(children: [
-          Expanded(child: _wegKnopf(StickWeg.usb, t('stickUsb'))),
-          const SizedBox(width: 8),
-          Expanded(child: _wegKnopf(StickWeg.nfc, t('stickNfc'))),
-        ]),
+        if (_apple != null)
+          _appleStickWeg()
+        else
+          Row(children: [
+            Expanded(child: _wegKnopf(StickWeg.usb, t('stickUsb'))),
+            const SizedBox(width: 8),
+            Expanded(child: _wegKnopf(StickWeg.nfc, t('stickNfc'))),
+          ]),
         const SizedBox(height: 14),
 
-        Text(t('stickPinLabel').toUpperCase(),
+        Text(gross(t('stickPinLabel')),
             style: mono(size: 10, weight: FontWeight.w600, color: p.dim, spacing: 1.4)),
         const SizedBox(height: 6),
         _geheimFeld(stickPinCtl, '', aktiv: !laeuft, nurZahlen: true),
@@ -852,7 +927,7 @@ extension _Zugriff on _HomeState {
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(11),
-            decoration: BoxDecoration(
+            decoration: _deko(
                 color: p.tint,
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(color: p.tintLine)),
@@ -887,15 +962,15 @@ extension _Zugriff on _HomeState {
         // Ob ein Stick hmac-secret ueberhaupt kann, steht in keiner
         // Produktbeschreibung — die Erweiterung ist optional, und Hersteller
         // werben nicht damit. Deshalb der Weg, ihn vorher selbst zu fragen.
-        GestureDetector(
+        _knopfAnsage(t('fidoProbe'), !laeuft, GestureDetector(
           onTap: laeuft ? null : _pruefeStick,
-          child: Text(t('fidoProbe').toUpperCase(),
+          child: ExcludeSemantics(child: Text(gross(t('fidoProbe')),
               style: mono(
                   size: 10,
                   weight: FontWeight.w600,
                   color: p.accLight,
-                  spacing: 1.3)),
-        ),
+                  spacing: 1.3))),
+        )),
       ]),
     );
   }
@@ -919,13 +994,20 @@ extension _Zugriff on _HomeState {
           };
     return [
       const SizedBox(height: 6),
-      Text(t('n_sperre.jedeAllein'),
-          style: mono(size: 11, color: p.dim, height: 1.5)),
+      // In "Liquid Glass" eine Fussnote UNTER der Gruppe: darin stand sie ohne Rand und an
+      // der runden Ecke abgeschnitten.
+      _ausserhalb(Padding(
+        padding: _apple == null || !_appleImInneren
+            ? EdgeInsets.zero
+            : EdgeInsets.fromLTRB(mass(12, 16), 7, 12, 0),
+        child: Text(t('n_sperre.jedeAllein'),
+            style: mono(size: 11, color: p.dim, height: 1.5)),
+      )),
       if (allein != null) ...[
         const SizedBox(height: 8),
-        KeyedSubtree(
+        _ausserhalb(KeyedSubtree(
             key: const ValueKey('zweite-methode'),
-            child: _hinweisKasten(t(allein), warnend: false)),
+            child: _hinweisKasten(t(allein), warnend: false))),
       ],
     ];
   }
@@ -947,22 +1029,25 @@ extension _Zugriff on _HomeState {
           // INS BILD GEROLLT: der Kasten steht unter allen Methoden, bei
           // kleiner Anzeige also unter dem Rand. Ohne das sah ein Tippen aus,
           // als haette es nichts getan (Nachtest r4 vom 22.12.2026).
-          _RolltInsBild(child: _hinweisKasten(lockFehler!)),
+          _ausserhalb(_RolltInsBild(child: _hinweisKasten(lockFehler!))),
         ],
         // WAS DER BROWSER ZUM SPEICHER GESAGT HAT (navigator.storage.persist).
         // Erst mit Passwort von Belang: ohne liegt hier nichts von Dauer.
         if (imBrowser && st.faktoren.isNotEmpty)
-          ValueListenableBuilder<bool?>(
+          // In "Glas" eine Fussnote, wie [_methodenHinweis].
+          _ausserhalb(ValueListenableBuilder<bool?>(
             valueListenable: speicherZusage,
             builder: (_, ja, _) => ja == null
                 ? const SizedBox.shrink()
                 : Padding(
                     key: const ValueKey('speicher-zusage'),
-                    padding: const EdgeInsets.only(top: 6),
+                    padding: _apple == null || !_appleImInneren
+                        ? const EdgeInsets.only(top: 6)
+                        : EdgeInsets.fromLTRB(mass(12, 16), 7, 12, 0),
                     child: Text(
                         t(ja ? 'n_browser.speicherJa' : 'n_browser.speicherNein'),
                         style: mono(size: 11, color: p.dim, height: 1.5)),
                   ),
-          ),
+          )),
       ];
 }

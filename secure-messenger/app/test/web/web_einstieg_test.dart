@@ -147,7 +147,7 @@ void main() {
       }
       final skripte = RegExp(r'<script([^>]*)>([^<]*)</script>').allMatches(h).toList();
       expect(skripte.map((m) => RegExp(r'src="([^"]+)"').firstMatch(m.group(1)!)?.group(1)),
-          ['lade.js', 'libsignal_ohne_eval.js', 'feld_fokus.js', 'flutter_bootstrap.js']);
+          ['lade.js', 'libsignal_ohne_eval.js', 'feld_fokus.js', 'zurueck.js', 'flutter_bootstrap.js']);
       expect(skripte.map((m) => m.group(2)!.trim()), everyElement(isEmpty),
           reason: 'die CSP von bitdm.net/app/ laesst kein Skript im Dokument zu');
 
@@ -177,7 +177,56 @@ void main() {
       expect(s, contains("getAttribute('data-semantics-role') !== 'text-field'"));
       expect(s, contains('ziel !== feld && ziel.contains(feld)'));
       expect(s, isNot(contains('stopPropagation')));
+      // Welches von Flutters Feldern den Fokus bekommt, entscheidet der Ort. Mit
+      // "das letzte" ging nach einem Foto alles in die Bildunterschrift (B-012);
+      // den echten Ablauf prueft tools/web_zwei_browser.py.
+      expect(s, contains('liegtIn(alle[i], feld)'));
+      expect(s, isNot(contains('alle.length - 1')));
+      // Und ein Feld, das den Fokus hat, aber nicht mehr an Flutter haengt, wird
+      // wieder angehaengt (nach einem Tabwechsel ging sonst die erste Nachricht weg).
+      expect(s, contains('if (haengtAnFlutter(feld))'));
     });
+
+    // Der echte Knopf braucht ein echtes Firefox (tools/web_zurueck.py). Hier: wann welcher
+    // Eintrag entsteht.
+    test('zurueck.js: in Firefox kommt der zweite Eintrag erst mit dem ersten Tipp', () {
+      List<dynamic> verlauf(String browser, {bool schonGetippt = false}) {
+        final aus = Process.runSync(_node()!, ['-e', '''
+          const liste = [], horcht = {};
+          class Verlauf {
+            pushState(s) { liste.push('neu ' + s); }
+            replaceState(s) { liste.push('statt ' + s); }
+          }
+          const history = new Verlauf();
+          const navigator = { userAgent: process.argv[1],
+              userActivation: { hasBeenActive: process.argv[2] === 'true' } };
+          const window = { addEventListener: (a, f) => { horcht[a] = f; },
+              removeEventListener: (a) => { delete horcht[a]; } };
+          ${File('web/zurueck.js').readAsStringSync()}
+          history.replaceState('unten');
+          history.pushState('oben');
+          history.replaceState('oben, mit Namen');
+          liste.push('|');
+          if (horcht.keydown) horcht.keydown();   // eine Taste, die nicht zaehlt
+          liste.push('|');
+          navigator.userActivation.hasBeenActive = true;
+          if (horcht.click) horcht.click();
+          liste.push('|', Object.keys(horcht).length);
+          history.replaceState('danach');
+          process.stdout.write(JSON.stringify(liste));
+        ''', browser, '$schonGetippt']);
+        expect(aus.exitCode, 0, reason: '${aus.stderr}');
+        return jsonDecode(aus.stdout as String) as List;
+      }
+
+      const firefox = 'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0';
+      const sofort = ['statt unten', 'neu oben', 'statt oben, mit Namen', '|', '|', '|', 0,
+          'statt danach'];
+      expect(verlauf(firefox),
+          ['statt unten', '|', '|', 'neu oben, mit Namen', '|', 0, 'statt danach']);
+      expect(verlauf(firefox, schonGetippt: true), sofort);
+      expect(verlauf('Mozilla/5.0 AppleWebKit/537.36 Chrome/140.0 Safari/537.36'), sofort);
+    }, skip: _node() == null ? 'node fehlt auf diesem Rechner' : false);
 
     test('Symbol mit Punkt fuer neue Nachrichten liegt bei und ist gleich gross', () {
       (int, int) masse(String datei) {
@@ -233,9 +282,9 @@ void main() {
       for (final e in ['vollständig', 'gut als Zweitgerät', 'zum Ausprobieren']) {
         expect(h, contains(e));
       }
-      // Pruefwerte bleiben aufklappbar: Android, Windows, Linux.
+      // Pruefwerte bleiben aufklappbar: Android, Windows, Mac, Linux.
       expect('Prüfwerte</span><span class="en">Check values</span></summary>'
-          .allMatches(h).length, 3);
+          .allMatches(h).length, 4);
     }, skip: _wurzel() == null ? 'website/ liegt hier nicht' : false);
 
     test('Webseite: Herunterladen ohne Sackgasse (k3-installation, 22.12.2026)', () {
@@ -301,4 +350,15 @@ void main() {
       expect(fehlt, contains('scan the QR code'));
     }, skip: _wurzel() == null ? 'website/ liegt hier nicht' : false);
   });
+}
+
+String? _node() {
+  for (final name in ['node', 'nodejs']) {
+    try {
+      if (Process.runSync(name, ['--version']).exitCode == 0) return name;
+    } on ProcessException {
+      // gibt es hier nicht
+    }
+  }
+  return null;
 }

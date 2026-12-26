@@ -15,13 +15,18 @@
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide showDialog;
 
 import 'app_state.dart';
 import 'core/real_messenger_core.dart' show ListenStand, GeraetAnzeige;
 import 'core/spitzname.dart';
 import 'data.dart' show Pal;
+import 'oberflaeche/apple_stil.dart';
+import 'oberflaeche/apple_teile.dart';
+import 'oberflaeche/eingabetaste.dart' show ausfuellen;
+import 'oberflaeche/feldname.dart';
 import 'oberflaeche/markierbar.dart';
+import 'oberflaeche/meldung.dart';
 
 /// Was diese Oberflaeche vom Hauptbildschirm braucht: Farben, Texte,
 /// Schriften und den Hinweiskasten. Als Buendel, weil die Bausteine dort
@@ -41,6 +46,13 @@ class GeraeteStil {
   final TextStyle Function(double groesse, Color farbe, {bool fett}) text;
   final TextStyle Function(double groesse, Color farbe) titel;
   final Widget Function(String text, {bool warnend}) hinweis;
+
+  /// Der Kasten einer Karte. In "Liquid Glass" ohne Linie und runder.
+  static BoxDecoration kasten(BuildContext context, Color farbe, double rund, Color rand) =>
+      AppleStil.von(context) == null
+          ? BoxDecoration(
+              color: farbe, borderRadius: BorderRadius.circular(rund), border: Border.all(color: rand))
+          : BoxDecoration(color: farbe, borderRadius: BorderRadius.circular(12));
 
   /// Die frische Anmeldung des Startbildschirms (sperre.dart
   /// `frischBestaetigt`): Passwort, Fingerabdruck oder Sicherheitsschluessel,
@@ -118,7 +130,7 @@ class GeraeteKachel extends StatelessWidget {
 Future<void> zeigeGeraete(BuildContext context, AppState st, GeraeteStil stil) =>
     showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => Rueckfrage(
         key: const ValueKey('geraete-dialog'),
         backgroundColor: stil.p.surf,
         // Er liegt noch darunter, wenn das Namensfenster die Tastatur holt:
@@ -151,7 +163,7 @@ class _GeraeteInhalt extends StatelessWidget {
   Future<bool> _frage(BuildContext context, String text, String ja) async =>
       await showDialog<bool>(
         context: context,
-        builder: (ctx) => AlertDialog(
+        builder: (ctx) => Rueckfrage(
           backgroundColor: stil.p.surf,
           content: Text(text, style: stil.text(13, stil.p.ink)),
           actions: [
@@ -172,13 +184,12 @@ class _GeraeteInhalt extends StatelessWidget {
       await (stil.frischBestaetigt?.call() ?? Future<bool>.value(true));
 
   Future<void> _versuche(BuildContext context, Future<void> Function() tu) async {
+    // Vorher geholt: "Dieses Geraet abmelden" schliesst das Fenster gleich.
+    final melder = Melder.von(context);
     try {
       await tu();
     } catch (_) {
-      if (context.mounted) {
-        ScaffoldMessenger.maybeOf(context)
-            ?.showSnackBar(SnackBar(content: Text(stil.t('geraeteFehler'))));
-      }
+      melder.melde(stil.t('geraeteFehler'), dauer: const Duration(seconds: 6));
     }
   }
 
@@ -217,10 +228,7 @@ class _GeraeteInhalt extends StatelessWidget {
                 key: ValueKey('geraet-${g.id}'),
                 margin: const EdgeInsets.only(bottom: 8),
                 padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                    color: p.surf2,
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: g.istDieses ? p.accent : p.line)),
+                decoration: GeraeteStil.kasten(context, p.surf2, 6, g.istDieses ? p.accent : p.line),
                 // DIE KNOEPFE DARUNTER, nicht daneben: bei grosser Schrift
                 // blieb dem Namen sonst eine Spalte von drei Buchstaben.
                 child: Column(
@@ -296,9 +304,12 @@ class _GeraeteInhalt extends StatelessWidget {
                       final ja = await _frage(context,
                           t('geraeteDiesesAbmeldenFrage'),
                           t('geraeteDiesesAbmelden'));
-                      if (ja && context.mounted) {
+                      if (!ja || !context.mounted) return;
+                      if (!await _ausgewiesen()) return;
+                      if (context.mounted) {
+                        final fertig = _versuche(context, st.meldeDiesesGeraetAb);
                         Navigator.of(context).pop();
-                        await st.meldeDiesesGeraetAb();
+                        await fertig;
                       }
                     },
                     child: Text(t('geraeteDiesesAbmelden'),
@@ -351,7 +362,7 @@ class _NameFensterState extends State<_NameFenster> {
   @override
   Widget build(BuildContext context) {
     final s = widget.stil;
-    return AlertDialog(
+    return Rueckfrage(
       key: const ValueKey('geraetename-dialog'),
       backgroundColor: s.p.surf,
       // DIE UEBERSCHRIFT ROLLT MIT, und das Fenster darf bis fast an den Rand:
@@ -378,7 +389,8 @@ class _NameFensterState extends State<_NameFenster> {
 
 Widget _nameFeld(GeraeteStil s, TextEditingController ctl,
         {bool autofokus = false, VoidCallback? fertig}) =>
-    TextField(
+    Feldname(s.t('n_geraete.nameFeld'), TextField(
+      autofillHints: ausfuellen,
       key: const ValueKey('geraetename-eingabe'),
       controller: ctl,
       autofocus: autofokus,
@@ -393,7 +405,7 @@ Widget _nameFeld(GeraeteStil s, TextEditingController ctl,
         helperMaxLines: 3,
       ),
       onSubmitted: (_) => fertig?.call(),
-    );
+    ));
 
 /// Zeigt den Code fuer ein neues Geraet (§8.5).
 ///
@@ -545,7 +557,7 @@ class _CodeFensterState extends State<_CodeFenster> {
                   style: stil.text(11.5, p.muted)),
           ]);
     }
-    return AlertDialog(
+    return Rueckfrage(
       key: const ValueKey('beitrittscode-dialog'),
       backgroundColor: p.surf,
       title: Text(t('geraeteCodeTitel'), style: stil.titel(16, p.ink)),
@@ -595,7 +607,7 @@ class NeuesGeraetKarte extends StatelessWidget {
     final oben = Navigator.of(context).context;
     final verwalten = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => Rueckfrage(
         key: const ValueKey('neues-geraet-nein'),
         backgroundColor: stil.p.surf,
         title: Text(t('n_geraete.neuNeinTitel'),
@@ -631,10 +643,7 @@ class NeuesGeraetKarte extends StatelessWidget {
       key: const ValueKey('neues-geraet-karte'),
       margin: const EdgeInsets.fromLTRB(22, 8, 22, 10),
       padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
-      decoration: BoxDecoration(
-          color: p.tint,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: p.tintLine)),
+      decoration: GeraeteStil.kasten(context, p.tint, 8, p.tintLine),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Semantics(
           liveRegion: true,
@@ -687,8 +696,9 @@ class _BeitrittsKarteState extends State<BeitrittsKarte> {
   Timer? _geduld;
   bool _keineAntwort = false;
 
-  /// NACH ZEHN MINUTEN gibt der Kern auf. Bis 22.12.2026 stand dann wortlos
-  /// wieder das leere Feld da.
+  /// NACH ZEHN MINUTEN gibt der Kern auf, und gleich, wenn das andere Geraet den
+  /// Code nicht mehr zeigt. Bis 22.12.2026 stand dann wortlos wieder das leere
+  /// Feld da.
   bool _abgelaufen = false;
   bool _selbstAbgebrochen = false;
 
@@ -734,7 +744,7 @@ class _BeitrittsKarteState extends State<BeitrittsKarte> {
     final s = widget.stil;
     final ja = await showDialog<bool>(
           context: context,
-          builder: (ctx) => AlertDialog(
+          builder: (ctx) => Rueckfrage(
             key: const ValueKey('zuruecksetzen-frage'),
             backgroundColor: s.p.surf,
             title: Text(s.t('beitrittZuruecksetzen'), style: s.titel(16, s.p.ink)),
@@ -772,10 +782,7 @@ class _BeitrittsKarteState extends State<BeitrittsKarte> {
       key: const ValueKey('beitritts-karte'),
       margin: const EdgeInsets.fromLTRB(22, 10, 22, 0),
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-          color: p.tint,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: p.tintLine)),
+      decoration: GeraeteStil.kasten(context, p.tint, 8, p.tintLine),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(s.t('beitrittTitel'), style: s.text(14, p.tintInk, fett: true)),
         const SizedBox(height: 6),
@@ -828,13 +835,17 @@ class _BeitrittsKarteState extends State<BeitrittsKarte> {
           if (_abgelaufen) ...[
             Semantics(
               liveRegion: true,
-              child: Text(s.t('n_geraete.beitrittAbgelaufen'),
+              child: Text(
+                  s.t(widget.st.beitrittscodeIstZu
+                      ? 'n_geraete.beitrittCodeZu'
+                      : 'n_geraete.beitrittAbgelaufen'),
                   key: const ValueKey('beitritt-abgelaufen'),
                   style: s.text(12, p.tintInk, fett: true)),
             ),
             const SizedBox(height: 10),
           ],
-          TextField(
+          mitFeldnamen(context, s.t('beitrittCode'), TextField(
+            autofillHints: ausfuellen,
             key: const ValueKey('beitrittscode-eingabe'),
             controller: _code,
             enabled: !_laeuft,
@@ -842,13 +853,18 @@ class _BeitrittsKarteState extends State<BeitrittsKarte> {
             enableSuggestions: false,
             textCapitalization: TextCapitalization.characters,
             style: s.titel(15, p.ink),
-            decoration: InputDecoration(
-              labelText: s.t('beitrittCode'),
-              hintText: 'ABCD-EFGH-IJKL-MNOP',
-              errorText: _fehler,
-            ),
+            decoration: AppleStil.von(context) == null
+                ? InputDecoration(
+                    labelText: s.t('beitrittCode'),
+                    hintText: 'ABCD-EFGH-IJKL-MNOP',
+                    errorText: _fehler,
+                    // Sonst fehlt in einer schmalen Liste gerade, wie lang der Code ist.
+                    errorMaxLines: 4,
+                  )
+                : InputDecoration(
+                    hintText: 'ABCD-EFGH-IJKL-MNOP', errorText: _fehler, errorMaxLines: 4),
             onSubmitted: (_) => _bestaetigen(),
-          ),
+          )),
           const SizedBox(height: 10),
           FilledButton(
             key: const ValueKey('beitritt-senden'),
@@ -862,6 +878,10 @@ class _BeitrittsKarteState extends State<BeitrittsKarte> {
           TextButton(
             key: const ValueKey('beitritt-zuruecksetzen'),
             onPressed: _laeuft ? null : _zuruecksetzen,
+            // Auf einer Linie mit der Frage darueber.
+            style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                alignment: AlignmentDirectional.centerStart),
             child: Text(s.t('beitrittZuruecksetzen'),
                 style: s.text(12.5, p.tintInk, fett: true)),
           ),

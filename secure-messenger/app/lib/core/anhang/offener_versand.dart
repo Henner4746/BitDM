@@ -24,6 +24,7 @@ class OffenerVersand {
     this.chatId,
     this.dateien, {
     this.einmal = false,
+    this.weitergeleitet = false,
     this.unterschrift = '',
     this.dauer,
     Future<void> Function()? freigabe,
@@ -40,6 +41,9 @@ class OffenerVersand {
   final String chatId;
   final List<BildZumSenden> dateien;
   final bool einmal;
+
+  /// Aus einer anderen Unterhaltung; die Gegenseite sieht den Vermerk.
+  final bool weitergeleitet;
 
   /// Die Bildunterschrift. Sie geht als eigene Nachricht nach den Fotos.
   final String unterschrift;
@@ -58,7 +62,11 @@ class OffenerVersand {
   /// Was nach einem abgerissenen Stapel noch aussteht.
   OffenerVersand mit(List<BildZumSenden> rest, {required String unterschrift}) =>
       OffenerVersand(chatId, rest,
-          einmal: einmal, unterschrift: unterschrift, dauer: dauer, freigabe: _freigabe);
+          einmal: einmal,
+          weitergeleitet: weitergeleitet,
+          unterschrift: unterschrift,
+          dauer: dauer,
+          freigabe: _freigabe);
 
   /// Gibt die Dateien wieder her: loescht die Aufnahme, schliesst den Zugang
   /// der Dateiwahl. Wirft nie.

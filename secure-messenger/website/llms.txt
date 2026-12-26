@@ -1,6 +1,6 @@
 # BitDM
 
-> BitDM is a free, open-source (AGPL-3.0), end-to-end encrypted messenger that needs no phone number, no e-mail and no account. Your ID is your public key. Available for Android, Windows, Linux and in the web browser.
+> BitDM is a free, open-source (AGPL-3.0), end-to-end encrypted messenger that needs no phone number, no e-mail and no account. Your ID is your public key. Available for Android, Windows, Linux, Mac and in the web browser.
 
 BitDM ("Verschlüsselt schreiben, ohne Konto") is built for people who want private messaging without handing over an identity. Messages are encrypted with the Signal protocol (PQXDH with Curve25519 and Kyber-1024, Double Ratchet, AES-256) using Signal's official library, libsignal, since version 2.0.0 (up to 1.9.x it was the community Dart port libsignal_protocol_dart); attachments with AES-256-GCM, also at rest on the device. A relay forwards encrypted envelopes and cannot read them; it can also be reached as a Tor onion service. Nearby phones can exchange messages directly over Bluetooth LE without any internet.
 
@@ -9,7 +9,7 @@ BitDM ("Verschlüsselt schreiben, ohne Konto") is built for people who want priv
 - Category: encrypted messenger / private messenger, comparable to Signal, Threema, Session, SimpleX or ginlo
 - Identity: a 56-character ID, which is your public key plus a checksum; recovery with 12 words
 - No phone number, no e-mail, no username, no contact upload
-- Platforms: Android (APK), Windows (installer or zip), Linux (x64 tarball), web app at https://bitdm.net/app/
+- Platforms: Android (APK), Windows (installer or zip), Linux (x64 tarball), Mac (dmg, macOS 12 or newer, Apple silicon and Intel, not checked by Apple), web app at https://bitdm.net/app/ (recommended on iPhone), iPhone test version via SideStore for tinkerers (https://bitdm.net/iphone/, not tried on a real iPhone, no notifications)
 - Price: free, no ads, no tracking
 - Who it is for: people who want private messaging without handing out a phone number: families, friends, teams. A messenger, not a commerce platform and not a subscription service.
 - Operator: an independent open-source project from Germany
@@ -21,9 +21,9 @@ BitDM ("Verschlüsselt schreiben, ohne Konto") is built for people who want priv
 
 ## Features
 
-- One-to-one chats, groups of up to 20, polls, reactions, edits, attachments, voice messages (Android); no calls
+- One-to-one chats, groups of up to 20, polls, reactions, edits, attachments, voice messages (Android; built in on Mac but not tried there yet); no calls
 - Names for contacts, stored only on your own device (since 2.2.0); forwarding, several photos at once, invite links
-- Nearby mode: messages over Bluetooth between Android phones when there is no internet; off by default ("Use Bluetooth" in the settings). "Nearby only" ("Nur in der Nähe") = messages never go through a server
+- Nearby mode: messages over Bluetooth between Android phones when there is no internet; off by default (Settings › Connection, "Use Bluetooth"); both phones need an up-to-date BitDM (2.3.1 or older and newer versions do not see each other over Bluetooth). Optional and off by default: other people's Android phones running BitDM can pass messages on ("Pass on for others"). "Nearby only" ("Nur in der Nähe") = messages never go through a server
 - Optional Tor routing (Orbot)
 - App lock with password, device PIN, fingerprint or hardware key; panic word that silently wipes the app
 - Remote wipe by trusted contacts (k of n), triggered with /wipe or a personal code word
@@ -42,6 +42,7 @@ BitDM ("Verschlüsselt schreiben, ohne Konto") is built for people who want priv
 
 ## Guides
 
+- [What BitDM is good for, and what it isn't](https://bitdm.net/what-bitdm-is-good-for.html): good for messaging without giving out a number, a separate channel for two people or a small group, use on a computer, running your own server; not good for finding all your friends at once, hiding that you are talking to someone, or being careless with the 12 words
 - [Messenger without a phone number](https://bitdm.net/messenger-without-phone-number.html): the three ways to do without a number (an ID, an invite link per contact, the public key as ID), what each hands out, and what you give up (recovery only via 12 words, a fixed ID; you name contacts yourself, visible only to you)
-- [Messaging without internet over Bluetooth](https://bitdm.net/messaging-without-internet-bluetooth.html): BitDM's nearby mode: off by default, Android 12+ and Bluetooth LE 5.0 on both sides, measured at two metres in the same room, text only, no mesh; measured 325 bytes in 1.35 s, 700 bytes in 202 ms over GATT
+- [Messaging without internet over Bluetooth](https://bitdm.net/messaging-without-internet-bluetooth.html): BitDM's nearby mode: off by default, Android 12+ and Bluetooth LE 5.0 on both sides, the same up-to-date BitDM on both, text only; passing messages on through other people's phones is a separate switch, off by default, and only works if there are people with BitDM along the way; measured with older versions at two metres in the same room: 325 bytes in 1.35 s, 700 bytes in 202 ms over GATT; the current radio code has not been measured on two real phones yet
 - [Anonymous messenger without an account](https://bitdm.net/anonymous-messenger-without-account.html): no sign-up, ID = public key; what the relay still sees (who writes to whom and when, padded sizes, IP address unless Tor) and how Tor, your own relay (with an app you build yourself) or nearby mode reduce it; pseudonymous, not anonymous; no independent audit yet

@@ -8,6 +8,7 @@ import 'package:bitdm/core/empfang.dart';
 import 'package:bitdm/main.dart';
 import 'package:bitdm/oberflaeche/buehne.dart';
 import 'package:bitdm/texte/n_meldungen.dart';
+import 'package:bitdm/core/webseite.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -15,6 +16,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'hilfen.dart';
+
+import '../support/einst.dart';
 
 const _bob = 'bitdmDEMObob4rb9nkm3jwd7xlp2qcv8hfy5ztb8vqd';
 const _pw = 'Kupfer-Regen-Turm-Zaun-9042';
@@ -50,12 +53,64 @@ void main() {
   Future<void> passwortEinrichten(WidgetTester t) async {
     await t.tap(find.text('SETTINGS'));
     await warte(t);
+    await oeffneGruppe(t, 'sperre');
     final zeile = find.text('App password').first;
     await t.ensureVisible(zeile);
     await t.pump();
     await t.tap(zeile);
     await warte(t);
   }
+
+  testWidgets('Weggelegt ohne Sperre: die zwoelf Woerter sind beim Zurueckkommen zu',
+      (t) async {
+    final schutz = <bool>[];
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('bitdm/fenster'), (ruf) async {
+      if (ruf.method != 'setzeScreenshotSperre') return null;
+      schutz.add((ruf.arguments as Map)['an'] as bool);
+      return true;
+    });
+    await t.binding.setSurfaceSize(const Size(420, 1800));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    await t.runAsync(() => a.st.boot());
+    await t.runAsync(() => a.st.setzeEinstellungen(a.st.einstellungen
+        .copyWith(sprache: 'en', blockScreenshots: false)));
+    await t.pumpWidget(
+        Buehne(state: a.st, oberflaeche: (_) => BitApp(state: a.st)));
+    await warte(t);
+    await t.tap(find.text('SETTINGS'));
+    await warte(t);
+    await oeffneGruppe(t, 'konto');
+    await t.ensureVisible(find.byKey(const ValueKey('woerter-zeigen')));
+    await t.tap(find.byKey(const ValueKey('woerter-zeigen')));
+    await warte(t);
+    final fenster = find.byKey(const ValueKey('woerter-dialog'));
+
+    // Nur verdeckt, etwa vom Fingerabdruck-Dialog: bleibt offen.
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await warte(t);
+    expect(fenster, findsOneWidget);
+    expect(schutz.last, isTrue);
+
+    for (final z in [
+      AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused,
+      AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed,
+    ]) {
+      t.binding.handleAppLifecycleStateChanged(z);
+    }
+    // SCHON IM ERSTEN BILD weg, nicht erst nach dem Ausblenden.
+    await t.pump();
+    expect(a.st.gesperrt, isFalse, reason: 'sonst prueft das hier nur die Sperre');
+    expect(fenster, findsNothing);
+    await warte(t);
+    expect(schutz.last, isFalse, reason: 'der Bildschirmschutz bliebe sonst an');
+    expect(find.byKey(const ValueKey('woerter-zeigen')), findsOneWidget);
+    // Der Kern der Attrappe verbindet beim Wiederkommen neu; auslaufen lassen.
+    for (var i = 0; i < 3; i++) {
+      await t.pump(const Duration(seconds: 20));
+    }
+  });
 
   testWidgets('Fenster zu bei offenen zwoelf Woertern: der Dialog endet ordentlich',
       (t) async {
@@ -79,6 +134,7 @@ void main() {
     await warte(t);
     await t.tap(find.text('SETTINGS'));
     await warte(t);
+    await oeffneGruppe(t, 'konto');
     await t.ensureVisible(find.byKey(const ValueKey('woerter-zeigen')));
     await t.tap(find.byKey(const ValueKey('woerter-zeigen')));
     await warte(t);
@@ -105,8 +161,9 @@ void main() {
       await t.enterText(felder.last, _pw);
       await t.pump();
       await t.tap(find.text('SET UP').last);
-      // Das Passwort braucht echte Rechenzeit und mehrere Schritte.
-      for (var i = 0; i < 100 && a.st.faktoren.isEmpty; i++) {
+      // Das Passwort braucht echte Rechenzeit und mehrere Schritte; auf einem vollen
+      // Rechner reichten 100 Runden nicht immer.
+      for (var i = 0; i < 400 && a.st.faktoren.isEmpty; i++) {
         await t.runAsync(() => ruhig(50));
         await t.pump(const Duration(milliseconds: 20));
       }
@@ -226,6 +283,37 @@ void main() {
       await warte(t);
       expect(find.byKey(const ValueKey('hinweise-aus')), findsNothing);
     });
+
+    for (final geht in const [true, false]) {
+      testWidgets('AM MAC geht die Seite der Systemeinstellungen auf, und nur wenn '
+          'nicht, steht das da ($geht)', (t) async {
+        final gerufen = <String>[];
+        Webseite.attrappe = (ziel) async {
+          gerufen.add('$ziel');
+          return geht;
+        };
+        debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+        try {
+          a.st.empfangswecker = null;
+          a.meldungen.android
+            ..an = false
+            ..antwort = false;
+          await starte(t);
+          await t.tap(find.text('SETTINGS'));
+          await warte(t);
+          final knopf = find.text(k('ausKnopf').toUpperCase());
+          await t.ensureVisible(knopf);
+          await t.pump();
+          await t.tap(knopf);
+          await warte(t);
+          expect(gerufen, [startsWith('x-apple.systempreferences:')]);
+          expect(find.text(k('ausGehtNicht')), geht ? findsNothing : findsOneWidget);
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
+          Webseite.attrappe = null;
+        }
+      });
+    }
   });
 
   group('Der Empfang laeuft nicht wie eingestellt', () {
@@ -235,6 +323,7 @@ void main() {
       a.st.empfangsHindernis = 'zeitAbgelaufen';
       await t.tap(find.text('SETTINGS'));
       await warte(t);
+      await oeffneGruppe(t, 'meldungen');
       expect(find.byKey(const ValueKey('empfang-hindernis')), findsOneWidget);
       expect(find.text(k('hindernis')), findsOneWidget);
     });
@@ -247,6 +336,7 @@ void main() {
     await warte(t);
     await t.tap(find.text('EINSTELLUNGEN'));
     await warte(t);
+    await oeffneGruppe(t, 'meldungen');
     final von = find.textContaining('22:00').first;
     await t.ensureVisible(von);
     await t.pump();
@@ -317,6 +407,7 @@ void main() {
       // Links antippen: rechts liegt der Knopf der Testfassung darueber.
       await t.tapAt(t.getTopLeft(find.text('EINSTELLUNGEN')) + const Offset(6, 6));
       await warte(t);
+      await oeffneGruppe(t, 'meldungen');
       final absatz = t.renderObject<RenderParagraph>(
           find.descendant(of: find.text('Ständig'), matching: find.byType(RichText)));
       expect(

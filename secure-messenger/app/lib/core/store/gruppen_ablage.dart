@@ -14,6 +14,7 @@
 import 'dart:convert';
 
 import '../models.dart';
+import '../net/payload.dart';
 import '../spitzname.dart';
 import 'chat_repository.dart';
 
@@ -111,6 +112,46 @@ extension GruppenAblage on ChatRepository {
     final liste = _texte(alle.remove(gid));
     if (liste.isNotEmpty) _schreibe(_verpasst, alle);
     return liste;
+  }
+
+  // ═══════════════════════════════════════════ Stand vor dem Austritt
+
+  static const _zurueckgelegt = 'gruppen_nachfolge';
+
+  /// Der Nachfolger des Admins hat [stand] verkuendet, aber dessen Austritt
+  /// ist hier noch nicht da. HOECHSTENS EINER JE GRUPPE, der mit der hoechsten
+  /// Fassung; von jemand anderem ersetzt er den alten.
+  void legeStandZurueck(Gruppe stand, Payload p) {
+    final alle = _karte(_zurueckgelegt);
+    if (alle[stand.id] case [final String von, final int version, ...]
+        when von == stand.admin && version >= stand.version) {
+      return;
+    }
+    alle[stand.id] = [
+      stand.admin,
+      stand.version,
+      p.messageId,
+      p.text,
+      p.sentAt.toUtc().millisecondsSinceEpoch,
+    ];
+    _schreibe(_zurueckgelegt, alle);
+  }
+
+  /// Der zurueckgelegte Stand fuer [gid] — und vergisst ihn damit.
+  ({String von, Payload stand})? nimmZurueckgelegten(String gid) {
+    final alle = _karte(_zurueckgelegt);
+    final eintrag = alle.remove(gid);
+    if (eintrag == null) return null;
+    _schreibe(_zurueckgelegt, alle);
+    if (eintrag
+        case [final String von, int _, final String id, final String text, final int am]) {
+      return (
+        von: von,
+        stand: Payload.gruppenStand(id, gid, text,
+            DateTime.fromMillisecondsSinceEpoch(am, isUtc: true)),
+      );
+    }
+    return null;
   }
 
   // ═══════════════════════════════════════════════ Wer noch nicht bestaetigt hat
@@ -219,6 +260,7 @@ extension GruppenAblage on ChatRepository {
       raw.execute('DELETE FROM gruppen WHERE id = ?', [gid]);
     });
     vergissWartende(gid);
+    nimmZurueckgelegten(gid);
     final gegangen = ausgetretene();
     if (gegangen.remove(gid) != null) speichereAusgetretene(gegangen);
     return dateien;

@@ -68,6 +68,8 @@ void main() {
   test('jeder eigene Rechtsklick steht unter OhneBrowserMenue', () {
     for (final f in Directory('lib/oberflaeche').listSync(recursive: true)) {
       if (f is! File || !f.path.endsWith('.dart')) continue;
+      // "Liquid Glass" gibt es nur am Mac, nie im Browser.
+      if (f.uri.pathSegments.last.startsWith('apple_')) continue;
       final s = f.readAsStringSync();
       final rechts = 'onSecondaryTap'.allMatches(s).length;
       final ohne = f.path.endsWith('browser_menue.dart')

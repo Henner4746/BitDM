@@ -24,7 +24,7 @@ const Map<String, Map<String, String>> texteSchluesselPruefung = {
     'schluessel_pruefung.qrVerbergen': 'Hide code',
     'schluessel_pruefung.qrScannen': 'Scan their code',
     'schluessel_pruefung.qrHinweis':
-        'The other person scans this code in their chat with you. Scanning only works in the Android app.',
+        'The other person scans this code in their chat with you. Scanning works in the apps for Android, iPhone and Mac.',
     'schluessel_pruefung.scanTitel': 'Scan code',
     'schluessel_pruefung.scanHinweis':
         'Point the camera at the code the other person shows in their chat with you.',
@@ -50,7 +50,7 @@ const Map<String, Map<String, String>> texteSchluesselPruefung = {
     'schluessel_pruefung.qrVerbergen': 'Code verbergen',
     'schluessel_pruefung.qrScannen': 'Code scannen',
     'schluessel_pruefung.qrHinweis':
-        'Die andere Person scannt diesen Code in ihrem Chat mit dir. Scannen geht nur in der Android-App.',
+        'Die andere Person scannt diesen Code in ihrem Chat mit dir. Scannen geht in den Apps für Android, iPhone und Mac.',
     'schluessel_pruefung.scanTitel': 'Code scannen',
     'schluessel_pruefung.scanHinweis':
         'Halte die Kamera auf den Code, den die andere Person in ihrem Chat mit dir zeigt.',

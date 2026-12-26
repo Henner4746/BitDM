@@ -457,6 +457,11 @@ class FakeMessengerCore implements MessengerCore {
   }
 
   @override
+  Stream<Uint8List> anhangStuecke(String contactId, String messageId) async* {
+    yield await (await entschluesselterAnhang(contactId, messageId)).readAsBytes();
+  }
+
+  @override
   Future<void> gibAnhangFrei(File datei) async {}
 
   AnhangEintrag _setzeAnhang(AnhangEintrag e) {
@@ -519,7 +524,8 @@ class FakeMessengerCore implements MessengerCore {
   @override
   Future<void> setzeFernloeschung(Fernloeschung f) async => _fl = f;
   @override
-  Future<void> sendeLoeschanfrage(String contactId) async {}
+  Future<bool> sendeLoeschanfrage(String contactId) async =>
+      connectionState == ConnectionState.online;
   @override
   Stream<Fernloeschung> get fernloeschungAusgeloest => _flCtl.stream;
 
@@ -536,16 +542,16 @@ class FakeMessengerCore implements MessengerCore {
   FernCodewort? get codewortFuerTest => _codewort;
 
   String? _neuesteFassung;
-  final _fassungCtl = StreamController<String>.broadcast();
+  final _fassungCtl = StreamController<String?>.broadcast();
 
   @override
   String? get neuesteFassung => _neuesteFassung;
 
   @override
-  Stream<String> get neuesteFassungGemeldet => _fassungCtl.stream;
+  Stream<String?> get neuesteFassungGemeldet => _fassungCtl.stream;
 
-  /// Fuer Tests: der Relay nennt bei der Anmeldung [fassung].
-  void simuliereNeuesteFassung(String fassung) {
+  /// Fuer Tests: der Relay nennt bei der Anmeldung [fassung], oder keine.
+  void simuliereNeuesteFassung(String? fassung) {
     _neuesteFassung = fassung;
     _fassungCtl.add(fassung);
   }
@@ -597,6 +603,13 @@ class FakeMessengerCore implements MessengerCore {
         geplantFuer: um?.toUtc(), antwortAuf: m.antwortAuf,
         status: um == null ? MessageStatus.sent : MessageStatus.sending);
     _verlaufCtl.add(contactId);
+    return true;
+  }
+
+  @override
+  Future<bool> loescheGeplante(String contactId, String messageId) async {
+    if ((await getGeplante(contactId)).every((m) => m.id != messageId)) return false;
+    await loescheFuerMich(contactId, messageId);
     return true;
   }
 

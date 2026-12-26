@@ -20,7 +20,7 @@ extension _AlteDaten on _HomeState {
     if (!mounted) return _AlteDatenWahl.abbrechen;
     return await showDialog<_AlteDatenWahl>(
         context: context,
-        builder: (c) => AlertDialog(
+        builder: (c) => Rueckfrage(
           key: const ValueKey('alte-daten-frage'),
           backgroundColor: p.surf,
           scrollable: true,
@@ -74,7 +74,7 @@ extension _AlteDaten on _HomeState {
   }) async =>
       await showDialog<bool>(
         context: context,
-        builder: (c) => AlertDialog(
+        builder: (c) => Rueckfrage(
           key: ValueKey(schluessel),
           backgroundColor: p.surf,
           scrollable: true,

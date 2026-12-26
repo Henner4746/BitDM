@@ -4,6 +4,7 @@
 
 #include "einzelstart.h"
 #include "flutter_window.h"
+#include "update_setup.h"
 #include "utils.h"
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
@@ -16,6 +17,14 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
 
   std::vector<std::string> command_line_arguments =
       GetCommandLineArguments();
+
+  // DAS SETUP EINER NEUEN FASSUNG FRAGT, ob sie hier laedt (windows/bitdm.iss).
+  // Kein BitDM mit Fenster, und vor dem Einzelstart: das alte ist zwar zu, aber
+  // darauf soll es hier nicht ankommen.
+  if (command_line_arguments.size() == 1 &&
+      command_line_arguments[0] == "--startprobe") {
+    return Startprobe();
+  }
 
   // EIN BITDM, NICHT ZWEI. Vor allem anderen: ein zweiter Start reicht seinen
   // Link an das offene Fenster weiter und endet, ohne die Datenbank auch nur

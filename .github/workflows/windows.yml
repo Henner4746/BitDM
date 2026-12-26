@@ -39,11 +39,25 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # flutter-action packt mit unzip aus, und auf den Windows-Rechnern von GitHub fehlt es
+      # seit Dezember 2026. Mit Flutter im Zwischenspeicher faellt das nicht auf.
+      - name: unzip bereitstellen
+        shell: bash
+        run: |
+          if command -v unzip; then exit 0; fi
+          mkdir -p "$RUNNER_TEMP/unzip"
+          # Aufruf dort: unzip -q -o ARCHIV -d ZIEL
+          printf '%s\n' '#!/bin/bash' 'exec 7z x -y "-o$(cygpath -w "$5")" "$(cygpath -w "$3")" > /dev/null' > "$RUNNER_TEMP/unzip/unzip"
+          chmod +x "$RUNNER_TEMP/unzip/unzip"
+          cygpath -w "$RUNNER_TEMP/unzip" >> "$GITHUB_PATH"
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
           flutter-version: '3.44.8'
           channel: stable
-          cache: true
+          # OHNE ZWISCHENSPEICHER (seit 3.0.0): er gehoert dem ganzen Repo, und was ein anderer
+          # Lauf hineinlegt, steckte sonst in diesem Paket, samt gueltiger Beglaubigung. Dieses
+          # hier richtet BitDM bei den Leuten selbst ein (lib/core/update/).
+          cache: false
       - run: flutter config --enable-windows-desktop
       # --enforce-lockfile wie in linux.yml: genau die Fassungen aus pubspec.lock.
       - run: flutter pub get --enforce-lockfile

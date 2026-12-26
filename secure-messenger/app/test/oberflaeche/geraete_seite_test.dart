@@ -16,6 +16,7 @@ import 'package:bitdm/core/real_messenger_core.dart';
 import 'package:bitdm/data.dart';
 import 'package:bitdm/geraete_seite.dart';
 import 'package:flutter/material.dart' hide ConnectionState;
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:libsignal/libsignal.dart';
 
@@ -31,6 +32,25 @@ final _stil = GeraeteStil(
   titel: (g, f) => TextStyle(fontSize: g, color: f),
   hinweis: (s, {warnend = true}) => Text(s),
 );
+
+class _CodeZu extends AppState {
+  _CodeZu(super.core);
+
+  var _stand = ListenStand.beitrittNoetig;
+  var _zu = false;
+
+  void setze(ListenStand stand, {bool zu = false}) {
+    _stand = stand;
+    _zu = zu;
+    notifyListeners();
+  }
+
+  @override
+  ListenStand get geraeteStand => _stand;
+
+  @override
+  bool get beitrittscodeIstZu => _zu;
+}
 
 void main() {
   late Directory ordner;
@@ -103,6 +123,16 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pump();
     expect(find.text(_t('beitrittCodeFalsch')), findsOneWidget);
+    // GANZ ZU LESEN, auch in der schmalen Liste am Rechner: abgeschnitten war
+    // gerade, wie lang der Code ist.
+    tester.view.physicalSize = const Size(300, 800) * tester.view.devicePixelRatio;
+    addTearDown(tester.view.reset);
+    await tester.pump();
+    expect(
+        tester
+            .renderObject<RenderParagraph>(find.text(_t('beitrittCodeFalsch')))
+            .didExceedMaxLines,
+        isFalse);
 
     // "Kein anderes Geraet mehr?" — die Rueckfrage sagt, dass das jeder mit
     // den Woertern kann.
@@ -155,6 +185,28 @@ void main() {
         find.byKey(const ValueKey('beitrittscode-eingabe'))).controller!.text, code);
   });
 
+  testWidgets('DAS ANDERE GERAET ZEIGT DEN CODE NICHT MEHR: die Karte sagt es gleich, '
+      'und nicht, die Zeit sei um', (tester) async {
+    await neuesGeraet(tester);
+    final us = _CodeZu(kern);
+    addTearDown(us.dispose);
+    Future<void> zeige() => tester.pumpWidget(MaterialApp(
+        home: Scaffold(body: ListenableBuilder(
+            listenable: us, builder: (_, _) => BeitrittsKarte(st: us, stil: _stil)))));
+    await zeige();
+    us.setze(ListenStand.wartetAufBestaetigung);
+    await tester.pump();
+    us.setze(ListenStand.beitrittNoetig, zu: true);
+    await tester.pump();
+    expect(find.text(_t('n_geraete.beitrittCodeZu')), findsOneWidget);
+    expect(find.text(_t('n_geraete.beitrittAbgelaufen')), findsNothing);
+    us.setze(ListenStand.wartetAufBestaetigung);
+    await tester.pump();
+    us.setze(ListenStand.beitrittNoetig);
+    await tester.pump();
+    expect(find.text(_t('n_geraete.beitrittAbgelaufen')), findsOneWidget);
+  });
+
   testWidgets('DIE GERAETELISTE: dieses Geraet, Hinzufuegen, ehrlicher Satz',
       (tester) async {
     await neuesGeraet(tester);
@@ -164,7 +216,12 @@ void main() {
     await tester.pumpWidget(MaterialApp(
         home: Scaffold(body: GeraeteKachel(st: st, stil: _stil))));
     expect(find.text(_t('geraeteEins')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('geraete-verwalten')));
+    // DOPPELT GEKLICKT, wie es mit Vorlesehilfe ankommt: einmal auf (Funktionstest vom
+    // 25.12.2026, B-021).
+    final auf =
+        tester.widget<OutlinedButton>(find.byKey(const ValueKey('geraete-verwalten'))).onPressed!;
+    auf();
+    auf();
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('geraete-dialog')), findsOneWidget);

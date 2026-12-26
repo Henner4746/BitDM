@@ -255,6 +255,8 @@ code{font-family:'Chivo Mono',monospace; font-size:.94em; color:var(--lit-hi); o
   border:1px solid var(--unlit); background:var(--unlit-deep); color:var(--lit-hi); font-size:14px; line-height:1.5}
 [hidden]{display:none!important}
 </style>
+<!-- Ohne JavaScript kann der Sprachumschalter nichts tun. -->
+<noscript><style>.toggle{display:none!important}</style></noscript>
 </head>
 
 <body>
@@ -433,13 +435,17 @@ code{font-family:'Chivo Mono',monospace; font-size:.94em; color:var(--lit-hi); o
         <span class="en"><strong>Set an app password during setup.</strong> Without one, you need your 12 words to get back in after closing it.</span>
       </p>
       <p class="hinweis nur-mac">
+        <span class="de">BitDM gibt es auch als Programm für den Mac, ab macOS 12: <a href="/#download">zum Download</a>. Dort fügst du die Einladung selbst ein.</span>
+        <span class="en">BitDM is also available as a Mac app for macOS 12 or newer: <a href="/#download">go to the download</a>. There you paste the invitation yourself.</span>
+      </p>
+      <p class="hinweis nur-mac">
         <span class="de">Safari kann deine ID und deine Nachrichten löschen, wenn du BitDM 7 Tage nicht öffnest. Firefox, Chrome und Edge tun das nicht.</span>
         <span class="en">Safari may delete your ID and messages if you don't open BitDM for 7 days. Firefox, Chrome and Edge don't.</span>
       </p>
     </section>
 
     <!-- WINDOWS, LINUX UND ALLES UNBEKANNTE.
-         DER BROWSER ZUERST (seit 22.12.2026), wie auf iPhone und Mac: dort ist
+         DER BROWSER ZUERST (seit 22.12.2026), wie auf iPhone und Mac: im Browser ist
          die Einladung schon ausgefuellt, und man ist nach einem Klick da. Vorher
          stand der Knopf ganz unten, unter drei Schritten zum Installieren. -->
     <section class="weg" data-fuer="pc">
@@ -513,11 +519,12 @@ code{font-family:'Chivo Mono',monospace; font-size:.94em; color:var(--lit-hi); o
           <li><a href="/bitdm-2.3.1.apk" download><span class="de">Android (APK)</span><span class="en">Android (APK)</span></a></li>
           <li><a href="/bitdm-windows-setup-2.3.1.exe" download><span class="de">Windows (Installer)</span><span class="en">Windows (installer)</span></a></li>
           <li><a href="https://github.com/Henner4746/BitDM/releases/download/v2.3.1/bitdm-linux-x64-2.3.1.tar.gz" rel="noopener">Linux (tar.gz, GitHub)</a></li>
-          <li><a class="browser-link" href="/app/"><span class="de">iPhone, Mac und alle anderen: im Browser</span><span class="en">iPhone, Mac and everything else: in the browser</span></a></li>
+          <li><a href="/#download"><span class="de">Mac (ab macOS 12)</span><span class="en">Mac (macOS 12 or newer)</span></a></li>
+          <li><a class="browser-link" href="/app/"><span class="de">iPhone und alle anderen: im Browser</span><span class="en">iPhone and everything else: in the browser</span></a></li>
         </ul>
         <p>
-          <span class="de">Im Browser fehlen Anhänge, Sprachnachrichten und der Nahbereich.</span>
-          <span class="en">The browser version has no attachments, voice messages or nearby mode.</span>
+          <span class="de">Im Browser fehlen Sprachnachrichten und der Nahbereich.</span>
+          <span class="en">The browser version has no voice messages or nearby mode.</span>
         </p>
       </details>
       <details class="auf" id="id-auf">

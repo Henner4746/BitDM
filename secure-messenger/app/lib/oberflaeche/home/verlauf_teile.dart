@@ -8,15 +8,21 @@ part of '../home.dart';
 
 extension _VerlaufTeile on _HomeState {
   /// Der Verlauf von [cid]. [kopf] steht ueber der aeltesten Nachricht.
-  Widget verlaufsFlaeche(String cid, List<Message> list, Widget kopf) {
+  ///
+  /// [rand] und [knopf] nur, wo die Liste unter Leisten durchlaeuft
+  /// (apple_chat.dart).
+  Widget verlaufsFlaeche(String cid, List<Message> list, Widget kopf,
+      {EdgeInsets rand = const EdgeInsets.all(17),
+      Widget Function(int neue, VoidCallback nachUnten)? knopf}) {
     final sprung = st.sprung;
-    return Verlaufsliste(
+    return NachrichtenReihe(child: Verlaufsliste(
       // JE UNTERHALTUNG EINE EIGENE: beim Wechsel faengt sie unten an und
       // weiss nichts mehr von der vorigen.
       key: ValueKey('verlauf-$cid'),
       eintraege: _verlaufseintraege(cid, list),
       kopf: kopf,
-      knopf: _nachUntenKnopf,
+      knopf: knopf ?? _nachUntenKnopf,
+      rand: rand,
       leuchtfarbe: p.tintLine,
       mitlaufen: st.einstellungen.autoScroll,
       eigene: _selbstGeschrieben,
@@ -27,8 +33,9 @@ extension _VerlaufTeile on _HomeState {
       sprung: sprung == null || sprung.chatId != cid
           ? null
           : (nachrichtId: sprung.nachrichtId, nr: sprung.nr),
+      zumNeuen: sprung?.zumNeuen ?? false,
       sprungGenommen: st.sprungGenommen,
-    );
+    ));
   }
 
   List<Verlaufseintrag> _verlaufseintraege(String cid, List<Message> list) {
@@ -210,7 +217,7 @@ extension _VerlaufTeile on _HomeState {
                 height: 40,
                 constraints: const BoxConstraints(minWidth: 40),
                 padding: EdgeInsets.symmetric(horizontal: neue == 0 ? 0 : 13),
-                decoration: BoxDecoration(
+                decoration: _deko(
                     color: neue == 0 ? p.surf2 : p.accent,
                     borderRadius: BorderRadius.circular(99),
                     border: Border.all(color: neue == 0 ? p.line : p.accent)),

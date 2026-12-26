@@ -12,6 +12,7 @@ website/
 ├─ terms.html      Nutzungsregeln, Meldeweg, Sperre am Relay   ← winget 2.12
 ├─ add.html        Ziel der Einladungslinks bitdm.net/add#<ID> (noindex, nicht in der Sitemap)
 ├─ 404.html        „Seite nicht gefunden“ (noindex, nicht in der Sitemap; braucht eine Zeile in nginx)
+├─ what-bitdm-is-good-for.html              wofür BitDM gut ist und wofür nicht
 ├─ messenger-without-phone-number.html      Ratgeber: ohne Telefonnummer
 ├─ messaging-without-internet-bluetooth.html Ratgeber: ohne Internet, per Bluetooth
 ├─ anonymous-messenger-without-account.html Ratgeber: anonym, ohne Konto
@@ -140,7 +141,8 @@ App hält es genauso (`app/lib/core/einladung.dart`).
   Home-Bildschirm. Die Reihenfolge ist wichtig: vom Home-Bildschirm aus hat
   BitDM einen eigenen Speicher und kennt weder die Identität noch die Einladung
   aus Safari. Deshalb erst kopieren und ablegen, dann einrichten.
-- **Mac, Chromebook:** „Im Browser starten“.
+- **Mac, Chromebook:** „Im Browser starten“. Am Mac darunter der Weg zum
+  Programm auf der Startseite.
 - **Windows, Linux:** „Im Browser starten“ zuerst, dort ist die Einladung schon
   ausgefüllt. Darunter der Weg als Programm: laden, „Einladung kopieren“, in
   BitDM einfügen, denn `bitdm://` ist dort noch nicht überall angemeldet.
@@ -380,12 +382,26 @@ mitziehen.
 Das Laufenlassen übernimmt `../deploy/git-hooks/post-merge`: nach jedem
 `git pull` in `/opt/bitdm` meldet er nur die Seiten, die der Pull geändert hat
 (`indexnow.py --seit ORIG_HEAD`). Gemeldet wird, was in der Sitemap steht, dazu
-gelöschte `.html`-Seiten; Bilder, Schriften und `_test-*.html` nicht. Einmal
-einrichten, auf dem Haupt-VPS:
+gelöschte `.html`-Seiten; Bilder, Schriften und `_test-*.html` nicht.
+
+**Der Hook wird als Kopie außerhalb des Arbeitsbaums installiert und läuft
+unprivilegiert.** Git startet `.git/hooks/post-merge` als root. Ein Verweis auf
+eine Datei im Repository würde deshalb nach dem Pull schon die neue Fassung
+aus dem Commit ausführen, bevor jemand sie ansehen kann. Einmal auf dem
+Haupt-VPS einrichten:
 
 ```bash
-ln -sf ../../secure-messenger/deploy/git-hooks/post-merge /opt/bitdm/.git/hooks/post-merge
+useradd --system --no-create-home --shell /usr/sbin/nologin bitdm-waechter
+install -o root -g root -m 0755 \
+  /opt/bitdm/secure-messenger/deploy/git-hooks/post-merge \
+  /usr/local/sbin/bitdm-post-merge
+ln -sfn /usr/local/sbin/bitdm-post-merge /opt/bitdm/.git/hooks/post-merge
 ```
+
+Der root-eigene Hook liest den Stand nur aus Git und startet `indexnow.py` über
+`runuser -u bitdm-waechter`. Änderungen am Arbeitsbaum können damit nicht mehr
+als root laufen. Ändert sich `post-merge` selbst, die Kopie nach dem Prüfen
+von Hand mit demselben `install`-Befehl erneuern.
 
 Ein Fehlschlag stört den Pull nicht; der Hook schreibt dann, wie man von Hand
 meldet.

@@ -63,6 +63,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show ValueKey;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../support/einst.dart';
 import '../support/woerter_probe_hilfe.dart';
 
 /// Ein Funk, der alles kann — damit dieser Test den SCHALTER misst und nicht
@@ -187,6 +188,7 @@ void main() {
 
     await tester.tap(find.text('SETTINGS'));
     await tester.pump(const Duration(milliseconds: 400));
+    await oeffneGruppe(tester, 'verbindung');
   }
 
   /// Beendet die App NOCH IM TESTKOERPER.
@@ -240,6 +242,14 @@ void main() {
     await zuDenEinstellungen(tester);
     await tippeSchalter(tester);
     expect(st.einstellungen.naheAn, isTrue);
+
+    // Beim ersten Einschalten kommt einmal die Frage nach dem Weiterreichen
+    // (oberflaeche/weiterreichen_schalter_test.dart). Hier mit dem echten Kern.
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const ValueKey('weiter-nein')));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(st.einstellungen.weiterGefragt, isTrue);
 
     await tippeSchalter(tester);
     expect(st.einstellungen.naheAn, isFalse);

@@ -38,14 +38,14 @@ extension _Spitznamen on _HomeState {
       Text(kurzId(adresse),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: doto(size: size, weight: FontWeight.w600, color: p.dim, spacing: 0.8)),
+          style: _alsKennung(doto(size: size, weight: FontWeight.w600, color: p.dim, spacing: 0.8))),
     ];
   }
 
   /// Dasselbe als Untertitel einer Auswahlzeile ([CheckboxListTile]).
   Widget? kurzIdUntertitel(String adresse) => st.spitznameVon(adresse) == null
       ? null
-      : Text(kurzId(adresse), style: mono(size: 10.5, color: p.dim));
+      : Text(kurzId(adresse), style: _alsKennung(mono(size: 10.5, color: p.dim)));
 
   /// Wer in einer Gruppe geschrieben hat, ueber der Blase: der Name, und die
   /// Kurz-ID gedaempft dahinter.
@@ -53,11 +53,13 @@ extension _Spitznamen on _HomeState {
     final name = st.spitznameVon(adresse);
     return Text.rich(
       TextSpan(children: [
-        TextSpan(text: name ?? kurzId(adresse)),
+        TextSpan(
+            text: name ?? kurzId(adresse),
+            style: name != null || _apple == null ? null : _alsKennung(const TextStyle())),
         if (name != null)
           TextSpan(
               text: '  ${kurzId(adresse)}',
-              style: mono(size: 9, weight: FontWeight.w500, color: p.dim)),
+              style: _alsKennung(mono(size: 9, weight: FontWeight.w500, color: p.dim))),
       ]),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
@@ -113,7 +115,8 @@ extension _Spitznamen on _HomeState {
       gefuellt: () => feld.text.trim() != (alt ?? ''),
       inhalt: (_) => [
         Builder(
-          builder: (ctx) => TextField(
+          builder: (ctx) => Feldname(t('spitznamen.feld'), TextField(
+            autofillHints: ausfuellen,
             key: const ValueKey('spitzname-feld'),
             controller: feld,
             autofocus: true,
@@ -129,7 +132,7 @@ extension _Spitznamen on _HomeState {
                 hintText: t('spitznamen.feld'),
                 counterText: '',
                 hintStyle: mono(size: 13, color: p.dim)),
-          ),
+          )),
         ),
         const SizedBox(height: 8),
         Text(spitznamenHinweis(adresse),

@@ -9,10 +9,12 @@
 import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/nah/funk.dart';
+import 'package:bitdm/data.dart' show textFuer;
 import 'package:bitdm/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../support/sende_stelle.dart';
 import '../support/woerter_probe_hilfe.dart';
 
 class FunkAttrappe implements Nahfunk {
@@ -146,6 +148,63 @@ void main() {
     expect(find.text('Treffen um acht'), findsNothing);
     expect(find.text('edited'), findsOneWidget);
     await warte(tester, 2400); // die Antwort des Entwurfskerns abwarten
+  });
+
+  testWidgets('LEER BEARBEITET: die App sagt, warum nichts passiert', (tester) async {
+    await inDieUnterhaltung(tester);
+    await tester.enterText(find.byType(TextField).last, 'Treffen um acht');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await warte(tester);
+    await menueAn(tester, 'Treffen um acht');
+    await tester.tap(textEgalWie('Edit'));
+    await warte(tester);
+
+    final satz = find.text(textFuer('en', 'n_verlauf.leerBearbeitet'));
+    await tester.enterText(find.byType(TextField).last, '  ');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await warte(tester);
+    expect(satz, findsOneWidget, reason: 'Eingabetaste: keine Meldung');
+    expect(textEgalWie('Editing'), findsOneWidget, reason: 'das Bearbeiten war zu Ende');
+
+    ScaffoldMessenger.of(tester.element(find.byType(TextField).last)).clearSnackBars();
+    await warte(tester);
+    await tippeMikro(tester, 'senden-knopf');
+    await warte(tester);
+    expect(satz, findsOneWidget, reason: 'Knopf: keine Meldung');
+    expect(find.text('Hold to schedule'), findsNothing,
+        reason: 'eine Bearbeitung laesst sich nicht planen');
+    await warte(tester, 2400);
+  });
+
+  group('KOPIEREN', () {
+    Future<List<String>> kopiere(WidgetTester tester, {required bool systemZeigt}) async {
+      final kopiert = <String>[];
+      final bote = tester.binding.defaultBinaryMessenger;
+      bote.setMockMethodCallHandler(SystemChannels.platform, (c) async {
+        if (c.method == 'Clipboard.setData') kopiert.add((c.arguments as Map)['text'] as String);
+        return null;
+      });
+      addTearDown(() => bote.setMockMethodCallHandler(SystemChannels.platform, null));
+      bote.setMockMethodCallHandler(const MethodChannel('bitdm/fenster'),
+          (c) async => c.method != 'zeigtKopiertes' || systemZeigt);
+      await inDieUnterhaltung(tester);
+      await menueAn(tester, 'Did you get the file?');
+      await tester.tap(find.text('Copy'));
+      await warte(tester);
+      return kopiert;
+    }
+
+    testWidgets('sagt Bescheid', (tester) async {
+      expect(await kopiere(tester, systemZeigt: false), ['Did you get the file?']);
+      expect(find.text('Copied'), findsOneWidget);
+      await warte(tester, 2400);
+    });
+
+    testWidgets('ab Android 13 nicht doppelt: dort zeigt es das System', (tester) async {
+      expect(await kopiere(tester, systemZeigt: true), ['Did you get the file?']);
+      expect(find.text('Copied'), findsNothing);
+      await warte(tester, 2400);
+    });
   });
 
   testWidgets('EINE UMFRAGE ANLEGEN UND ABSTIMMEN', (tester) async {

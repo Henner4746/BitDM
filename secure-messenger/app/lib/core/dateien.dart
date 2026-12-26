@@ -24,7 +24,8 @@
 // ═══════════════════════════════════════════════ UND AM PC (seit 17.10.2026)
 //
 // Derselbe Kanal, gebaut in den Startprogrammen: windows/runner/
-// datei_kanal.cpp und linux/runner/datei_kanal.cc. Bis dahin gab es ihn dort
+// datei_kanal.cpp und linux/runner/datei_kanal.cc, seit 24.12.2026 auch
+// macos/Runner/DateiKanal.swift und ios/Runner/DateiKanal.swift. Bis dahin gab es ihn dort
 // nicht, und "Datei anhaengen" war am PC ein Knopf, der nichts tat. Im
 // Browser gibt es ihn weiterhin nicht — dort ist der Menuepunkt abgeschaltet
 // und sagt, warum ([DateiWahl.auswahlFehlt]).
@@ -157,16 +158,55 @@ abstract class DateiWahl {
   /// nicht ohne Rueckfrage startet.
   Future<String?> speichereAnhang(String quelle, String name) => speichere(quelle, name);
 
-  /// Ob es hier ein Teilen-Menue gibt (nur Android).
+  /// Ob [oeffne] eine Datei wirklich an ein anderes Programm gibt. Im Browser
+  /// nicht: dort bleibt nur Speichern, und einen Knopf "Oeffnen" gibt es dann
+  /// nicht ein zweites Mal dafuer.
+  bool get oeffnetFremdes => true;
+
+  /// Ob es hier ein Teilen-Menue gibt (Android und iPhone).
   bool get teilenGeht => false;
 
   /// Reicht die Datei [pfad] ueber das Teilen-Menue weiter. False, wenn keine
   /// App sie nimmt.
   Future<bool> teile(String pfad, {String? name}) async => false;
 
+  /// Ob [oeffne] und [teile] selbst eine Kopie anlegen und sie wegraeumen, sobald sie
+  /// ausgedient hat (iPhone). Dann braucht unsere nicht liegen zu bleiben.
+  bool get eigeneKopie => false;
+
+  /// Schliesst alles, was BitDM vom System hat zeigen lassen und was Entschluesseltes zeigt
+  /// oder weitergibt: die Vorschau einer Datei, "Teilen", "Speichern unter". Nur auf dem
+  /// iPhone gehoert das zu BitDM und bliebe ueber dem Sperrbildschirm stehen. Wirft nie.
+  Future<void> schliesse() async {}
+
   /// Ob das Netz gerade nichts kostet: WLAN oder Kabel ohne Datenlimit. Im
   /// Zweifel false — dann wird nichts von selbst geholt.
   Future<bool> ohneDatenlimit() async => false;
+
+  /// NUR IM BROWSER: speichern und teilen aus einem Strom, ohne entschluesselte
+  /// Kopie dazwischen. Die laege dort im Arbeitsspeicher, und zusammen mit dem,
+  /// was der Browser selbst haelt, gleich doppelt.
+  bool get nimmtStuecke => false;
+
+  /// Wie [speichereAnhang].
+  Future<String?> speichereStuecke(Stream<List<int>> stuecke, String name) =>
+      throw UnsupportedError('nur im Browser');
+
+  /// Wie [teile]. Wirft [NochmalTippen]; das Fertige steht dann unter
+  /// [kennung] fuer den naechsten Aufruf bereit.
+  Future<bool> teileStuecke(
+          Object kennung, Stream<List<int>> Function() stuecke, String name) =>
+      throw UnsupportedError('nur im Browser');
+
+  /// Gibt her, was davon noch im Klartext bereitliegt. Beim Sperren und
+  /// Loeschen.
+  void vergissKlartext() {}
+}
+
+/// Der Browser oeffnet sein Teilen-Menue nur kurz nach einem Tippen, und das
+/// Entschluesseln hat zu lange gedauert. Beim naechsten Tippen geht es sofort.
+class NochmalTippen implements Exception {
+  const NochmalTippen();
 }
 
 /// Die echte, ueber den Kanal in DateiKanal.kt (bzw. datei_kanal.cpp/.cc).
@@ -202,9 +242,22 @@ class SystemDateiWahl extends DateiWahl {
   Future<String?> speichereAnhang(String quelle, String name) =>
       Dateien.speichere(quelle, name, vonAussen: true);
   @override
-  bool get teilenGeht => !imBrowser && defaultTargetPlatform == TargetPlatform.android;
+  bool get teilenGeht =>
+      !imBrowser &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
   @override
   Future<bool> teile(String pfad, {String? name}) => Dateien.teile(pfad, name: name);
+  @override
+  bool get eigeneKopie => !imBrowser && defaultTargetPlatform == TargetPlatform.iOS;
+  @override
+  Future<void> schliesse() async {
+    // Der Mac hat keine Kopie wie das iPhone, aber der zweite Name einer aktiven
+    // Datei (Oeffnungskopie.swift) bleibt sonst lesbar liegen.
+    if (eigeneKopie || !imBrowser && defaultTargetPlatform == TargetPlatform.macOS) {
+      await Dateien.schliesse();
+    }
+  }
   @override
   Future<bool> ohneDatenlimit() => Dateien.ohneDatenlimit(imBrowser: imBrowser);
 }
@@ -213,11 +266,13 @@ class Dateien {
   static const _kanal = MethodChannel('bitdm/dateien');
 
   /// Wo es den Kanal gibt: in der Android-App und in den Startprogrammen fuer
-  /// Windows und Linux. Fuer macOS und iOS gibt es kein Startprogramm.
+  /// Windows, Linux, Mac und iPhone.
   static const _mitKanal = {
     TargetPlatform.android,
     TargetPlatform.windows,
     TargetPlatform.linux,
+    TargetPlatform.macOS,
+    TargetPlatform.iOS,
   };
 
   /// Warum es auf [plattform] keine Dateiauswahl gibt, oder null, wenn es
@@ -314,8 +369,9 @@ class Dateien {
   ///
   /// ANDROID: der "Speichern unter"-Dialog des Systems (ACTION_CREATE_DOCUMENT)
   /// — wieder ohne Berechtigung, der Nutzer waehlt genau diesen einen Ort.
-  /// AM RECHNER fragt das Startprogramm nur nach dem Ort ('speicherort'),
-  /// kopiert wird hier. Kennt es den Dialog nicht, landet die Datei im
+  /// MAC UND IPHONE: ebenso, der Kanal speichert und liest nach.
+  /// UNTER WINDOWS UND LINUX fragt das Startprogramm nur nach dem Ort
+  /// ('speicherort'), kopiert wird hier. Kennt es den Dialog nicht, landet die Datei im
   /// Download-Ordner, unter einem freien Namen, und die Rueckgabe sagt, wo.
   ///
   /// WIRFT, WENN DAS SCHREIBEN SCHEITERT (seit 22.12.2026). Vorher kam null
@@ -480,12 +536,24 @@ class Dateien {
     }
   }
 
+  /// Siehe [DateiWahl.schliesse].
+  static Future<void> schliesse() async {
+    try {
+      await _kanal.invokeMethod<void>('schliesse');
+    } on MissingPluginException {
+      // Ein Test.
+    } on PlatformException {
+      // Dann war nichts offen.
+    }
+  }
+
   /// Siehe [DateiWahl.ohneDatenlimit]. AM PC gilt jedes Netz als frei; dort
   /// gibt es keinen Kanal fuer die Frage, und Mobilfunk ist die Ausnahme.
   static Future<bool> ohneDatenlimit({bool imBrowser = kIsWeb}) async {
     if (imBrowser) return false;
     if (defaultTargetPlatform == TargetPlatform.windows ||
-        defaultTargetPlatform == TargetPlatform.linux) {
+        defaultTargetPlatform == TargetPlatform.linux ||
+        defaultTargetPlatform == TargetPlatform.macOS) {
       return true;
     }
     try {

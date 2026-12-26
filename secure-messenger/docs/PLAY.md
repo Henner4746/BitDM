@@ -57,6 +57,16 @@ Datenschutzerklärung nennt es trotzdem vollständig. Beides muss
 | `FOREGROUND_SERVICE_SPECIAL_USE` | Empfang im Hintergrund | **Erklärung zum Vordergrunddienst mit kurzem Video** der Funktion, Begründung siehe unten |
 | `RECEIVE_BOOT_COMPLETED` | Empfang nach einem Neustart des Handys fortsetzen | keines |
 | `POST_NOTIFICATIONS` | Hinweis auf neue Nachrichten (ohne Inhalt) | keines |
+| `REQUEST_INSTALL_PACKAGES` | eine neue Fassung an Android geben, nur bei der APK von uns | **muss vor Play heraus**, siehe unten |
+
+### Vor der Einreichung: der Updater muss heraus
+
+Google Play erlaubt einer App nicht, sich an Play vorbei selbst zu aktualisieren
+([Regeln](https://support.google.com/googleplay/android-developer/answer/12085295)).
+BitDM bietet es zwar nicht an, wenn es aus Play kam (`Herkunft` in
+`UpdateKanal.kt`), aber schon die Berechtigung wird geprüft. Für das Bundle also
+`REQUEST_INSTALL_PACKAGES` und `UpdateEmpfang` im Manifest entfernen und
+`UpdateArt.androidPaket` in `lib/core/update/update_art.dart` auf `false` lassen.
 
 ### Warum `specialUse` und nicht `dataSync`
 

@@ -8,7 +8,9 @@
 import 'dart:io';
 
 import 'package:bitdm/app_state.dart';
+import 'package:bitdm/core/errors.dart' show SchluesselspeicherException;
 import 'package:bitdm/core/fake_messenger_core.dart';
+import 'package:bitdm/core/geraetespeicher.dart' show NichtFestgeschrieben;
 import 'package:bitdm/core/lock/keystore_factor.dart';
 import 'package:bitdm/core/lock/vault_store.dart';
 import 'package:bitdm/core/messenger_core.dart' show PanikGleichException;
@@ -19,16 +21,25 @@ import 'package:flutter/material.dart' hide ConnectionState;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/einst.dart';
 import '../support/n_notfall_hilfe.dart';
 
 class FakeBasis implements SecretStore {
   Uint8List? inhalt = Uint8List.fromList(List.generate(16, (i) => i + 9));
+
+  /// Android nimmt an und bringt es nicht auf die Platte.
+  bool voll = false;
   @override
   Future<Uint8List?> read() async => inhalt;
   @override
   Future<void> write(Uint8List e) async => inhalt = e;
   @override
-  Future<void> delete() async => inhalt = null;
+  Future<void> delete() async {
+    if (voll) {
+      throw const SchluesselspeicherException('nicht loeschbar', NichtFestgeschrieben());
+    }
+    inhalt = null;
+  }
 }
 
 class FakeAblage implements SchluesselAblage {
@@ -48,6 +59,7 @@ const _panik = 'Moewe-Anker-Salz-Kran-7715';
 void main() {
   late Directory verzeichnis;
   late FakeAblage ablage;
+  late FakeBasis basis;
   late AppState st;
 
   setUp(() {
@@ -55,10 +67,11 @@ void main() {
         .setMockMethodCallHandler(const MethodChannel('bitdm/fenster'), (_) async => true);
     verzeichnis = Directory.systemTemp.createTempSync('bitdm-pwneu');
     ablage = FakeAblage();
+    basis = FakeBasis();
     st = AppState(
       FakeMessengerCore()..simulateExistingIdentity = true,
       tresor: VaultSecretStore(
-          datei: vaultDateiIn(verzeichnis.path), basis: FakeBasis(), jetzt: () => 1000),
+          datei: vaultDateiIn(verzeichnis.path), basis: basis, jetzt: () => 1000),
       ablagen: (_) => ablage,
     );
   });
@@ -101,6 +114,7 @@ void main() {
     await warte(tester);
     await tester.tap(find.text('SETTINGS').first);
     await warte(tester);
+    await oeffneGruppe(tester, 'sperre');
   }
 
   Future<void> tippePasswortZeile(WidgetTester tester) async {
@@ -120,10 +134,52 @@ void main() {
   }
 
   Future<void> tippeNeu(WidgetTester tester, String pw) async {
+    // Das Blatt faehrt ein.
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.enterText(find.byKey(const ValueKey('passwort-eins')), pw);
     await tester.enterText(find.byKey(const ValueKey('passwort-zwei')), pw);
     await tester.tap(find.text('SAVE').last);
   }
+
+  // Auf Android stand hier der Name des Fehlers samt Pfad (25.12.2026).
+  testWidgets('GERAET VOLL: ES GIBT KEINE SPERRE, UND EIN SATZ SAGT, WARUM', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(420, 1400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.runAsync(() => st.boot());
+    await tester.pumpWidget(BitApp(state: st));
+    await warte(tester);
+    await tester.tap(find.text('SETTINGS').first);
+    await warte(tester);
+    await oeffneGruppe(tester, 'sperre');
+    basis.voll = true;
+    await tester.ensureVisible(find.text('App password').first);
+    await warte(tester, 1);
+    await tester.tap(find.text('App password').first);
+    await warte(tester);
+    Future<void> richteEin() async {
+      await tester.enterText(find.byKey(const ValueKey('passwort-eins')), _altes);
+      await tester.enterText(find.byKey(const ValueKey('passwort-zwei')), _altes);
+      // Mit dem Satz darueber rutscht der Knopf nach unten.
+      await tester.ensureVisible(find.text('SET UP').last);
+      await warte(tester, 2);
+      await tester.tap(find.text('SET UP').last);
+    }
+
+    final satz = find.text(textFuer('en', 'n_sperre.keinPlatz'));
+    await richteEin();
+    await bis(tester, () => satz.evaluate().isNotEmpty);
+    expect(satz, findsOneWidget);
+    expect(find.textContaining('Exception'), findsNothing);
+    expect(st.sichtbareFaktoren, isEmpty);
+
+    basis.voll = false;
+    await richteEin();
+    await bis(tester, () => st.sichtbareFaktoren.isNotEmpty);
+    expect(st.sichtbareFaktoren, hasLength(1));
+    expect(basis.inhalt, isNull);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 2));
+  });
 
   testWidgets('PASSWORT AENDERN: DAS NEUE GILT, DAS ALTE NICHT, DAS PANIK-WORT BLEIBT',
       (tester) async {
@@ -222,6 +278,7 @@ void main() {
         await warte(tester);
         await tester.tap(find.text(textFuer(sprache, 'settings').toUpperCase()).last);
         await warte(tester);
+        await oeffneGruppe(tester, 'sperre');
         await tester.binding.setSurfaceSize(const Size(360, 640));
         await stelleSchrift(tester, schrift);
         final zeile = find.text(textFuer(sprache, 'pw'));

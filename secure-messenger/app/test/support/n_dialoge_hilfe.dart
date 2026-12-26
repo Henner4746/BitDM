@@ -27,6 +27,20 @@ class NahfunkAttrappe implements Nahfunk {
       throw UnsupportedError('${i.memberName} wird hier nicht gebraucht');
 }
 
+class _DemoKern extends FakeMessengerCore {
+  /// ERST AB HIER VERBINDET ER. Die Tests starten den Zustand vorab in
+  /// echter Zeit, und die App startet ihn danach noch einmal unter der
+  /// Testuhr. Verbaende er sich beide Male, kaemen "online" und die fremde
+  /// Anfrage doppelt, das zweite Mal nach der echten Uhr und damit mitten in
+  /// irgendeinen Schritt.
+  bool verbindet = false;
+
+  @override
+  Future<void> connect() async {
+    if (verbindet) await super.connect();
+  }
+}
+
 /// Ein Testfall auf [plattform]. Die Weiche `_imFenster` haengt an der
 /// Plattform, und flutter_test prueft gleich nach dem Fall, ob sie noch
 /// steht — deshalb hier im `finally` zurueck (siehe fenster_abfolge_test.dart).
@@ -75,8 +89,8 @@ Future<AppState> starteApp(WidgetTester tester,
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   addTearDown(() => anzeigeThema.value = bauThemen().first);
 
-  final st = AppState(FakeMessengerCore()..simulateExistingIdentity = true,
-      dateien: dateien)
+  final kern = _DemoKern()..simulateExistingIdentity = true;
+  final st = AppState(kern, dateien: dateien)
     ..funk = NahfunkAttrappe()
     // Ohne sie gilt die Ablage als unlesbar, und die Warnungen reden von einer
     // Wallet, die es nicht gibt.
@@ -87,11 +101,17 @@ Future<AppState> starteApp(WidgetTester tester,
     await st.setzeEinstellungen(
         st.einstellungen.copyWith(sprache: sprache, schriftGroesse: schrift));
   });
+  kern.verbindet = true;
   await tester.pumpWidget(BitApp(state: st));
   await warte(tester);
-  // Der Entwurfskern verbindet sich erst nach 0,9 s — sonst steht sein Wecker
-  // am Ende eines kurzen Tests noch aus.
-  await tester.pump(const Duration(seconds: 1));
+  // DIE FREMDE ANFRAGE IST DAS LETZTE, was der Entwurfskern von selbst tut,
+  // und ihre Karte schiebt die Chats nach unten. Darauf warten und nicht auf
+  // die Uhr: sonst kommt sie auf einem vollen Rechner mitten im Test.
+  for (var i = 0; i < 400 && st.offeneAnfragen.isEmpty; i++) {
+    await warte(tester, 100);
+  }
+  expect(st.offeneAnfragen, isNotEmpty);
+  await warte(tester);
   return st;
 }
 
@@ -108,13 +128,17 @@ String demoId(AppState st, String ende) => st.aktiveKontakte
     .id;
 
 Future<void> oeffneDemoChat(WidgetTester tester, [String teil = demoEins]) async {
-  // Auf einem langsamen Rechner stehen die Kontakte noch nicht da.
-  for (var i = 0; i < 200 && textMit(teil).evaluate().isEmpty; i++) {
-    await tester.runAsync(
-        () async => Future<void>.delayed(const Duration(milliseconds: 20)));
-    await tester.pump(const Duration(milliseconds: 20));
+  // In einem niedrigen Fenster liegt die Zeile unter der Karte der fremden
+  // Anfrage, und die Liste baut nur, was zu sehen ist.
+  if (textMit(teil).hitTestable().evaluate().isEmpty) {
+    await tester.scrollUntilVisible(textMit(teil).hitTestable(), 60,
+        scrollable: find
+            .descendant(
+                of: find.byType(ListView), matching: find.byType(Scrollable))
+            .first);
+    await warte(tester);
   }
-  await tester.tap(textMit(teil).first, warnIfMissed: false);
+  await tester.tap(textMit(teil).hitTestable().first);
   await warte(tester);
 }
 

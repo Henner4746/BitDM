@@ -87,8 +87,25 @@ void main() {
         final stuecke = laenge == 0 ? 1 : (laenge + k - 1) ~/ k;
         expect(await f.length(),
             RuheDatei.kopfLaenge + laenge + stuecke * RuheDatei.tagLaenge);
+        // Und zurueck gerechnet, ohne zu entschluesseln.
+        expect(await RuheDatei.klarGroesse(f), laenge);
+        final roh = await f.readAsBytes();
+        for (final bis in {0, 5, 10, 11, 30, 31, 46, roh.length - 1}) {
+          await f.writeAsBytes(roh.sublist(0, bis));
+          expect(await RuheDatei.klarGroesse(f), bis == 0 && laenge == 0 ? 0 : isNot(laenge),
+              reason: '$bis Byte uebrig');
+        }
       });
     }
+
+    test('die Groesse einer Klartextdatei ist die Datei selbst; fehlt sie, wirft es',
+        () async {
+      final f = datei('klartext');
+      await f.writeAsBytes(zaehlend(777));
+      expect(await RuheDatei.klarGroesse(f), 777);
+      await f.delete();
+      await expectLater(RuheDatei.klarGroesse(f), throwsA(isA<FileSystemException>()));
+    });
 
     test('ab Werk (1 MiB je Stueck), ueber eine Stueckgrenze', () async {
       final klar = zaehlend(RuheDatei.standardStueck + 4321);
@@ -365,6 +382,42 @@ void main() {
       expect(alt.existsSync(), isFalse, reason: 'halber Klartext blieb liegen');
       expect(frisch.existsSync(), isTrue,
           reason: 'in eine frische Nebendatei koennte gerade noch geschrieben werden');
+    });
+
+    test('eine verschluesselte Nebendatei aus einem frueheren Lauf geht', () async {
+      final empfang = imOrdner('a1_film.mp4.teil');
+      final sicherung = imOrdner('.einspielen-1-0.teil');
+      // Ein fertiger Anhang, der selbst so heisst.
+      final fertig = imOrdner('b2_archiv.teil');
+      for (final f in [empfang, sicherung, fertig]) {
+        await RuheDatei.schreibeBytes(f, zaehlend(3000), schluessel, stueck: k);
+      }
+      RuheSchreiber.vergissAngelegte();
+
+      await RuheDatei.stelleAltbestandUm(anhaenge, schluessel,
+          stueck: k, behalten: ['/frueher/anhaenge/b2_archiv.teil']);
+      expect(empfang.existsSync(), isFalse, reason: 'der Platz waere fuer immer weg');
+      expect(sicherung.existsSync(), isFalse);
+      expect(await auf(fertig), zaehlend(3000));
+    });
+
+    test('was dieser Lauf begonnen hat, bleibt, auch wenn es lange stockt', () async {
+      final alt = DateTime.now().subtract(const Duration(days: 2));
+      final laeuft = imOrdner('c3_film.mp4.teil');
+      final s = await RuheSchreiber.oeffne(laeuft, schluessel, stueck: k);
+      await s.schreibe(zaehlend(3000));
+      laeuft.setLastModifiedSync(alt);
+      // Eigene Kopie von "archiv.teil": schon umbenannt, noch keine Nachricht.
+      final neben = imOrdner('d4_archiv.teil.teil');
+      await RuheDatei.schreibeBytes(neben, zaehlend(10), schluessel, stueck: k);
+      final kopie = neben.renameSync(imOrdner('d4_archiv.teil').path);
+      kopie.setLastModifiedSync(alt);
+
+      await RuheDatei.stelleAltbestandUm(anhaenge, schluessel, stueck: k);
+      expect(kopie.existsSync(), isTrue);
+      await s.schreibe(zaehlend(10));
+      await s.schliesse();
+      expect(await auf(laeuft), [...zaehlend(3000), ...zaehlend(10)]);
     });
 
     test('abgebrochen (gesperrt): nichts wird angefasst, alles bleibt offen', () async {

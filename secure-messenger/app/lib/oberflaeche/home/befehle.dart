@@ -40,9 +40,10 @@ extension _Befehle on _HomeState {
     final passend = _passendeErwaehnungen();
     if (passend.isEmpty) return const SizedBox.shrink();
     return Container(
-      margin: const EdgeInsets.fromLTRB(17, 0, 17, 8),
+      key: const ValueKey('erwaehnungs-leiste'),
+      margin: _leistenRand(),
       padding: const EdgeInsets.all(6),
-      decoration: BoxDecoration(
+      decoration: _leistenDeko(
           color: p.surf2, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.line)),
       child: Wrap(spacing: 6, runSpacing: 6, children: [
         for (final (erwaehnung: e, name: name) in passend)
@@ -58,7 +59,7 @@ extension _Befehle on _HomeState {
             },
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-              decoration: BoxDecoration(borderRadius: BorderRadius.circular(99), border: Border.all(color: p.tintLine)),
+              decoration: _deko(borderRadius: BorderRadius.circular(99), border: Border.all(color: p.tintLine)),
               // Mit Namen steht die Kurz-ID dahinter: sie ist es, die gleich
               // in der Nachricht steht.
               child: Text(name == null ? e : '$name · $e',
@@ -125,9 +126,10 @@ extension _Befehle on _HomeState {
     if (passend.isEmpty) return const SizedBox.shrink();
     final marke = _befehlMarke(passend);
     return Container(
-      margin: const EdgeInsets.fromLTRB(17, 0, 17, 8),
+      key: const ValueKey('befehls-leiste'),
+      margin: _leistenRand(),
       padding: const EdgeInsets.symmetric(vertical: 4),
-      decoration: BoxDecoration(
+      decoration: _leistenDeko(
           color: p.surf2, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.line)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         for (final (i, b) in passend.indexed)
@@ -142,7 +144,9 @@ extension _Befehle on _HomeState {
                 const SizedBox(width: 10),
                 Expanded(child: Text(
                     b == 'theme'
-                        ? _themen.map((th) => th.id.toLowerCase()).join(' · ')
+                        ? _themen
+                            .map((th) => th.nameIn(lang).toLowerCase().replaceAll(' ', ''))
+                            .join(' · ')
                         : t('cmd_$b'),
                     maxLines: 2, overflow: TextOverflow.ellipsis,
                     style: mono(size: 10.5, color: p.dim, height: 1.4))),
@@ -215,7 +219,7 @@ extension _Befehle on _HomeState {
           _hinweis(t('cmdTimerBad'));
           return false;
         }
-        await st.setzeChatFrist(cid, fristen[arg]);
+        if (!await _stelleFristUm(cid, fristen[arg])) return false;
         _hinweis('${t('selfDestruct')}: ${fristText(st.fristFuer(cid))}');
         return true;
       case 'verify':
@@ -246,7 +250,8 @@ extension _Befehle on _HomeState {
         }
         final sicher = await showDialog<bool>(
           context: context,
-          builder: (ctx) => AlertDialog(
+          builder: (ctx) => Rueckfrage(
+            warnend: true,
             title: Text(t('wipeAskTitle')),
             content: Text(t('wipeAskText').replaceFirst('{id}', kontaktEinzeilig(cid)),
                 style: mono(size: 12, color: p.muted, height: 1.5)),
@@ -257,80 +262,68 @@ extension _Befehle on _HomeState {
           ),
         );
         if (sicher == true) {
-          await st.sendeLoeschanfrage(cid);
-          _hinweis(t('wipeSent'));
+          final ging = await st.sendeLoeschanfrage(cid);
+          if (ging) {
+            _hinweis(t('wipeSent'));
+          } else {
+            _hinweisLang(t('n_gruppen.anfrageWartet'));
+          }
         }
         return true;
     }
     return false;
   }
 
-  void plusMenue(String cid) {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: p.surf,
-      // HOEHER ALS DIE VORGABE, WENN NOETIG. Ohne das darf ein Blatt nur
-      // 9/16 des Bildschirms hoch sein, und das Nachrichtenmenue lief im
-      // Querformat unten ueber (Widget-Test, 600 px Hoehe: 18 px zu viel).
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(14))),
-      builder: (ctx) {
-        // [tun] null: abgeschaltet — grau und ohne Wirkung.
-        Widget eintrag(String text, VoidCallback? tun) => InkWell(
-              onTap: tun == null
-                  ? null
-                  : () {
-                      Navigator.pop(ctx);
-                      tun();
-                    },
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                child: Text(text, style: mono(size: 13.5, color: tun == null ? p.dim : p.ink)),
-              ),
-            );
+  ///
+  /// [ueber]: die Ecke des Knopfes, ueber dem es als Menue aufgeht ([_zeigeMenue]).
+  void plusMenue(String cid, {Offset? ueber}) {
+    // IM QUERFORMAT AUF DEM iPHONE IN ZWEI SPALTEN: untereinander passten sie nicht, und die
+    // letzten drei fehlten, ohne dass man es sah.
+    final zwei = _apple != null && appleHand && _handRand.quer;
+    Widget inhalt(BuildContext ctx) {
+        Widget eintrag(String text, VoidCallback? tun, String zeichen, {String? grund}) =>
+            _menueZeile(ctx, text, tun, zeichen: zeichen, grund: grund);
         // ABGESCHALTET MIT GRUND statt eines Punkts, der auf Druck nichts tut
-        // (so war es am PC bis 17.10.2026). Heute nur noch im Browser.
+        // (so war es am PC bis 17.10.2026).
         final fehlt = st.dateien.auswahlFehlt;
-        return SafeArea(
-          child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        final anhaengen = [
             const SizedBox(height: 8),
             // FOTOS ZUERST: der haeufigste Anhang (Erstnutzer-Bewertung vom
             // 20.12.2026). Die Kamera nur, wo es sie gibt — sonst gar nicht,
             // statt eines Punkts, der auf Druck nichts tut.
             if (kameraFotoMoeglich())
-              eintrag(t('fotos.kamera'), fehlt == null ? () => fotoAufnehmen(cid) : null),
-            eintrag(t('fotos.auswaehlen'), fehlt == null ? () => fotosWaehlen(cid) : null),
-            eintrag(t('attach'), fehlt == null ? () => anhangWaehlen(cid) : null),
-            eintrag(t('attachOnce'), fehlt == null ? () => anhangWaehlen(cid, einmal: true) : null),
+              eintrag(t('fotos.kamera'), fehlt == null ? () => fotoAufnehmen(cid) : null, 'camera'),
+            eintrag(t('fotos.auswaehlen'), fehlt == null ? () => fotosWaehlen(cid) : null, 'photo'),
+            eintrag(t('attach'), fehlt == null ? () => anhangWaehlen(cid) : null, 'paperclip'),
+            eintrag(t('attachOnce'), fehlt == null ? () => anhangWaehlen(cid, einmal: true) : null, 'eye'),
             // DIE GRENZE VOR DEM SENDEN, nicht erst als Fehler danach.
             if (fehlt == null)
               Padding(
                 key: const ValueKey('anhang-grenze'),
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                padding: _apple == null ? const EdgeInsets.fromLTRB(56, 0, 20, 10) : EdgeInsets.fromLTRB(mass(35, 50), 0, mass(9, 14), 6),
                 child: Text(t('fotos.grenze').replaceFirst('{grenze}', fotoGrenzeText()),
                     style: mono(size: 11, color: p.dim, height: 1.45)),
               ),
             if (fehlt != null)
               Padding(
                 key: const ValueKey('anhang-grund'),
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                padding: _apple == null ? const EdgeInsets.fromLTRB(56, 0, 20, 10) : EdgeInsets.fromLTRB(mass(35, 50), 0, mass(9, 14), 6),
                 child: Text(fehlt == 'anhangWeb' ? t('attachWeb') : t('attachNoPicker'),
                     style: mono(size: 11, color: p.muted, height: 1.45)),
               ),
+        ];
+        final weiteres = [
             // DER ZWEITE WEG ZUM PLANEN: bei leerem Feld steht am Handy die
             // Aufnahme an der Stelle von Senden (eingabe_senden.dart), und der
             // Hinweis "Halten zum Planen" kam dort nicht mehr.
             if (_bearbeitungsZiel == null)
-              eintrag(t('n_lesbar.spaeter'), () {
-                if (draftCtl.text.trim().isEmpty) {
-                  _hinweis(t('n_lesbar.spaeterLeer'), dauer: const Duration(seconds: 4));
-                } else {
-                  unawaited(_planeSenden());
-                }
-              }),
-            eintrag(t('pollNew'), () => _legeUmfrageAn(cid)),
-            eintrag(t('payReqNew'), () => _legeZahlungsanfrageAn(cid)),
+              // OHNE TEXT GRAU, MIT DEM GRUND DARUNTER. Bis 25.12.2026 sah er benutzbar aus, und
+              // erst ein Tippen sagte, dass er gerade nichts tut.
+              draftCtl.text.trim().isEmpty
+                  ? eintrag(t('n_lesbar.spaeter'), null, 'clock', grund: t('n_einst.spaeterErst'))
+                  : eintrag(t('n_lesbar.spaeter'), () => unawaited(_planeSenden()), 'clock'),
+            eintrag(t('pollNew'), () => _legeUmfrageAn(cid), 'chart.bar'),
+            eintrag(t('payReqNew'), () => _legeZahlungsanfrageAn(cid), 'creditcard'),
             // DIE BEFEHLE WAREN NUR ZU FINDEN, WENN MAN SIE SCHON KANNTE: die
             // Liste erscheint beim Tippen von "/", aber wer tippt ein "/"
             // ohne Grund (Erstnutzer-Bewertung vom 20.12.2026)? Dieser Eintrag
@@ -340,11 +333,40 @@ extension _Befehle on _HomeState {
             // ueberschriebe er einen halben Satz, und waehrend einer
             // Bearbeitung gelten Befehle ohnehin nicht (send()).
             if (draftCtl.text.trim().isEmpty && _bearbeitungsZiel == null)
-              eintrag(t('chat_bedienung.befehle'), _zeigeBefehle),
+              eintrag(t('chat_bedienung.befehle'), _zeigeBefehle, 'terminal'),
             const SizedBox(height: 6),
-          ])),
+        ];
+        Widget spalte(List<Widget> zeilen) => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: zeilen);
+        return SafeArea(
+          child: SingleChildScrollView(
+            child: zwei
+                ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Expanded(child: spalte(anhaengen)),
+                    const SizedBox(width: 8),
+                    Expanded(child: spalte([const SizedBox(height: 8), ...weiteres])),
+                  ])
+                : spalte([...anhaengen, ...weiteres]),
+          ),
         );
-      },
+    }
+
+    if (ueber != null) {
+      _zeigeMenue(inhalt, ueber: ueber, breite: zwei ? 560 : 300);
+      return;
+    }
+    zeigeBlatt<void>(
+      context: context,
+      backgroundColor: p.surf,
+      // HOEHER ALS DIE VORGABE, WENN NOETIG. Ohne das darf ein Blatt nur
+      // 9/16 des Bildschirms hoch sein, und das Nachrichtenmenue lief im
+      // Querformat unten ueber (Widget-Test, 600 px Hoehe: 18 px zu viel).
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(14))),
+      builder: inhalt,
     );
   }
 
@@ -354,11 +376,26 @@ extension _Befehle on _HomeState {
     final neues = FocusNode();
     var mehrfach = false;
     String? fehler;
+    VoidCallback neueAntwort(StateSetter neu) => () {
+          neu(() => optionen.add(TextEditingController()));
+          // Gleich hineinschreiben. Mit dem Fokus rollt das Feld auch
+          // ins Bild; vorher rutschte es unter den Rand.
+          WidgetsBinding.instance.addPostFrameCallback((_) => neues.requestFocus());
+        };
     await _zeigeEingabe(
       titel: t('pollNew'),
       gefuellt: () => [frage, ...optionen].any((f) => f.text.trim().isNotEmpty),
+      felder: () => [frage, ...optionen],
+      bereit: () =>
+          frage.text.trim().isNotEmpty &&
+          optionen.where((o) => o.text.trim().isNotEmpty).length >= 2,
+      fehler: () => fehler,
       inhalt: (neu) => [
         _eingabeFeld(frage, t('pollQuestion'), max: Umfrage.maxFrage, zuerst: true),
+        if (_apple != null)
+          ..._appleUmfrageFelder(optionen, neues, neueAntwort(neu), mehrfach,
+              () => neu(() => mehrfach = !mehrfach))
+        else ...[
         for (final (i, o) in optionen.indexed)
           _eingabeFeld(o, '${t('pollOption')} ${i + 1}',
               max: Umfrage.maxOption,
@@ -369,12 +406,7 @@ extension _Befehle on _HomeState {
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: TextButton(
-              onPressed: () {
-                neu(() => optionen.add(TextEditingController()));
-                // Gleich hineinschreiben. Mit dem Fokus rollt das Feld auch
-                // ins Bild; vorher rutschte es unter den Rand.
-                WidgetsBinding.instance.addPostFrameCallback((_) => neues.requestFocus());
-              },
+              onPressed: neueAntwort(neu),
               child: Text('+ ${t('pollOption')}'),
             ),
           ),
@@ -386,7 +418,7 @@ extension _Befehle on _HomeState {
           onChanged: (v) => neu(() => mehrfach = v ?? false),
           title: Text(t('pollMulti'), style: mono(size: 12, color: p.muted)),
         ),
-        if (fehler != null) _eingabeFehler(fehler!),
+        ],
       ],
       tun: t('send'),
       beiTun: (ctx, neu) async {
@@ -429,7 +461,7 @@ extension _Befehle on _HomeState {
   Future<void> _beendeUmfrage(String cid, Message m) async {
     final ja = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => Rueckfrage(
         backgroundColor: p.surf,
         scrollable: true,
         title: Text(t('n_zeit.umfrageEndeFrage'),
@@ -466,7 +498,7 @@ extension _Befehle on _HomeState {
     // WER RAUS IST, STIMMT NICHT MEHR AB (T08, Fund 8).
     final mitmachen = !zu && _kannSchreiben(cid);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(u.frage, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: p.ink, height: 1.4)),
+      Text(u.frage, style: TextStyle(fontSize: _pt(13.5), fontWeight: FontWeight.w700, color: p.ink, height: 1.4)),
       const SizedBox(height: 2),
       Text(
           zu
@@ -499,7 +531,7 @@ extension _Befehle on _HomeState {
                   wahlZeichen(meine.contains(i), u.mehrfach,
                       ValueKey('wahl-${m.id}-$i-${meine.contains(i) ? 'an' : 'aus'}')),
                   const SizedBox(width: 8),
-                  Expanded(child: Text(u.optionen[i], style: TextStyle(fontSize: 13, color: p.ink))),
+                  Expanded(child: Text(u.optionen[i], style: TextStyle(fontSize: _pt(13), color: p.ink))),
                   Text('${zaehler[i]}', style: mono(size: 11, color: p.muted)),
                 ]),
                 const SizedBox(height: 3),

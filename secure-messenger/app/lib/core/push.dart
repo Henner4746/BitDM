@@ -41,6 +41,9 @@ enum PushHindernis {
   /// Kein Verteiler auf dem Telefon. Ohne einen gibt es kein UnifiedPush.
   keinVerteiler,
 
+  /// Mehrere sind da, und noch ist keiner gewaehlt.
+  mehrereVerteiler,
+
   /// Der Verteiler hat die Anmeldung abgelehnt.
   abgelehnt,
 
@@ -130,6 +133,20 @@ class PushAnbindung {
     }
   }
 
+  /// Ob die Push-App nicht mehr installiert ist. Im Zweifel nein.
+  ///
+  /// [warAngemeldet]: sie hatte BitDM schon einen Endpunkt genannt. Dann genuegt,
+  /// dass UnifiedPush keine mehr kennt; sonst kann das auch heissen, dass sie
+  /// nur noch nicht geantwortet hat.
+  Future<bool> appFehlt({required bool warAngemeldet}) async {
+    try {
+      if (await UnifiedPush.getDistributor() != null) return false;
+      return warAngemeldet || (await UnifiedPush.getDistributors()).isEmpty;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Meldet BitDM beim Verteiler an.
   ///
   /// Der Endpunkt kommt NICHT von hier zurueck, sondern spaeter ueber
@@ -147,7 +164,7 @@ class PushAnbindung {
       // zeigen. Sind es mehrere, muss der Nutzer waehlen — die Oberflaeche
       // fragt dann.
       if (vorhandene.length > 1) {
-        throw const PushException(PushHindernis.keinVerteiler);
+        throw const PushException(PushHindernis.mehrereVerteiler);
       }
       await UnifiedPush.saveDistributor(vorhandene.single);
     } else {
@@ -161,7 +178,19 @@ class PushAnbindung {
     }
   }
 
-  /// Meldet BitDM wieder ab. Danach kommt kein Anstoss mehr.
+  /// Wie [melde], aber mit einer Adresse, die es vorher nicht gab.
+  ///
+  /// UnifiedPush vergibt je Anmeldung eine Zufallskennung und behaelt sie bis zum
+  /// Abmelden (connector 3.1.2). Wer den Anstoss einschaltet, faengt frisch an.
+  Future<void> meldeNeu({String? verteilerName}) async {
+    // VORHER FRAGEN: mit dem Abmelden vergisst UnifiedPush auch die gewaehlte App.
+    final alter = await aktuellerVerteiler();
+    if (alter != null) await melde_ab();
+    await melde(verteilerName: verteilerName ?? alter);
+  }
+
+  /// Meldet BitDM wieder ab. Danach kommt kein Anstoss mehr. Die Kennung faellt auf
+  /// diesem Telefon sofort, auch wenn der Verteiler nicht antwortet.
   Future<void> melde_ab() async {
     try {
       await UnifiedPush.unregister();

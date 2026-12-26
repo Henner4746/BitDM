@@ -131,6 +131,7 @@ extension _Einladungslink on _HomeState {
   Future<void> _nimmEinladungAusAblage() async {
     final text = await _ablageText();
     if (!mounted) return;
+    if (text == null) return _qrHinweis('n_apple.einsetzenNeinLink');
     final id = findeId(text, gueltig: st.adresseGueltig);
     _einladungen.nimmId(id);
     _qrHinweis(id == null
@@ -141,10 +142,16 @@ extension _Einladungslink on _HomeState {
   /// Der Text der Zwischenablage, oder ''. Im Browser darf der Mensch das
   /// Lesen ablehnen, und mancher kann es gar nicht: beides wirft. Bis
   /// 22.12.2026 tat "Einfügen" dann einfach nichts.
-  Future<String> _ablageText() async {
+  ///
+  /// NULL AUF DEM iPHONE, WENN DORT ETWAS LIEGT, iOS ES ABER NICHT HERGAB: es fragt bei jedem
+  /// Lesen, und nach "Nicht erlauben" stand hier "keine BitDM-ID in der Zwischenablage". Ob
+  /// etwas da ist, sagt es ohne Frage.
+  Future<String?> _ablageText() async {
     try {
       final d = await Clipboard.getData(Clipboard.kTextPlain);
-      return d?.text?.trim() ?? '';
+      final text = d?.text?.trim() ?? '';
+      if (text.isEmpty && _aufIphone && await Clipboard.hasStrings()) return null;
+      return text;
     } on Object {
       return '';
     }

@@ -14,7 +14,7 @@ import 'package:bitdm/core/lock/keystore_factor.dart';
 import 'package:bitdm/core/lock/vault_store.dart';
 import 'package:bitdm/core/messenger_core.dart' show AppPreferences;
 import 'package:bitdm/core/secret_store.dart';
-import 'package:bitdm/data.dart' show shortId;
+import 'package:bitdm/data.dart' show shortId, textFuer;
 import 'package:bitdm/main.dart';
 import 'package:bitdm/themen.dart';
 import 'package:flutter/material.dart';
@@ -22,6 +22,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../fido/fake_stick.dart';
+import '../support/einst.dart';
 import '../support/woerter_probe_hilfe.dart';
 
 class FakeBasis implements SecretStore {
@@ -173,6 +174,7 @@ void main() {
     await tester.runAsync(
         () => st.setzeEinstellungen(st.einstellungen.copyWith(blockScreenshots: false)));
     await zuDenEinstellungen(tester);
+    await oeffneGruppe(tester, 'konto');
     expect(schutz.last, isFalse);
 
     await tester.ensureVisible(find.byKey(const ValueKey('woerter-zeigen')));
@@ -193,6 +195,7 @@ void main() {
     await starte(tester);
     await tester.runAsync(() => st.fuegePasswortHinzu(echtes));
     await zuDenEinstellungen(tester);
+    await oeffneGruppe(tester, 'konto');
 
     Future<void> versuche(String passwort) async {
       await tester.ensureVisible(find.byKey(const ValueKey('woerter-zeigen')));
@@ -214,6 +217,38 @@ void main() {
     await tester.tap(find.descendant(
         of: find.byKey(const ValueKey('woerter-dialog')), matching: find.byType(TextButton)));
     await warte(tester, 2400);
+  });
+
+  testWidgets('FALSCHES PASSWORT UND FALSCHE WOERTER WERDEN ANGESAGT, mit genau dem Satz, der dasteht',
+      (tester) async {
+    final griff = tester.ensureSemantics();
+    await starte(tester);
+    await tester.runAsync(() => st.fuegePasswortHinzu(echtes));
+    await tester.runAsync(() => st.sperreWieder());
+    await warte(tester);
+    Finder angesagt(String text) => find.byWidgetPredicate((w) =>
+        w is Semantics && (w.properties.liveRegion ?? false) && w.container);
+    // Zweimal: auch beim zweiten Mal muss er neu kommen.
+    for (var i = 0; i < 2; i++) {
+      await tester.enterText(find.byType(TextField).first, 'falsch-falsch-falsch');
+      await tester.pump();
+      expect(find.text(textFuer('en', 'unlockFailed')), findsNothing);
+      await tester.tap(find.text(textFuer('en', 'unlock').toUpperCase()));
+      await bisDa(tester, find.text(textFuer('en', 'unlockFailed')));
+      expect(angesagt(''), findsOneWidget);
+      expect(tester.getSemantics(find.text(textFuer('en', 'unlockFailed'))),
+          isSemantics(isLiveRegion: true, label: textFuer('en', 'unlockFailed')));
+    }
+    await tester.tap(find.byKey(const ValueKey('sperre-anders')));
+    await warte(tester);
+    await tester.enterText(find.byType(TextField).first, 'abandon abandon');
+    await tester.pump();
+    await tester.tap(find.text(textFuer('en', 'n_sperre.woerterKnopf').toUpperCase()));
+    await warte(tester);
+    final knoten = tester.getSemantics(angesagt(''));
+    expect(knoten, isSemantics(isLiveRegion: true));
+    expect(find.text(knoten.label), findsOneWidget, reason: 'nichts, was nicht dasteht');
+    griff.dispose();
   });
 
   testWidgets('FALSCHE STICK-PIN: ES WIRD NEU GEFRAGT, NIE STILL NOCHMAL GESCHICKT', (tester) async {
@@ -326,6 +361,7 @@ void main() {
     // Das Wandern bleibt an: es auszuschalten holt das Thema inzwischen schon
     // von allein zurueck (n_dialoge_klein_test.dart).
     await zuDenEinstellungen(tester);
+    await oeffneGruppe(tester, 'aussehen');
     await tester.ensureVisible(find.byKey(const ValueKey('thema-$gespeichert')));
     await tester.tap(find.byKey(const ValueKey('thema-$gespeichert')));
     for (var i = 0; i < 14; i++) {
@@ -365,6 +401,7 @@ void main() {
     await starte(tester);
     await tester.runAsync(() => st.fuegeBiometrieHinzu());
     await zuDenEinstellungen(tester);
+    await oeffneGruppe(tester, 'notfall');
     await tester.ensureVisible(find.text('Panic word'));
     await tester.tap(find.text('Panic word'));
     await bisDa(tester, find.byKey(const ValueKey('panik-eins')));
@@ -394,6 +431,7 @@ void main() {
     await starte(tester);
     await tester.runAsync(() => st.fuegePasswortHinzu(echtes));
     await zuDenEinstellungen(tester);
+    await oeffneGruppe(tester, 'notfall');
     expect(find.text('No code word set. Trusted contacts can only use /wipe.'), findsOneWidget);
 
     Future<void> gibEin() async {

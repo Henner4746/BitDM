@@ -276,10 +276,10 @@ void main() {
   });
 
   group('Kamera', () {
-    test('NUR IN DER ANDROID-APP', () {
+    test('NUR IN DER ANDROID-APP UND AUF DEM IPHONE', () {
       for (final pl in TargetPlatform.values) {
         expect(kameraFotoMoeglich(imBrowser: false, plattform: pl),
-            pl == TargetPlatform.android,
+            pl == TargetPlatform.android || pl == TargetPlatform.iOS,
             reason: pl.name);
         expect(kameraFotoMoeglich(imBrowser: true, plattform: pl), isFalse,
             reason: 'im Browser (${pl.name}) gibt es den Anhang-Weg nicht');
@@ -291,12 +291,16 @@ void main() {
         ..createSync();
       File f(String n) =>
           File('${d.path}${Platform.pathSeparator}$n')..writeAsBytesSync([1, 2, 3]);
-      final weg = [f('CAP123456.jpg'), f('CAP-98765.jpg')];
+      final weg = [
+        f('CAP123456.jpg'), f('CAP-98765.jpg'),
+        // So heissen sie auf dem iPhone.
+        f('CAP_0F8FAD5B-D9CB-469F-A165-70867728950E.jpg'),
+      ];
       final bleibt = [
         f('CAP.jpg'), f('CAP12.png'), f('bild-ab12.jpg'), f('anhang-d0.bin'),
         f('bitdm-rein-1-bild-0001.jpg'),
       ];
-      expect(await raeumeKameraResteAuf(d), 2);
+      expect(await raeumeKameraResteAuf(d), 3);
       for (final x in weg) {
         expect(x.existsSync(), isFalse, reason: x.path);
       }

@@ -35,6 +35,8 @@ import 'n_sperre.dart';
 import 'n_liste.dart';
 import 'n_meldungen.dart';
 import 'n_dialoge.dart';
+import 'n_apple.dart';
+import 'n_glas.dart';
 import 'n_pcstart.dart';
 import 'n_einladen.dart';
 import 'n_verlauf.dart';
@@ -45,6 +47,7 @@ import 'n_geraete.dart';
 import 'n_gruppen.dart';
 import 'n_zustellung.dart';
 import 'n_browser.dart';
+import 'n_einst.dart';
 import 'n_rest.dart';
 import 'n_notfall.dart';
 import 'n_vorlesen.dart';
@@ -52,6 +55,8 @@ import 'n_lesbar.dart';
 import 'n_bedienung.dart';
 import 'n_leitung.dart';
 import 'n_wallet.dart';
+import 'n_weiter.dart';
+import 'n_update.dart';
 
 const List<Map<String, Map<String, String>>> zusatzTexte = [
   texteLeereChatliste,
@@ -88,6 +93,8 @@ const List<Map<String, Map<String, String>>> zusatzTexte = [
   texteMeldungen,
   texteNDialoge,
   texteNPcstart,
+  texteNApple,
+  texteNGlas,
   texteNEinladen,
   texteNVerlauf,
   texteNAnhang,
@@ -97,6 +104,7 @@ const List<Map<String, Map<String, String>>> zusatzTexte = [
   texteNGruppen,
   texteZustellung,
   texteNBrowser,
+  texteNEinst,
   texteNRest,
   texteNNotfall,
   texteNVorlesen,
@@ -104,4 +112,6 @@ const List<Map<String, Map<String, String>>> zusatzTexte = [
   texteNBedienung,
   texteNLeitung,
   texteNWallet,
+  texteNWeiter,
+  texteNUpdate,
 ];

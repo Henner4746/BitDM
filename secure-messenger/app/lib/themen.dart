@@ -18,11 +18,14 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart' show Ticker;
 
+import 'core/glas.dart';
 import 'data.dart';
+import 'oberflaeche/apple_stil.dart';
 
 class Thema {
   const Thema({
@@ -35,6 +38,7 @@ class Thema {
     this.monoSchrift = 'Chivo Mono',
     this.textSchrift,
     this.chiffre = _base32,
+    this.apple,
   });
 
   final String id;
@@ -58,6 +62,10 @@ class Thema {
   /// Die Zeichen, aus denen der Schleier beim Wechsel zu diesem Thema besteht.
   final String chiffre;
 
+  /// Nur beim Thema "Liquid Glass": die Farben des Macs. Daran haengt, ob die
+  /// Oberflaeche sich baut wie ein Programm von Apple (oberflaeche/apple_stil.dart).
+  final AppleFarben? apple;
+
   String nameIn(String sprache) => name[sprache] ?? name['en']!;
 }
 
@@ -74,7 +82,14 @@ class Thema {
 /// `bitThema`. Ein neues Zeichen ohne Glyphe meldet
 /// test/oberflaeche/schriftzeichen_test.dart, geschnitten wird mit
 /// tool/schrift/untermenge.py.
-const symbolSchriften = <String>['BitDM Symbole', 'BitDM Mathe'];
+///
+/// NUR UNTER LINUX kommt das ツ aus /shrug dazu: ohne japanische Schrift auf
+/// dem Rechner stand dort ein Kaestchen (F-007, 25.12.2026). Alle anderen
+/// Systeme haben es selbst und behalten ihr eigenes.
+List<String> get symbolSchriften =>
+    !kIsWeb && defaultTargetPlatform == TargetPlatform.linux
+        ? const ['BitDM Symbole', 'BitDM Mathe', 'BitDM Kana']
+        : const ['BitDM Symbole', 'BitDM Mathe'];
 
 /// Zeichen, fuer die die Flutter-Engine im Browser alle Stuecke der bunten
 /// Emoji-Schrift holt, bis auf die Flaggen: je eines, das nur in Stueck 1 bis
@@ -178,8 +193,11 @@ List<Color> _avatarAusSchema(ColorScheme s) => [
     ];
 
 /// Alle Themen. [systemAkzent] faerbt die beiden Material-Themen ein
-/// (Material You); ohne ihn nehmen sie die Grundfarbe von Material 3.
-List<Thema> bauThemen({Color? systemAkzent}) {
+/// (Material You); ohne ihn nehmen sie die Grundfarbe von Material 3. [glas] ist der
+/// Stand des Macs: gibt es dort das Material, kommt am Ende "Liquid Glass" dazu.
+/// [hoherKontrast] geht nur dieses an; alle anderen hebt [lesbarePalette] an.
+List<Thema> bauThemen(
+    {Color? systemAkzent, GlasStand glas = const GlasStand(), bool hoherKontrast = false}) {
   final grund = systemAkzent ?? materialGrundfarbe;
   final mDunkel = ColorScheme.fromSeed(seedColor: grund, brightness: Brightness.dark);
   final mHell = ColorScheme.fromSeed(seedColor: grund);
@@ -371,13 +389,16 @@ List<Thema> bauThemen({Color? systemAkzent}) {
       dunkel: true,
       chiffre: _wellen,
     ),
+    ?liquidGlassThema(glas, hoch: hoherKontrast),
   ];
 }
 
 /// Die Themen, durch die das Wandern zieht: nur die dunklen. Mitten in der
 /// Nacht von allein auf Papierweiss zu gleiten waere kein Effekt, sondern ein
-/// Blendangriff.
-List<Thema> wanderKreis(List<Thema> alle) => alle.where((t) => t.dunkel).toList();
+/// Blendangriff. Und nicht "Liquid Glass": das ist ein anderes Programmfenster, keine
+/// andere Farbe.
+List<Thema> wanderKreis(List<Thema> alle) =>
+    alle.where((t) => t.dunkel && t.apple == null).toList();
 
 // ═════════════════════════════════════════════════════════ Der Schleier
 
@@ -546,13 +567,20 @@ class EntschluesselnderText extends StatefulWidget {
     required this.seit,
     required this.chiffre,
     required this.fertig,
+    this.inGroesse = false,
   });
 
   final String text;
   final TextStyle stil;
   final DateTime seit;
+
+  /// Leer: die gewoehnlichen Zeichen.
   final String chiffre;
   final Widget fertig;
+
+  /// Von Anfang an so gross wie [fertig]. Eine Blase, die sich nach ihrem Text richtet,
+  /// zitterte sonst mit jedem Zeichen.
+  final bool inGroesse;
 
   /// Wie lange das Entschluesseln dauert — mit der Laenge etwas laenger,
   /// aber nie so lang, dass man auf eine Nachricht warten muss.
@@ -597,7 +625,8 @@ class _EntschluesselnderTextState extends State<EntschluesselnderText>
   @override
   Widget build(BuildContext context) {
     final f = _fortschritt;
-    if (f >= 1 || widget.chiffre.isEmpty) return widget.fertig;
+    if (f >= 1) return widget.fertig;
+    final chiffre = widget.chiffre.isEmpty ? _base32 : widget.chiffre;
     final takt = DateTime.now().millisecondsSinceEpoch ~/ 55;
     final zeichen = widget.text.characters.toList();
     final aus = StringBuffer();
@@ -606,14 +635,20 @@ class _EntschluesselnderTextState extends State<EntschluesselnderText>
       if (z.trim().isEmpty || f >= (k + 1) / zeichen.length) {
         aus.write(z);
       } else {
-        aus.write(widget.chiffre[(_SchleierMaler._zufall(k, takt, 3) * widget.chiffre.length).floor() %
-            widget.chiffre.length]);
+        aus.write(chiffre[(_SchleierMaler._zufall(k, takt, 3) * chiffre.length).floor() %
+            chiffre.length]);
       }
     }
+    final salat = Text(aus.toString(), style: widget.stil);
     return Semantics(
       label: widget.text,
       excludeSemantics: true,
-      child: Text(aus.toString(), style: widget.stil),
+      child: !widget.inGroesse
+          ? salat
+          : Stack(children: [
+              Visibility.maintain(visible: false, child: widget.fertig),
+              Positioned.fill(child: ClipRect(child: salat)),
+            ]),
     );
   }
 }

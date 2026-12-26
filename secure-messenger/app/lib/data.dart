@@ -140,6 +140,7 @@ const Map<String, Map<String, String>> strings = {
     'restoreHint': 'word1 word2 word3 …',
     'restoreDo': 'Restore',
     'restoreCount': 'That is {n} words, it needs {soll}.',
+    'restoreCountOne': 'That is one word, it needs {soll}.',
     'restoreUnknownWord': 'One word is not in the list; it is marked above. Most likely a typo.',
     'restoreChecksum': 'Every word is valid on its own, but together they do not add up. Usually two words swapped, or one is a different word from the same list. Check the order.',
     'restoreNote': 'What comes back: your identity and your address. People can reach you again. Contacts and groups follow if another of your devices confirms this one. What does NOT come back on its own: your messages. They were stored only on the old phone, encrypted, and no server ever had a copy. Only a backup you made yourself brings them back. That is not a shortcoming; it is why nobody else could read them either.',
@@ -217,7 +218,7 @@ const Map<String, Map<String, String>> strings = {
     'geraeteFehler': 'That did not work. Check the connection and try again.',
     'geraeteWoerterHinweis': 'Anyone who knows your 12 words can sign out all your devices and take over. If that has happened (say the phone was stolen unlocked, or the words were lying around), only a new identity helps.',
     'beitrittTitel': 'This device is not confirmed yet',
-    'beitrittText': 'Your identity is already in use on another device. There, open Settings › Devices › Add device, and enter the code here.',
+    'beitrittText': 'Your identity is already in use on another device. There, open Settings › Identity & devices › Devices › Add device, and enter the code here.',
     'beitrittCode': 'Code from the other device',
     'beitrittSenden': 'Confirm',
     'beitrittWartet': 'Waiting for the other device …',
@@ -249,14 +250,14 @@ const Map<String, Map<String, String>> strings = {
     'addFoot': 'No messages are transmitted before confirmation. A contact can be removed unilaterally at any time.',
     'chats': 'Chats', 'connOnline': 'connected', 'connConnecting': 'connecting', 'connOffline': 'offline', 'connError': 'no connection', 'connGeraeteVoll': 'too many devices', 'wantsChat': 'Wants to start an encrypted chat with you.', 'accept': 'Accept', 'decline': 'Decline',
     'encDetails': 'Encrypted · Details', 'message': 'Message', 'send': 'Send',
-    'encryption': 'Encryption', 'protocol': 'Protocol', 'sessionKey': 'Session key', 'selfDestruct': 'Disappearing messages',
+    'encryption': 'Encryption', 'protocol': 'Protocol', 'selfDestruct': 'Disappearing messages',
     'selfDestructSub': 'Optional, per device', 'readReceipts': 'Read receipts', 'readReceiptsSub': 'Default: on',
     'close': 'Close',
     'secureTitle': 'Secure this device', 'secureSub': 'Your identity is stored on this device. Without a way to prove it is you, BitDM opens without asking, and anyone who gets into this device can read your messages and take over your identity.',
     'secureSkipAsk': 'Continue without protection?',
-    'secureSkipBody': 'Without an app password or another unlock method, your keys lie in the keychain of this device and BitDM opens without asking. Anyone who can use this device, or who copies its files together with the keychain, can read every message and use your identity. You can add an unlock method later under Settings › Access.',
+    'secureSkipBody': 'Without an app password or another unlock method, your keys lie in the keychain of this device and BitDM opens without asking. Anyone who can use this device, or who copies its files together with the keychain, can read every message and use your identity. You can add an unlock method later under Settings › App lock.',
     'secureSkipBack': 'Back', 'secureSkipYes': 'Continue without',
-    'secureFoot': 'You can add or remove unlock methods later under Settings › Access.', 'secureSkip': 'Skip for now', 'secureDone': 'Continue',
+    'secureFoot': 'You can add or remove unlock methods later under Settings › App lock.', 'secureSkip': 'Skip for now', 'secureDone': 'Continue',
     'access': 'Access', 'on2': 'Active', 'offMethod': 'Not set up', 'add': 'Set up', 'remove': 'Remove',
     'bio': 'Biometrics', 'bioSub': 'Fingerprint or face unlock on this device',
 
@@ -296,7 +297,7 @@ const Map<String, Map<String, String>> strings = {
     'pushStep3': 'Check that UnifiedPush is on',
     'pushStep3Sub': 'In ntfy: Settings → Advanced → "Enable UnifiedPush". Normally already on. Just make sure.',
     'pushStep4': 'Come back and pick Push',
-    'pushStep4Sub': 'Here under Receiving. DO NOT press the + button in ntfy: that is for topics you add by hand. BitDM registers itself; a subscription starting with "up" then appears in ntfy on its own. Leave it alone.',
+    'pushStep4Sub': 'Here under Notifications & receiving. DO NOT press the + button in ntfy: that is for topics you add by hand. BitDM registers itself; a subscription starting with "up" then appears in ntfy on its own. Leave it alone.',
     'pushOrderWarning': 'The order matters. ntfy builds the push address from the server that is set AT THE MOMENT OF REGISTERING. Pick Push first and you get an address on ntfy.sh. BitDM rejects it, because the relay only accepts its own push server.',
     'pushOpenNtfy': 'Open ntfy',
     'pushNoNtfy': 'ntfy is not installed yet (step 1).',
@@ -350,15 +351,15 @@ const Map<String, Map<String, String>> strings = {
     'keyArt': 'Key picture', 'keyArtSelf': 'Drawn from your address. Your contacts see the same picture for your key.', 'keyArtPeer': 'Drawn from this contact\'s key. Their own settings show the same picture: a quick check, the safety number is the proof.',
     'cmd_timer': 'Disappearing messages here: 1h · 24h · 7d · off · std', 'cmd_verify': 'Show the safety number', 'cmd_poll': 'Create a poll', 'cmd_shrug': 'Append a shrug', 'cmdTimerBad': 'Try /timer 1h, 24h, 7d, off or std', 'cmdThemeBad': 'No theme by that name', 'cmdVerifyNone': 'Only a one-to-one chat has a safety number',
     'star': 'Star', 'unstar': 'Remove star', 'starEmpty': 'No starred messages yet. Long-press a message and choose Star. It stays on this device only.', 'filterAll': 'All', 'filterUnread': 'Unread', 'filterGroups': 'Groups', 'filterStarred': 'Starred',
-    'quietHours': 'Quiet hours', 'quietHoursSub': 'No notifications in this window; pinned chats still come through. Messages arrive either way.', 'quietFrom': 'From', 'quietTo': 'Until',
-    'trustTitle': 'Trusted contacts', 'trustSub': 'Split your 12 words into parts for friends. A few of them together restore your identity; one alone reveals nothing.', 'trustCreate': 'Create parts', 'trustHow': 'How many parts are needed to restore, and how many are there? 3 / 5 means: you hand out five, any three are enough.', 'trustSheetTitle': 'Any {k} of these {n} parts restore your identity', 'trustWarn': 'Give each part to a different person. Nobody may hold {k} parts. Together they are your identity.', 'trustPart': 'PART', 'trustSend': 'Send to…', 'trustMsg': 'This is a recovery part for my BitDM identity. Please keep this message and do not forward it. Only send it back if I ask you in person.', 'trustSent': 'Part sent', 'trustNoContacts': 'No contacts yet', 'restoreParts': 'Instead of the words you can paste the parts from your trusted contacts, all into this field.', 'restorePartsBad': 'The parts do not fit together:',
+    'quietHours': 'Quiet hours', 'quietHoursSub': 'BitDM stays silent during this time, except for pinned chats. Messages arrive either way.', 'quietFrom': 'From', 'quietTo': 'Until',
+    'trustTitle': 'Trusted contacts', 'trustSub': 'Split your 12 words into parts for friends. A few of them together restore your identity; one alone reveals nothing.', 'trustCreate': 'Create parts', 'trustHow': 'How many parts are needed to restore, and how many are there? 3 / 5 means: you hand out five, any three are enough.', 'trustSheetTitle': 'Any {k} of these {n} parts restore your identity', 'trustWarn': 'Give each part to a different person. Nobody may hold {k} parts. Together they are your identity.', 'trustPart': 'PART', 'trustSend': 'Send to…', 'trustMsg': 'This is a recovery part for my BitDM identity. Please keep this message and do not forward it. Only send it back if I ask you in person.', 'trustSent': 'Part sent', 'trustNoContacts': 'No contacts yet', 'restoreParts': 'Instead of the words you can paste the parts from your trusted contacts, all into this field.',
     'attachOnce': 'Photo, view once', 'onceTag': 'View once', 'onceSent': 'sent', 'onceView': 'View', 'oncePlay': 'Play', 'onceViewed': 'Viewed, gone', 'onceOnlyImages': 'View once works with photos (and voice messages via 1× while recording).', 'onceToggle': 'Send as view once', 'imageUnreadable': 'This image cannot be shown here.',
     'listCreate': 'New distribution list', 'listName': 'List name', 'listTag': 'LIST', 'listExplain': 'One message, sent separately to each person. Nobody sees who else got it; it arrives as a normal one-to-one message.', 'listDelete': 'Delete list', 'listSent': 'Sent to {n}', 'listInvalid': 'A name and at least one contact.',
     'backupFilesAsk': 'Include the downloaded attachments themselves? Up to 100 MB fit, smallest first; view-once media never. Without them the backup stays small, and attachments can be fetched again only while they are still in the relay store (14 days).', 'backupNoFiles': 'Without files', 'backupWithFiles': 'With files',
     'msgInfo': 'Delivered to', 'msgInfoSub': 'Two ticks: arrived on that member\'s device. The message shows two ticks once every member has it.',
-    'torTitle': 'Connect via Tor', 'torSub': 'Everything to the relay and the attachment store goes through Orbot (SOCKS5 on 127.0.0.1:{port}). The relay is reached as an onion service, so neither it nor a Tor exit sees your IP address. Orbot must be running; nearby mode is not affected.',
+    'torTitle': 'Connect via Tor', 'torSub': 'Hides your IP address, even from the BitDM server. The Orbot app has to be running for this (port {port}). Bluetooth does not go through Tor.',
     'wipeTitle': 'Remote wipe by trusted contacts', 'wipeSub': 'If your phone is lost or seized, several trusted contacts together can have it wiped, as long as BitDM on it is unlocked.', 'wipeSetup': 'Set up', 'wipeOn': 'On ({k} of {n} contacts)', 'wipeExplain': 'How it works:\n• Only the contacts you tick can trigger it, nobody else.\n• At least as many different ones as you choose (k of n) must ask within 24 hours.\n• Then a 10-minute countdown runs with a notification. You can cancel it in the app, only with your unlock.\n• After that, everything on this device is deleted: identity, contacts, messages, attachments. Your 12 words still restore the identity on another device.\n• Your trusted contacts ask either with the /wipe command or by writing your code word to you. Tell them the code word yourself, in person.', 'wipeEnable': 'Allow remote wipe', 'wipeThreshold': 'How many must ask', 'wipeTooFew': 'Pick at least {k} contacts.', 'wipeAskTitle': 'Ask for a remote wipe?', 'wipeAskText': 'This asks {id} to wipe their phone. It only happens if they made you a trusted contact and enough others ask too. Only do this if they asked you to.', 'wipeSend': 'Send request', 'wipeSent': 'Wipe request sent', 'wipeBanner': 'Remote wipe in {m} min, requested by your trusted contacts.', 'wipeCancelled': 'Remote wipe cancelled', 'wipeNotify': 'BitDM needs your attention.', 'cmd_wipe': 'Ask this contact\'s phone to wipe itself (trusted contacts only)',
-    'coverTitle': 'Cover traffic', 'coverSub': 'While connected, send frames at random times that look like messages from the outside. Hides when you really write from anyone watching the network (not from the relay). Costs a little data.',
+    'coverTitle': 'Cover traffic', 'coverSub': 'Sends empty packets at random times. Anyone watching your connection can then not tell when you really write; the server still can. Costs a little data.',
     'notesEmpty': 'Nothing noted yet',
     'themeDrift': 'Drifting themes', 'themeDriftSub': 'The dark themes slowly re-key into one another.',
     'decryptFx': 'Decrypt effect', 'decryptFxSub': 'New messages resolve out of scrambled text.',
@@ -381,10 +382,10 @@ const Map<String, Map<String, String>> strings = {
     'attachQuota': "Today's limit is used up. Attachments are capped at 25 GB per day.",
     'attachBroken': "That file did not come through intact. Ask the sender to send it again.",
     'attachNet': 'That did not go through. Check the connection and try again.',
-    'attachWeb': 'Files do not work in the browser; that needs the app.',
+    'attachWeb': 'That does not work in the browser; it needs the app.',
     'attachNoPicker': 'There is no file picker on this system; that needs the app for Android, Windows or Linux.',
     'webOnboard': 'In the browser, messages only arrive while the tab is open. '
-        'Files, voice messages and nearby radio are app-only.',
+        'Voice messages and nearby radio are app-only.',
     'webVolatile': 'Without an app password your identity is gone as soon as you '
         'reload the page or close the tab.',
     'attachBusy': 'One file at a time. Wait for the current one.',
@@ -461,7 +462,9 @@ const Map<String, Map<String, String>> strings = {
     'nearStep4Body': 'BitDM asks once for the Bluetooth permission and never for '
         'your location: its scan is declared as not locating you, which is why '
         'nearby needs Android 12. Both phones also need Bluetooth 5; an older '
-        'one cannot take part.',
+        'one cannot take part. And both need a BitDM newer than 2.3.1: older '
+        'and newer versions do not see each other over Bluetooth. Until both '
+        'are updated, messages wait or take the server.',
     'nearStep5': 'Do not expect attachments',
     'nearStep5Body': 'They need the storage server. With the switch on they are '
         'refused straight away, with a message that says so.',
@@ -523,7 +526,7 @@ const Map<String, Map<String, String>> strings = {
     'removeDo': 'REMOVE',
     'nearbyUse': 'Use Bluetooth',
     'nearbyUseSub':
-        'Reach contacts in range directly when the relay cannot be reached.',
+        'Reaches contacts close by directly when the server cannot be reached.',
     'nearbyTooOld': 'Needs Android 12. Below that, Android counts a Bluetooth '
         'scan as locating you and demands location access, and that is one '
         'permission BitDM will not ask for.',
@@ -545,6 +548,18 @@ const Map<String, Map<String, String>> strings = {
     'nearbyCost': 'Costs battery. Anyone in range can tell that some device is '
         'broadcasting, but only people you have as contacts can tell it is you.',
     'nearbyNeedsBoth': 'Also switch on “Use Bluetooth” above, or messages just wait.',
+    // ---- Fuer andere weiterreichen ----
+    // KEINE REICHWEITE UND KEINE ZUSAGE, dass etwas ankommt: ob ein passendes
+    // Handy vorbeikommt, weiss niemand.
+    'nearOthers': 'Pass on for others',
+    'nearOthersSub': 'Your phone carries sealed messages for other BitDM users '
+        'and hands them on over Bluetooth. In return, others carry yours when '
+        'there is no connection.',
+    'nearOthersCost': 'Costs battery and up to 5 MB. You cannot see what you '
+        'carry, from whom or for whom, and neither can whoever carries yours. '
+        'Whether a message gets there depends on who happens to come by; it still goes '
+        'out the normal way once there is a connection. The person you write to '
+        'needs this switch on as well.',
 
     // ---- Das Zeichen an einer Nachricht ----
     // Die EINZIGE Stelle, an der die Naehe sichtbar wird. Es gibt bewusst
@@ -705,7 +720,7 @@ const Map<String, Map<String, String>> strings = {
     'walletWoerterFalsch': 'These are not 12 valid words.',
     'walletIdentitaetsWoerter': 'These are the words of your BitDM identity. Never use them for money; create a new wallet instead.',
     'walletWordsTitle': 'Write down these 12 words',
-    'walletWordsText': 'They are your money. Whoever has them can spend it, and without them it is lost if this device is gone. "Delete everything" and the panic password also delete the wallet. They are NOT your BitDM words.',
+    'walletWordsText': 'They are your money. Whoever has them can spend it, and without them it is lost if this device is gone. "Delete everything" and the panic word also delete the wallet. They are NOT your BitDM words.',
     'walletWordsDone': 'I wrote them down',
     'walletBalance': 'Balance',
     'walletPending': 'pending',
@@ -738,6 +753,7 @@ const Map<String, Map<String, String>> strings = {
     'restoreHint': 'wort1 wort2 wort3 …',
     'restoreDo': 'Wiederherstellen',
     'restoreCount': 'Das sind {n} Wörter, es braucht {soll}.',
+    'restoreCountOne': 'Das ist ein Wort, es braucht {soll}.',
     'restoreUnknownWord': 'Ein Wort steht nicht in der Liste; es ist oben markiert. Meistens ein Tippfehler.',
     'restoreChecksum': 'Jedes Wort für sich ist gültig, zusammen ergeben sie aber nichts. Meist sind zwei vertauscht, oder eines ist ein anderes Wort aus derselben Liste. Prüfe die Reihenfolge.',
     'restoreNote': 'Was zurückkommt: deine Identität und deine Adresse. Man kann dich wieder erreichen. Kontakte und Gruppen kommen mit, wenn ein anderes deiner Geräte dieses hier bestätigt. Was NICHT von selbst zurückkommt: deine Nachrichten. Die lagen nur auf dem alten Telefon, verschlüsselt, und kein Server hatte je eine Kopie. Zurück holt sie nur eine Sicherung, die du selbst gemacht hast. Das ist kein Mangel, sondern der Grund, warum sie auch sonst niemand lesen konnte.',
@@ -814,7 +830,7 @@ const Map<String, Map<String, String>> strings = {
     'geraeteFehler': 'Das hat nicht geklappt. Verbindung prüfen und noch einmal versuchen.',
     'geraeteWoerterHinweis': 'Wer deine 12 Wörter kennt, kann alle deine Geräte abmelden und selbst übernehmen. Ist das passiert (etwa weil das Telefon entsperrt gestohlen wurde oder die Wörter herumlagen), hilft nur eine neue Identität.',
     'beitrittTitel': 'Dieses Gerät ist noch nicht bestätigt',
-    'beitrittText': 'Deine Identität ist schon auf einem anderen Gerät angemeldet. Öffne dort Einstellungen › Geräte › Gerät hinzufügen und gib den Code hier ein.',
+    'beitrittText': 'Deine Identität ist schon auf einem anderen Gerät angemeldet. Öffne dort Einstellungen › Identität & Geräte › Geräte › Gerät hinzufügen und gib den Code hier ein.',
     'beitrittCode': 'Code vom anderen Gerät',
     'beitrittSenden': 'Bestätigen lassen',
     'beitrittWartet': 'Warte auf das andere Gerät …',
@@ -841,14 +857,14 @@ const Map<String, Map<String, String>> strings = {
     'addFoot': 'Vor der Bestätigung werden keine Nachrichten übertragen. Ein Kontakt kann jederzeit einseitig entfernt werden.',
     'chats': 'Chats', 'connOnline': 'verbunden', 'connConnecting': 'verbindet', 'connOffline': 'offline', 'connError': 'getrennt', 'connGeraeteVoll': 'zu viele Geräte', 'wantsChat': 'Möchte einen verschlüsselten Chat mit dir beginnen.', 'accept': 'Annehmen', 'decline': 'Ablehnen',
     'encDetails': 'Verschlüsselt · Details', 'message': 'Nachricht', 'send': 'Senden',
-    'encryption': 'Verschlüsselung', 'protocol': 'Protokoll', 'sessionKey': 'Sitzungsschlüssel', 'selfDestruct': 'Selbstlöschende Nachrichten',
+    'encryption': 'Verschlüsselung', 'protocol': 'Protokoll', 'selfDestruct': 'Selbstlöschende Nachrichten',
     'selfDestructSub': 'Optional, pro Gerät', 'readReceipts': 'Lesebestätigungen', 'readReceiptsSub': 'Standard: an',
     'close': 'Schließen',
     'secureTitle': 'Gerät absichern', 'secureSub': 'Deine Identität liegt auf diesem Gerät. Ohne Nachweis öffnet BitDM ohne Rückfrage, und wer an dieses Gerät kommt, kann deine Nachrichten lesen und deine Identität übernehmen.',
     'secureSkipAsk': 'Ohne Schutz weiter?',
-    'secureSkipBody': 'Ohne App-Passwort oder andere Entsperr-Methode liegen deine Schlüssel im Schlüsselbund dieses Geräts, und BitDM öffnet ohne Rückfrage. Wer dieses Gerät benutzen kann oder seine Dateien samt Schlüsselbund kopiert, liest jede Nachricht und kann deine Identität benutzen. Eine Entsperr-Methode kannst du später unter Einstellungen › Zugriff hinzufügen.',
+    'secureSkipBody': 'Ohne App-Passwort oder andere Entsperr-Methode liegen deine Schlüssel im Schlüsselbund dieses Geräts, und BitDM öffnet ohne Rückfrage. Wer dieses Gerät benutzen kann oder seine Dateien samt Schlüsselbund kopiert, liest jede Nachricht und kann deine Identität benutzen. Eine Entsperr-Methode kannst du später unter Einstellungen › App-Sperre hinzufügen.',
     'secureSkipBack': 'Zurück', 'secureSkipYes': 'Ohne Schutz weiter',
-    'secureFoot': 'Entsperr-Methoden lassen sich später unter Einstellungen › Zugriff ergänzen oder entfernen.', 'secureSkip': 'Später', 'secureDone': 'Weiter',
+    'secureFoot': 'Entsperr-Methoden lassen sich später unter Einstellungen › App-Sperre ergänzen oder entfernen.', 'secureSkip': 'Später', 'secureDone': 'Weiter',
     'access': 'Zugriff', 'on2': 'Aktiv', 'offMethod': 'Nicht eingerichtet', 'add': 'Einrichten', 'remove': 'Entfernen',
     'bio': 'Biometrie', 'bioSub': 'Fingerabdruck oder Gesichtsentsperrung dieses Geräts',
 
@@ -868,7 +884,7 @@ const Map<String, Map<String, String>> strings = {
     'receiving': 'Empfang',
     'bgReceive': 'Im Hintergrund empfangen',
     'bgReceiveSub': 'Ob Nachrichten ankommen, während die App zu ist',
-    'bgOff': 'Aus', 'bgLive': 'Ständig', 'bg15': '15 Min.', 'bg60': '1 Std.', 'bg240': '4 Std.', 'bgPush': 'Anstoß',
+    'bgOff': 'Aus', 'bgLive': 'Ständig', 'bg15': '15 Min.', 'bg60': '1 Std.', 'bg240': '4 Std.', 'bgPush': 'Push',
     'bgOffNote': 'Nachrichten kommen an, wenn du die App öffnest. Nichts läuft im Hintergrund, nichts kostet Akku, keine dauerhafte Benachrichtigung. Reicht, wenn du ohnehin regelmäßig reinschaust. Verloren geht nichts, der Relay hält Nachrichten 14 Tage.',
     'bgPushNote': 'Lohnt sich nur, wenn du OHNEHIN eine Push-App für andere Apps nutzt (Element, Tusky, FluffyChat). Dann ist BitDM gratis dabei; die Verbindung steht sowieso. Nur für BitDM die ntfy-App zu installieren bringt wenig: dann hält eben eine andere App die Verbindung. Nicht Google, so oder so: der Anstoß läuft über push.bitdm.net, denselben Betreiber wie der Relay.',
     'bgLiveNote': 'Ständig verbunden: Nachrichten kommen in dem Moment an, in dem sie gesendet werden. Kostet am meisten Akku, aber deutlich weniger, als es klingt: eine ruhende Verbindung sind ein paar Pakete pro Stunde. Nimm das, wenn dich Leute wirklich über BitDM erreichen.',
@@ -879,7 +895,7 @@ const Map<String, Map<String, String>> strings = {
     'bgUntilLock': 'Im Hintergrund empfängt BitDM, bis die Sperrfrist um ist. Bis dahin kommen Nachrichten sofort an. Danach ist es gesperrt und holt sie nach dem Entsperren. Die ganze Zeit geht es nur mit „Wieder sperren nach: Nie“.',
     'bgNotifTitle': 'BitDM',
     'bgNotifText': 'Empfangsbereit',
-    'pushGuideTitle': 'Anstoß einrichten',
+    'pushGuideTitle': 'Push einrichten',
     'pushGuideLink': 'Anleitung nochmal zeigen',
     'pushStep1': 'ntfy installieren',
     'pushStep1Sub': 'Kostenlos und quelloffen. Beide Läden gehen (F-Droid, wenn du Google meiden willst).',
@@ -887,9 +903,9 @@ const Map<String, Map<String, String>> strings = {
     'pushStep2Sub': 'ntfy öffnen → Einstellungen → Allgemein → „Standardserver“. Was dort steht löschen und diese Adresse eintragen:',
     'pushStep3': 'Prüfen, dass UnifiedPush an ist',
     'pushStep3Sub': 'In ntfy: Einstellungen → Erweitert → „UnifiedPush aktivieren“. Ist normalerweise schon an, nur zur Sicherheit.',
-    'pushStep4': 'Zurückkommen und Anstoß wählen',
-    'pushStep4Sub': 'Hier unter Empfang. NICHT das + in ntfy drücken; das ist für Themen, die du von Hand abonnierst. BitDM meldet sich selbst an; danach erscheint in ntfy von allein ein Abo, das mit „up“ anfängt. Nicht anfassen.',
-    'pushOrderWarning': 'Die Reihenfolge zählt. ntfy baut die Anstoß-Adresse aus dem Server, der IM MOMENT DES ANMELDENS eingestellt ist. Wer erst hier Anstoß wählt, bekommt eine Adresse auf ntfy.sh. BitDM lehnt sie ab, weil der Relay nur den eigenen Push-Server annimmt.',
+    'pushStep4': 'Zurückkommen und Push wählen',
+    'pushStep4Sub': 'Hier unter Meldungen & Empfang. NICHT das + in ntfy drücken; das ist für Themen, die du von Hand abonnierst. BitDM meldet sich selbst an; danach erscheint in ntfy von allein ein Abo, das mit „up“ anfängt. Nicht anfassen.',
+    'pushOrderWarning': 'Die Reihenfolge zählt. ntfy baut die Push-Adresse aus dem Server, der IM MOMENT DES ANMELDENS eingestellt ist. Wer erst hier Push wählt, bekommt eine Adresse auf ntfy.sh. BitDM lehnt sie ab, weil der Relay nur den eigenen Push-Server annimmt.',
     'pushOpenNtfy': 'ntfy öffnen',
     'pushNoNtfy': 'ntfy ist noch nicht installiert (Schritt 1).',
     'pushFailed': 'Die Push-App hat abgelehnt. Öffne ntfy einmal und versuche es erneut.',
@@ -942,15 +958,15 @@ const Map<String, Map<String, String>> strings = {
     'keyArt': 'Schlüsselbild', 'keyArtSelf': 'Aus deiner Adresse gezeichnet. Deine Kontakte sehen für deinen Schlüssel dasselbe Bild.', 'keyArtPeer': 'Aus dem Schlüssel dieses Kontakts gezeichnet. Seine Einstellungen zeigen dasselbe Bild: ein schneller Abgleich, der Beweis ist die Prüfnummer.',
     'cmd_timer': 'Selbstlöschen hier: 1h · 24h · 7d · aus · std', 'cmd_verify': 'Prüfnummer zeigen', 'cmd_poll': 'Umfrage anlegen', 'cmd_shrug': 'Schulterzucken anhängen', 'cmdTimerBad': 'Zum Beispiel /timer 1h, 24h, 7d, aus oder std', 'cmdThemeBad': 'Kein Thema mit diesem Namen', 'cmdVerifyNone': 'Nur ein Einzelchat hat eine Prüfnummer',
     'star': 'Markieren', 'unstar': 'Markierung entfernen', 'starEmpty': 'Noch nichts markiert. Nachricht lange drücken und Markieren wählen. Das bleibt nur auf diesem Gerät.', 'filterAll': 'Alle', 'filterUnread': 'Ungelesen', 'filterGroups': 'Gruppen', 'filterStarred': 'Markiert',
-    'quietHours': 'Ruhezeiten', 'quietHoursSub': 'In diesem Fenster keine Benachrichtigungen; angeheftete Chats kommen trotzdem durch. Ankommen tut alles.', 'quietFrom': 'Von', 'quietTo': 'Bis',
-    'trustTitle': 'Vertrauenskontakte', 'trustSub': 'Teile deine 12 Wörter in Stücke für Freunde. Einige zusammen stellen deine Identität wieder her; eines allein verrät nichts.', 'trustCreate': 'Teile erzeugen', 'trustHow': 'Wie viele Teile braucht es zum Wiederherstellen, und wie viele gibt es? 3 / 5 heißt: Du verteilst fünf, drei davon genügen.', 'trustSheetTitle': 'Je {k} dieser {n} Teile stellen deine Identität wieder her', 'trustWarn': 'Gib jeden Teil einer anderen Person. Niemand darf {k} Teile haben. Zusammen sind sie deine Identität.', 'trustPart': 'TEIL', 'trustSend': 'Senden an…', 'trustMsg': 'Das ist ein Wiederherstellungsteil für meine BitDM-Identität. Bitte diese Nachricht aufheben und nicht weiterleiten. Nur zurückschicken, wenn ich dich persönlich darum bitte.', 'trustSent': 'Teil gesendet', 'trustNoContacts': 'Noch keine Kontakte', 'restoreParts': 'Statt der Wörter gehen auch die Teile deiner Vertrauenskontakte, alle in dieses Feld.', 'restorePartsBad': 'Die Teile passen nicht zusammen:',
+    'quietHours': 'Ruhezeiten', 'quietHoursSub': 'In dieser Zeit meldet sich BitDM nicht, außer bei angehefteten Chats. Ankommen tut alles.', 'quietFrom': 'Von', 'quietTo': 'Bis',
+    'trustTitle': 'Vertrauenskontakte', 'trustSub': 'Teile deine 12 Wörter in Stücke für Freunde. Einige zusammen stellen deine Identität wieder her; eines allein verrät nichts.', 'trustCreate': 'Teile erzeugen', 'trustHow': 'Wie viele Teile braucht es zum Wiederherstellen, und wie viele gibt es? 3 / 5 heißt: Du verteilst fünf, drei davon genügen.', 'trustSheetTitle': 'Je {k} dieser {n} Teile stellen deine Identität wieder her', 'trustWarn': 'Gib jeden Teil einer anderen Person. Niemand darf {k} Teile haben. Zusammen sind sie deine Identität.', 'trustPart': 'TEIL', 'trustSend': 'Senden an…', 'trustMsg': 'Das ist ein Wiederherstellungsteil für meine BitDM-Identität. Bitte diese Nachricht aufheben und nicht weiterleiten. Nur zurückschicken, wenn ich dich persönlich darum bitte.', 'trustSent': 'Teil gesendet', 'trustNoContacts': 'Noch keine Kontakte', 'restoreParts': 'Statt der Wörter gehen auch die Teile deiner Vertrauenskontakte, alle in dieses Feld.',
     'attachOnce': 'Foto, einmal ansehen', 'onceTag': 'Einmal', 'onceSent': 'gesendet', 'onceView': 'Ansehen', 'oncePlay': 'Abspielen', 'onceViewed': 'Angesehen, weg', 'onceOnlyImages': 'Einmal-Ansicht geht mit Fotos (und Sprachnachrichten über 1× beim Aufnehmen).', 'onceToggle': 'Als Einmal-Ansicht senden', 'imageUnreadable': 'Dieses Bild lässt sich hier nicht zeigen.',
     'listCreate': 'Neue Verteilerliste', 'listName': 'Name der Liste', 'listTag': 'LISTE', 'listExplain': 'Eine Nachricht, einzeln an jede Person verschickt. Niemand sieht, wer sie noch bekam; sie kommt als gewöhnliche Nachricht im Einzelchat an.', 'listDelete': 'Liste löschen', 'listSent': 'An {n} geschickt', 'listInvalid': 'Ein Name und mindestens ein Kontakt.',
     'backupFilesAsk': 'Die geholten Anhänge selbst mitsichern? Bis 100 MB passen hinein, kleinste zuerst; Einmal-Ansichten nie. Ohne bleibt die Sicherung klein, und Anhänge lassen sich nur holen, solange sie noch im Zwischenlager liegen (14 Tage).', 'backupNoFiles': 'Ohne Dateien', 'backupWithFiles': 'Mit Dateien',
     'msgInfo': 'Zugestellt an', 'msgInfoSub': 'Zwei Haken: auf dem Gerät des Mitglieds angekommen. Die Nachricht zeigt zwei Haken, sobald alle sie haben.',
-    'torTitle': 'Über Tor verbinden', 'torSub': 'Alles zum Relay und ins Zwischenlager geht über Orbot (SOCKS5 auf 127.0.0.1:{port}). Der Relay wird als Onion-Dienst erreicht; weder er noch ein Tor-Ausgang sieht deine IP-Adresse. Orbot muss laufen; der Nahbereich ist davon nicht betroffen.',
+    'torTitle': 'Über Tor verbinden', 'torSub': 'Versteckt deine IP-Adresse, auch vor dem Server von BitDM. Dafür muss die App Orbot laufen (Port {port}). Bluetooth geht nicht über Tor.',
     'wipeTitle': 'Fernlöschung durch Vertrauenskontakte', 'wipeSub': 'Ist dein Telefon weg oder beschlagnahmt, können mehrere Vertrauenskontakte es gemeinsam löschen lassen, solange BitDM darauf entsperrt ist.', 'wipeSetup': 'Einrichten', 'wipeOn': 'An ({k} von {n} Kontakten)', 'wipeExplain': 'So funktioniert es:\n• Auslösen können nur die Kontakte, die du ankreuzt, niemand sonst.\n• Mindestens so viele verschiedene wie gewählt (k von n) müssen binnen 24 Stunden darum bitten.\n• Dann läuft ein Countdown von 10 Minuten mit Benachrichtigung. Abbrechen kannst du ihn in der App, nur mit deiner Entsperrung.\n• Danach wird alles auf diesem Gerät gelöscht: Identität, Kontakte, Nachrichten, Anhänge. Mit deinen 12 Wörtern holst du die Identität auf einem anderen Gerät zurück.\n• Deine Vertrauenskontakte bitten entweder mit dem Befehl /wipe oder, indem sie dir dein Codewort schreiben. Das Codewort sagst du ihnen selbst, persönlich.', 'wipeEnable': 'Fernlöschung erlauben', 'wipeThreshold': 'Wie viele müssen bitten', 'wipeTooFew': 'Wähle mindestens {k} Kontakte.', 'wipeAskTitle': 'Um Fernlöschung bitten?', 'wipeAskText': 'Damit bittest du {id}, das Telefon zu löschen. Es passiert nur, wenn du als Vertrauenskontakt eingetragen bist und genug andere ebenfalls bitten. Nur tun, wenn die Person dich darum gebeten hat.', 'wipeSend': 'Anfrage senden', 'wipeSent': 'Löschanfrage gesendet', 'wipeBanner': 'Fernlöschung in {m} Min., angefordert von deinen Vertrauenskontakten.', 'wipeCancelled': 'Fernlöschung abgebrochen', 'wipeNotify': 'BitDM braucht deine Aufmerksamkeit.', 'cmd_wipe': 'Telefon dieses Kontakts um Löschung bitten (nur als Vertrauenskontakt)',
-    'coverTitle': 'Tarnverkehr', 'coverSub': 'Solange verbunden, zu zufälligen Zeiten Rahmen senden, die von außen wie Nachrichten aussehen. Verbirgt vor jedem, der die Leitung beobachtet, wann du wirklich schreibst (nicht vor dem Relay). Kostet etwas Daten.',
+    'coverTitle': 'Tarnverkehr', 'coverSub': 'Schickt zu zufälligen Zeiten leere Pakete mit. Wer deine Leitung beobachtet, sieht dann nicht, wann du wirklich schreibst; der Server sieht es weiter. Kostet etwas Daten.',
     'notesEmpty': 'Noch nichts notiert',
     'themeDrift': 'Wandernde Themen', 'themeDriftSub': 'Die dunklen Themen schlüsseln sich langsam ineinander um.',
     'decryptFx': 'Entschlüsseln-Effekt', 'decryptFxSub': 'Neue Nachrichten lösen sich aus Chiffretext heraus.',
@@ -970,10 +986,10 @@ const Map<String, Map<String, String>> strings = {
     'attachQuota': 'Das Tagespensum ist aufgebraucht. Anhänge sind auf 25 GB pro Tag begrenzt.',
     'attachBroken': 'Diese Datei ist nicht heil angekommen. Bitte die Gegenstelle, sie noch einmal zu schicken.',
     'attachNet': 'Das ging nicht durch. Prüf die Verbindung und versuch es noch einmal.',
-    'attachWeb': 'Dateien gehen im Browser nicht; dafür braucht es die App.',
+    'attachWeb': 'Das geht im Browser nicht; dafür braucht es die App.',
     'attachNoPicker': 'Auf diesem System gibt es keine Dateiauswahl; dafür braucht es die App für Android, Windows oder Linux.',
     'webOnboard': 'Im Browser kommen Nachrichten nur an, solange der Tab offen '
-        'ist. Dateien, Sprachnachrichten und Nahfunk gibt es nur in der App.',
+        'ist. Sprachnachrichten und Nahfunk gibt es nur in der App.',
     'webVolatile': 'Ohne App-Passwort ist deine Identität weg, sobald du die '
         'Seite neu lädst oder den Tab schließt.',
     'attachBusy': 'Eine Datei nach der anderen. Warte, bis die aktuelle durch ist.',
@@ -1037,7 +1053,10 @@ const Map<String, Map<String, String>> strings = {
         'nach dem Standort: die Suche ist ausdrücklich als „ortet nicht“ '
         'angemeldet, und deshalb braucht der Nahbereich Android 12. Beide '
         'Telefone brauchen außerdem Bluetooth 5; ein älteres kann nicht '
-        'mitmachen.',
+        'mitmachen. Und beide brauchen ein BitDM, das neuer ist als 2.3.1: '
+        'ältere und neuere Fassungen sehen sich über Bluetooth nicht. Bis '
+        'beide aktualisiert sind, warten Nachrichten oder gehen über den '
+        'Server.',
     'nearStep5': 'Rechnet nicht mit Anhängen',
     'nearStep5Body': 'Die brauchen den Speicherserver. Mit dem Schalter an '
         'werden sie sofort abgelehnt, mit einer Meldung, die das auch sagt.',
@@ -1078,7 +1097,7 @@ const Map<String, Map<String, String>> strings = {
     'removeDo': 'ENTFERNEN',
     'nearbyUse': 'Bluetooth benutzen',
     'nearbyUseSub':
-        'Erreicht Kontakte in Reichweite direkt, wenn der Relay nicht geht.',
+        'Erreicht Kontakte in der Nähe direkt, wenn der Server nicht zu erreichen ist.',
     'nearbyTooOld': 'Braucht Android 12. Darunter hält Android eine '
         'Bluetooth-Suche für eine Standortbestimmung und verlangt den '
         'Standortzugriff, und das ist die eine Berechtigung, die BitDM nicht '
@@ -1096,6 +1115,15 @@ const Map<String, Map<String, String>> strings = {
     'nearbyCost': 'Kostet Akku. Wer in Reichweite ist, sieht, dass da ein Gerät '
         'funkt, aber nur wer dich als Kontakt hat, erkennt, dass du es bist.',
     'nearbyNeedsBoth': 'Schalte darüber auch „Bluetooth benutzen“ ein, sonst warten Nachrichten nur.',
+    'nearOthers': 'Für andere weiterreichen',
+    'nearOthersSub': 'Dein Handy trägt versiegelte Nachrichten für andere '
+        'BitDM-Nutzer mit und gibt sie über Bluetooth weiter. Dafür tragen '
+        'andere deine, wenn es keine Verbindung gibt.',
+    'nearOthersCost': 'Kostet Akku und bis zu 5 MB. Was du trägst, von wem und '
+        'für wen, kannst du nicht sehen, und wer deine trägt, sieht es auch '
+        'nicht. Ob eine ankommt, hängt davon ab, wer gerade '
+        'vorbeikommt; mit Verbindung geht sie trotzdem ganz normal hinaus. Wem '
+        'du schreibst, der braucht diesen Schalter auch.',
 
     // ---- Das Zeichen an einer Nachricht ----
     'viaNearby': 'Direkt',
@@ -1248,7 +1276,7 @@ const Map<String, Map<String, String>> strings = {
     'walletWoerterFalsch': 'Das sind keine 12 gültigen Wörter.',
     'walletIdentitaetsWoerter': 'Das sind die Wörter deiner BitDM-Identität. Nimm sie nie für Geld; leg lieber eine neue Wallet an.',
     'walletWordsTitle': 'Schreib diese 12 Wörter auf',
-    'walletWordsText': 'Sie sind dein Geld. Wer sie hat, kann es ausgeben, und ohne sie ist es weg, wenn dieses Gerät weg ist. „Alles löschen“ und das Panik-Passwort löschen auch die Wallet. Es sind NICHT deine BitDM-Wörter.',
+    'walletWordsText': 'Sie sind dein Geld. Wer sie hat, kann es ausgeben, und ohne sie ist es weg, wenn dieses Gerät weg ist. „Alles löschen“ und das Panik-Wort löschen auch die Wallet. Es sind NICHT deine BitDM-Wörter.',
     'walletWordsDone': 'Ich habe sie aufgeschrieben',
     'walletBalance': 'Guthaben',
     'walletPending': 'unbestätigt',
@@ -1298,8 +1326,7 @@ const Map<String, Map<String, List<(String, String)>>> geraetErsetzungen = {
     'restoreIntro': [('your old phone', 'your old device')],
     // Orbot gibt es nur auf Android (QA-Bericht vom 18.11.2026).
     'torSub': [
-      ('goes through Orbot (SOCKS5', 'goes through Tor (SOCKS5'),
-      ('Orbot must be running;', 'Tor must be running on this computer, for example the tor service;'),
+      ('The Orbot app has to be running for this', 'Tor has to be running on this computer for this, for example the tor service'),
     ],
     'pruefTor': [('Tor proxy (Orbot)', 'Tor proxy')],
     'restoreNote': [('the old phone', 'the old device')],
@@ -1331,8 +1358,7 @@ const Map<String, Map<String, List<(String, String)>>> geraetErsetzungen = {
     'restoreLinkSub': [('Telefon verloren', 'Gerät verloren')],
     'restoreIntro': [('dein altes Telefon', 'dein altes Gerät')],
     'torSub': [
-      ('geht über Orbot (SOCKS5', 'geht über Tor (SOCKS5'),
-      ('Orbot muss laufen;', 'Tor muss auf diesem Rechner laufen, etwa als tor-Dienst;'),
+      ('muss die App Orbot laufen', 'muss Tor auf diesem Rechner laufen, etwa als tor-Dienst'),
     ],
     'pruefTor': [('Tor-Proxy (Orbot)', 'Tor-Proxy')],
     'restoreNote': [('dem alten Telefon', 'dem alten Gerät')],
@@ -1358,6 +1384,19 @@ const Map<String, Map<String, List<(String, String)>>> geraetErsetzungen = {
     ],
   },
 };
+
+/// Womit eine Zahl ihre Nachkommastellen abtrennt. Setzt home.dart mit der
+/// Sprache; ein eigener Wert statt eines Parameters, weil Groessen und Betraege an
+/// zwanzig Stellen stehen.
+String dezimalzeichen = '.';
+
+/// [roh] ("105.9 MB", "0.0015") so, wie man es in dieser Sprache schreibt
+/// (Funktionstest vom 25.12.2026, B-016). NUR FUERS AUGE: was in eine Adresse, einen
+/// Link oder eine Nachricht kommt, behaelt den Punkt.
+String zahl(String roh) => dezimalzeichen == '.'
+    ? roh
+    : roh.replaceFirstMapped(
+        RegExp(r'(\d)\.(\d)'), (m) => '${m[1]}$dezimalzeichen${m[2]}');
 
 /// Der Text [k] in [lang] — fuer die Plattform, auf der die App laeuft, oder
 /// fuer die in [telefon] und [browser] genannte.

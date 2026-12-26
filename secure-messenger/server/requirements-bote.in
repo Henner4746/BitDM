@@ -1,0 +1,14 @@
+# push_bote.py — die lesbare Liste. Installiert wird aus requirements-bote.txt
+# (daraus erzeugt, mit Pruefsummen fuer jede Datei):
+#
+#   uv pip compile --generate-hashes --python-version 3.12 \
+#       requirements-bote.in -o requirements-bote.txt
+#
+# EINE EIGENE UMGEBUNG, nicht die des Relays: der braucht `cryptography` nicht,
+# und was dort nicht liegt, kann dort auch nichts anrichten.
+-c requirements.txt
+starlette
+uvicorn
+httpcore
+# Unterschreibt die Anstoesse (ES256, RFC 8292).
+cryptography

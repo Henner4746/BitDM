@@ -24,7 +24,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # Grund zu nennen.
 #
 # Deshalb: Testbauten IMMER mit --split-per-abi, und diese Zahl nur nach oben.
-version: 2.3.1+27
+version: 3.0.0+28
 
 environment:
   sdk: ^3.12.2
@@ -149,6 +149,12 @@ dependencies:
   # ablOesen, ohne dass der Kern etwas davon merkt.
   flutter_secure_storage: 10.3.1
 
+  # NUR FUER WINDOWS, beide kommen ohnehin mit dem Paket darueber und stehen
+  # hier in derselben Fassung: BitDM legt Identitaet und Wallet dort selbst ab
+  # (lib/core/windows_ablage.dart, dort steht warum).
+  flutter_secure_storage_platform_interface: 2.0.2
+  ffi: 2.2.0
+
   # Wo die verschluesselte Datenbank liegen darf. Vom Flutter-Team selbst
   # (flutter.dev, verifiziert). Braucht es, weil der Pfad je Plattform anders
   # ist und nur das System ihn kennt.
@@ -214,6 +220,20 @@ dependencies:
   # schmalen Schnittstelle und laesst sich austauschen, ohne dass der Rest des
   # Anhang-Wegs etwas merkt.
 
+# NUR FUER MAC UND IPHONE: die Schluesselbund-Umsetzung von
+# flutter_secure_storage in einer neueren Fassung, als 10.3.1 zulaesst.
+#
+# Bis 0.4.1 fragt sie am Mac bei jedem Loeschen und Ueberschreiben auch den
+# iCloud-Schluesselbund. Den gibt Apple nur mit Entwicklerkonto frei, die Frage
+# endet mit -34018, und das Paket meldet dann einen Fehler, obwohl der eigene
+# Eintrag laengst weg ist: "Alles loeschen" brach mittendrin ab (gefunden am
+# 24.12.2026 im Lauf von tools/apple_lauf.sh). 0.4.2 laesst die Frage weg.
+#
+# Android, Linux, Windows und Web benutzen dieses Paket nicht. Die Zeile kann
+# weg, sobald flutter_secure_storage selbst 0.4.2 oder neuer verlangt.
+dependency_overrides:
+  flutter_secure_storage_darwin: 0.4.3
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -269,11 +289,27 @@ flutter:
     - family: BitDM Mathe
       fonts:
         - asset: assets/fonts/NotoSansMath-BitDM.ttf
+    # Nur das ツ aus /shrug, gut 3 KB, und nur unter Linux benutzt.
+    - family: BitDM Kana
+      fonts:
+        - asset: assets/fonts/NotoSansJP-BitDM.ttf
 
-  # To add assets to your application, add an assets section, like this:
-  # assets:
-  #   - images/a_dot_burr.jpeg
-  #   - images/a_dot_ham.jpeg
+  # NUR DAS THEMA "GLAS" (Android, Windows, Linux, Browser; Mac und iPhone haben ihre eigene
+  # Schrift und ihre eigenen Zeichen). Als Dateien und nicht unter `fonts:`, damit der Browser
+  # sie erst holt, wenn sie jemand sieht (lib/oberflaeche/glas_schrift.dart). Neu schneiden:
+  # tool/schrift/glas_schriften.py und glas_zeichen.py. Lizenzen: OFL und MIT, daneben.
+  assets:
+    - path: assets/fonts/Inter-BitDM.ttf
+      platforms: [android, windows, linux, web]
+    - path: assets/fonts/GeistMono-BitDM.ttf
+      platforms: [android, windows, linux, web]
+    - path: assets/fonts/PhosphorIcons-BitDM.ttf
+      platforms: [android, windows, linux, web]
+    - path: assets/zeichen/bitdm.png
+      platforms: [android, windows, linux, web]
+  shaders:
+    - path: shaders/glas.frag
+      platforms: [android, windows, linux]
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

@@ -22,6 +22,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'geraete_fach.dart' show AnmeldungFehlgeschlagen;
 import 'key_vault.dart';
 import 'unlock_factor.dart';
 
@@ -148,10 +149,13 @@ class KeystoreFactor implements UnlockFactor, ErneuerndesOeffnen {
       throw FachschluesselUngueltig(kind);
     } on GeraetKannNicht {
       rethrow;
+    } on AnmeldungFehlgeschlagen catch (e) {
+      // Selbst abgebrochen: dann braucht es keine Meldung. Bis 25.12.2026 stand
+      // danach "Damit ging es nicht auf" da.
+      throw e.abgebrochen ? const EntsperrenAbgebrochen() : const UnlockFailedException();
     } catch (_) {
-      // Fast immer: die Anmeldung wurde abgebrochen oder schlug fehl. Von
-      // aussen soll das nicht von einem falschen Schluessel zu unterscheiden
-      // sein.
+      // Fast immer: die Anmeldung schlug fehl. Von aussen soll das nicht von
+      // einem falschen Schluessel zu unterscheiden sein.
       throw const UnlockFailedException();
     }
     return KeyVault.oeffneUndErneuere(slot, kek);

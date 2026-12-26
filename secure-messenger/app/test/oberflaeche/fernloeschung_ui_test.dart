@@ -1,13 +1,42 @@
 // fernloeschung_ui_test.dart — Countdown, Abbrechen, und das Loeschen selbst.
 
+import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
+import 'package:bitdm/core/lock/vault_store.dart';
 import 'package:bitdm/core/models.dart';
+import 'package:bitdm/core/secret_store.dart';
 import 'package:bitdm/main.dart';
 import 'package:flutter/material.dart' hide ConnectionState;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../support/einst.dart';
 import '../support/woerter_probe_hilfe.dart';
+
+/// Kommt mit dem Lesen der Fernloeschung nicht weiter, solange [klemmt].
+class _SpaeterKern extends FakeMessengerCore {
+  bool klemmt = false;
+  @override
+  Future<Fernloeschung> getFernloeschung() async {
+    while (klemmt) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    return super.getFernloeschung();
+  }
+}
+
+class _Basis implements SecretStore {
+  Uint8List? inhalt = Uint8List.fromList(List.generate(16, (i) => i));
+  @override
+  Future<Uint8List?> read() async => inhalt;
+  @override
+  Future<void> write(Uint8List e) async => inhalt = e;
+  @override
+  Future<void> delete() async => inhalt = null;
+}
 
 void main() {
   late AppState st;
@@ -84,6 +113,7 @@ void main() {
   Future<void> stelleUm(WidgetTester tester, Future<void> Function() tun) async {
     await tester.tap(find.text('SETTINGS'));
     await warte(tester);
+    await oeffneGruppe(tester, 'notfall');
     final knopf = find.textContaining(RegExp('on \\(2 of 2', caseSensitive: false));
     await tester.scrollUntilVisible(knopf, 200,
         scrollable: find.byType(Scrollable).first);
@@ -128,6 +158,57 @@ void main() {
     expect(st.hatIdentitaet, isFalse);
   });
 
+  for (final laeuft in const [true, false]) {
+    testWidgets('NACH DEM ENTSPERREN: DIE FRAGE NACH DEN ZWOELF WOERTERN KOMMT '
+        '${laeuft ? 'NICHT UEBER DEN BALKEN' : 'WIE IMMER, WENN NICHTS LAEUFT'}', (tester) async {
+      const pw = 'ein ziemlich langes Passwort 123';
+      final ordner = Directory.systemTemp.createTempSync('bitdm-fern-ui');
+      addTearDown(() => ordner.deleteSync(recursive: true));
+      final spaet = _SpaeterKern()..simulateExistingIdentity = true;
+      st.dispose();
+      st = AppState(spaet,
+          tresor: VaultSecretStore(
+              datei: vaultDateiIn(ordner.path), basis: _Basis(), jetzt: () => 1000));
+      await tester.runAsync(() async {
+        await st.boot();
+        await st.fuegePasswortHinzu(pw);
+        await spaet.setPreferences(const AppPreferences(woerterPruefen: true));
+        if (laeuft) {
+          await spaet.setzeFernloeschung(Fernloeschung(
+              an: true,
+              schwelle: 2,
+              vertraute: const ['a', 'b'],
+              faellig: DateTime.now().toUtc().subtract(const Duration(minutes: 1))));
+        }
+        await st.sperreWieder();
+      });
+      await tester.pumpWidget(BitApp(state: st));
+      await warte(tester);
+      expect(st.gesperrt, isTrue, reason: 'Voraussetzung');
+      spaet.klemmt = true;
+      await tester.runAsync(() async {
+        unawaited(st.entsperreMitPasswort(pw));
+        for (var i = 0; i < 400 && st.gesperrt; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+      });
+      expect(st.gesperrt, isFalse, reason: 'Voraussetzung');
+      // Dabei meldet sich der Zustand mehrmals, bevor er sie gelesen hat.
+      await warte(tester);
+      st.notifyListeners();
+      await warte(tester);
+      final frage = find.byKey(const ValueKey('woerter-erinnerung'));
+      expect(frage, findsNothing, reason: 'noch weiss BitDM nicht, ob etwas laeuft');
+      spaet.klemmt = false;
+      await warte(tester);
+      await warte(tester);
+      expect(find.byKey(const ValueKey('fern-banner')), laeuft ? findsOneWidget : findsNothing);
+      expect(frage, laeuft ? findsNothing : findsOneWidget);
+      if (laeuft) await tester.runAsync(() => st.brichFernloeschungAb());
+      await warte(tester, 3000);
+    });
+  }
+
   testWidgets('SCHON UEBERFAELLIG BEIM START: NACHFRIST MIT BALKEN, KEIN NETZ, DANN LOESCHEN',
       (tester) async {
     // Die App war zu, als der Countdown ablief. Vorher loeschte sie beim
@@ -138,7 +219,7 @@ void main() {
         schwelle: 2,
         vertraute: const ['a', 'b'],
         faellig: DateTime.now().toUtc().subtract(const Duration(minutes: 1)))));
-    await tester.runAsync(() async => st.boot());
+    // Das Fenster startet selbst. Vorher gestartet, liefe der Wecker in echter Zeit.
     await tester.pumpWidget(BitApp(state: st));
     await warte(tester);
     expect(st.hatIdentitaet, isTrue, reason: 'sofort geloescht, ohne Nachfrist');

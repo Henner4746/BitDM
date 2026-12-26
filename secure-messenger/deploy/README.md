@@ -25,6 +25,9 @@ nichts abfliessen lassen. Am 12.07.2026 wurde auf genau dieser Maschine ein
 Dienst gekapert und lud einen Kryptominer nach. Mit dieser Zeile waere daraus
 nichts geworden.
 
+Browser-Push (ab Werk aus) aendert daran nichts: hinaus geht dann ein eigener
+Dienst ohne Datenbank, siehe [`../docs/WEB-PUSH.md`](../docs/WEB-PUSH.md).
+
 Der naheliegende andere Weg waere gewesen, die oeffentliche IP von
 `push.bitdm.net` freizugeben. Sie zeigt auf genau diesen Rechner — es waere
 also eine echte Tuer nach draussen gewesen, um ins Nachbarzimmer zu kommen,
@@ -140,7 +143,7 @@ Alle mit Vorgabe; ueberschreiben per `Environment=` in der Unit
 | `BITDM_MEM_ENTRIES_MAX` | 200 000 | Dach fuer Nonces und Eimer im Arbeitsspeicher; darueber 503 |
 | `BITDM_MEM_PRUNE_AT` | 50 000 | ab dieser Groesse wird zusaetzlich (max. 1x/s) aufgeraeumt; sonst alle 60 s |
 | `BITDM_WS_AUTH_TIMEOUT` | 10 | Sekunden fuer die Antwort auf die Challenge (frueher 30) |
-| `BITDM_WS_PREAUTH_MAX` | 1000 | gleichzeitig nicht angemeldete WebSockets; darueber Close 1013 |
+| `BITDM_WS_PREAUTH_MAX` | 1000 | gleichzeitig nicht angemeldete WebSockets; darueber HTTP 403 statt eines Upgrades |
 | `BITDM_WS_MAX` | 7500 | gleichzeitig angemeldete WebSockets; darueber bekommt nur der Neue eine Absage (`code: ueberlastet`, Close 1013). **Gehoert zu `MemoryMax`**, rund 15 je MiB |
 | `BITDM_FRAME_BURST` / `BITDM_FRAME_REFILL` | 1000 / 50 pro s | Rahmen je Verbindung, jede Art; darueber Close 4429 |
 | `BITDM_LIVE_BURST` / `BITDM_LIVE_REFILL` | 600 / 20 pro s | Live-Durchreichen an alte Clients (ohne Empfangsnachweis), je Absender |
@@ -149,12 +152,20 @@ Alle mit Vorgabe; ueberschreiben per `Environment=` in der Unit
 | `BITDM_BLOB_QUOTA_TOTAL` | 200 GiB | **seit 23.10.2026 im Lager** (`bitdm-blob`): geschriebene Bytes je Tag; der Relay liest es nicht mehr (Audit SV-2) |
 | `BITDM_NEUE_ADRESSEN` | 100 | **neue** Adressen je Herkunft und Tag (IPv6 je /48); Erneuern und weitere Geraete zaehlen nicht (Audit SV-3) |
 | `BITDM_NEUE_ADRESSEN_ONION` | 500 | neue Adressen je Tag ueber den Onion-Dienst, fuer alle Tor-Nutzer zusammen |
+| `BITDM_NEUE_LISTEN` / `BITDM_NEUE_LISTEN_ONION` | 100 / 500 | neue Geraetelisten je Herkunft (IPv6 je /48) und Tag; getrennt von neuen Adressen, weil die App beides nacheinander anlegt |
 | `BITDM_NIE_VERBUNDEN_TTL` | 48 h | eine Adresse, die sich nach dem Registrieren nie per `/ws` angemeldet hat, wird danach geraeumt (sonst `BITDM_GERAET_TTL`, 30 Tage) |
 | `BITDM_GERAETELISTE_TTL` | 1 Jahr | so lange bleibt die Geraeteliste einer Adresse, die kein Geraet mehr hat; hat sich nie eines angemeldet, gilt `BITDM_NIE_VERBUNDEN_TTL` |
 | `BITDM_PUSH_PARALLEL` | 200 | Geraete, die gleichzeitig angestossen werden; je Geraet hoechstens ein Anstoss unterwegs plus einer fuer alles, was waehrenddessen kam (Audit SV-7). Darueber entfaellt der Anstoss, die Nachricht bleibt in der Warteschlange |
+| `BITDM_WEBPUSH_TARGET` / `BITDM_WEBPUSH_KEY` | leer | Browser-Push: wo `push_bote.py` lauscht, und der oeffentliche Schluessel. Nur mit beiden an, siehe `docs/WEB-PUSH.md` |
+| `BITDM_WEBPUSH_QUITTUNG` | 20 | so viele Sekunden darf ein verbundener Browser eine Nachricht unquittiert lassen, bevor er als eingefroren gilt und angestossen wird |
+| `BITDM_WEBPUSH_PAUSE` / `BITDM_WEBPUSH_UNBEANTWORTET` | 300 / 21600 | Sekunden zwischen zwei Anstoessen an einen Browser; das zweite, solange der letzte unbeantwortet ist |
 | `BITDM_RELAY_NAMEN` | leer | Namen, unter denen die App diesen Relay erreicht, durch Kommas getrennt (z. B. `relay.bitdm.net,<onion>.onion`). Nur dafuer nimmt der Relay die Anmeldung mit Kontext an (Audit KR-2); leer = nur die alte Form. `install-relay.sh` traegt die Domain ein, die Onion-Adresse von Hand anhaengen. **Ohne Port** (`relay.bitdm.net`, nicht `relay.bitdm.net:443`): ungueltige Eintraege werden beim Start abgelehnt und mit `[!]` im Journal gemeldet, die angenommenen Namen stehen dort mit `[i] Relay-Namen` |
 | `BITDM_ANMELDUNG_PFLICHT` | aus | genau `1`: die alte Anmeldeform ohne Kontext (Apps bis 2.0.0) wird abgewiesen. **Erst einschalten, wenn keine solche App mehr unterwegs ist** |
 | `BITDM_SPERRLISTE` | `/var/lib/bitdm-relay/sperrliste.txt` | Datei mit gesperrten Adressen (eine je Zeile, `#` fuer Kommentare), wird ohne Neustart neu gelesen; fehlt sie, ist niemand gesperrt. Siehe „Adressen sperren“ |
+| `BITDM_QUEUE_LIVE_ANTEIL` | 0.25 | Anteil des Gesamttopfs, der fuer die Zustellung an verbundene Empfaenger mit Empfangsnachweis frei bleibt; 0 stellt den frueheren Betrieb wieder her |
+| `BITDM_WS_PREAUTH_PER_ORIGIN` | 50 | Vorraumplaetze je Herkunft (IPv4, IPv6-/48, Tor-Circuit); ein Wert in Hoehe von `BITDM_WS_PREAUTH_MAX` hebt die zusaetzliche Grenze praktisch auf |
+| `BITDM_WS_DELIVERY_TIMEOUT` / `BITDM_WS_DELIVERY_TIMEOUT_BG` / `BITDM_WS_CLOSE_TIMEOUT` | 2.0 / 10.0 / 2.0 | hoechste Wartezeit beim Zustellen, beim Zustellen im Hintergrund (niemand wartet darauf) und beim Close-Handschlag, danach wird die Gegenstelle abgebrochen |
+| `BITDM_BEITRITT_ZEITFENSTER` | 86400 | zulaessiger Abstand der signierten Beitrittszeit von der Serveruhr in Sekunden; wiederholen laesst sich eine Anfrage auch darin nicht |
 
 **Die Deckel der Warteschlange weisen ab, sie loeschen nichts** (seit
 22.12.2026). Vorher fiel am Deckel die aelteste wartende Nachricht: der Absender
@@ -164,6 +175,15 @@ spaeter von selbst noch einmal hinaus. Damit ein Fremder ein Geraet nicht
 zustellen kann, darf ein Einzelner umso weniger liegen haben, je voller das
 Geraet oder die Tabelle ist (`TOPF_STUFEN`): bis zur Haelfte seinen vollen
 Deckel, bis drei Viertel ein Zehntel, darueber ein Hundertstel.
+
+25 % des Gesamttopfs bleiben fuer die Zustellung an gerade
+verbundene Geraete mit Empfangsnachweis frei. Offline-Post kann ihn nicht
+belegen, damit eine gefuellte Platte den laufenden Nachrichtenverkehr nicht
+mehr mit "Warteschlange voll" abwuergt. Die uebrigen Deckel gelten
+unveraendert. Wer absichtlich seinen eigenen Paar-Deckel fuellt, kann weiter
+am Unterschied zwischen `ack` (Empfaenger gerade verbunden) und
+"Warteschlange voll" (abwesend) erkennen, ob ein Geraet online ist. Das ist
+die Kehrseite eines verlaesslichen `ack` und kein Fehler der Sperre.
 
 **Wie viele Verbindungen gehen** (gemessen am 22.12.2026). Vier Zahlen muessen
 zusammenpassen, die kleinste gewinnt:
@@ -305,6 +325,10 @@ ExecStart=/opt/bitdm-relay/venv/bin/uvicorn blob_server:app \
     --host 127.0.0.1 --port 8081 --no-access-log --log-level warning
 Restart=on-failure
 RestartSec=5s
+# Jeder laufende Upload haelt einen Socket und eine Nebendatei. Ohne diese
+# Zeile galt systemds weiche Vorgabe 1024; rund 500 offene PUTs reichten dann
+# fuer "too many open files". Die App laedt nur wenige Stuecke gleichzeitig.
+LimitNOFILE=16384
 
 NoNewPrivileges=yes
 CapabilityBoundingSet=
@@ -374,11 +398,23 @@ Sonst scheitert jeder Upload mit 403, und sonst faellt nichts auf.
 (`certbot certonly --webroot -w /var/www/acme -d dateien.example.org`), dafuer
 muss der erste `server`-Block unten schon stehen:
 
+Dazu gehoert im `http`-Zusammenhang (etwa in einer eigenen Datei unter
+`/etc/nginx/conf.d/`) eine Zone fuer offene Uploads. Die 64 je Quelladresse
+liegen weit ueber dem Bedarf der App und begrenzen zugleich die Zahl der
+gleichzeitig gehaltenen Sockets und Reservierungen:
+
+```nginx
+limit_conn_zone $binary_remote_addr zone=bitdm_blob_upload:10m;
+```
+
 ```nginx
 server {
     listen 80;
     listen [::]:80;
     server_name dateien.example.org;
+    # Auch hier: sonst steht jede Umleitung mit voller IP-Adresse im allgemeinen Protokoll.
+    access_log off;
+    error_log  /var/log/nginx/dateien.error.log crit;
     location /.well-known/acme-challenge/ { root /var/www/acme; }
     location / { return 301 https://$host$request_uri; }
 }
@@ -390,7 +426,8 @@ server {
     ssl_certificate     /etc/letsencrypt/live/dateien.example.org/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/dateien.example.org/privkey.pem;
 
-    # Kein Protokoll: darin staende, wer wann welchen Anhang holt.
+    # Kein Protokoll: darin staende, wer wann welchen Anhang holt. Und Fehler erst ab "crit":
+    # darunter schreibt nginx fuer jede Datei, die es nicht mehr gibt, eine Zeile mit IP-Adresse.
     access_log off;
     error_log  /var/log/nginx/dateien.error.log crit;
 
@@ -399,6 +436,9 @@ server {
         client_max_body_size    34m;
         # Sonst schreibt nginx erst alles auf seine eigene Platte.
         proxy_request_buffering off;
+        # Offene Uploads je Quelladresse; 429 kommt erst nach dem Proxy-Limit.
+        limit_conn bitdm_blob_upload 64;
+        limit_conn_status 429;
         proxy_http_version      1.1;
         proxy_read_timeout      300s;
         proxy_pass http://127.0.0.1:8081;
@@ -411,6 +451,11 @@ server {
     location ~ "^/blob/([a-z2-7]{52})$" {
         default_type application/octet-stream;
         alias /srv/storage/bitdm-blobs/$1;
+        # MIT EIGENEN KOPFZEILEN gelten die der Serverebene hier nicht mehr, auch die
+        # fuer die Web-App nicht (webapp/README.md, "Dateien im Browser").
+        add_header Content-Disposition    "attachment" always;
+        add_header Cache-Control          "no-store"   always;
+        add_header X-Content-Type-Options "nosniff"    always;
     }
 
     # Alles andere, auch /health: gibt es hier nicht.
@@ -422,6 +467,47 @@ server {
 probiert, was nicht gehen darf. In der Zeile `BASIS=` vorher den eigenen Namen
 eintragen. Fuer die ganze Kette mit dem Relay gibt es
 `../server/durchstich_zwischenlager.py`, dort steht der Name in `RELAY`.
+
+## Neue Fassungen für BitDM selbst (seit 3.0.0)
+
+Nur für dateien.bitdm.net. Wer BitDM mit einem eigenen Relay baut, dessen
+Updater ist aus: er tauschte sein Programm sonst gegen unseres.
+
+Die App holt `https://dateien.bitdm.net/update/<fassung>/liste` und danach das
+Paket daneben. Was sie davon glaubt, entscheidet eine Unterschrift, die auf
+Henriks Rechner entsteht (`../tools/update_liste/ListeUnterschreiben.java`).
+**Dieser Server kann BitDM also nichts unterschieben**, nur etwas zurückhalten.
+
+In den `server`-Block von dateien.bitdm.net, vor `location /`:
+
+```nginx
+    # Neue Fassungen: eine unterschriebene Liste und die Pakete dazu.
+    location ~ "^/update/([0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4})/([A-Za-z0-9._-]{1,80})$" {
+        limit_except GET { deny all; }
+        default_type application/octet-stream;
+        alias /srv/bitdm-update/$1/$2;
+        add_header Cache-Control          "no-store" always;
+        add_header X-Content-Type-Options "nosniff"  always;
+    }
+```
+
+```bash
+install -d -o root -g root -m 0755 /srv/bitdm-update
+nginx -t && systemctl reload nginx
+```
+
+* **Der Ordner gehört root** und liegt nicht bei den Anhängen: die Kehrmaschine
+  räumte ihn dort nach 14 Tagen leer.
+* **Reihenfolge:** erst Pakete und `liste` hochladen, dann mit
+  `app/tool/update_liste_pruefen.dart <fassung>` prüfen, dann die Fassung ansagen
+  (`BITDM_NEUESTE_FASSUNG` am Relay). Umgekehrt findet jede App nichts und zeigt
+  nur den Hinweis.
+* **Eine Fassung ist schlecht:** die Ansage zurücknehmen oder auf eine höhere
+  setzen und den Relay neu starten. Ab der nächsten Anmeldung lädt und
+  installiert sie niemand mehr, auch wo sie schon bereitlag. Zurück auf eine
+  ältere geht es nie.
+* **Die Liste läuft nach 180 Tagen ab.** Dann sehen alle nur den Hinweis. Ist die
+  Fassung noch die neueste: `--verlaengern` und neu hochladen.
 
 ## Die Webseite
 
@@ -507,6 +593,28 @@ ufw status | grep 8465                      # muss LEER sein
 cd /opt/bitdm && git pull
 systemctl restart bitdm-relay
 ```
+
+### IndexNow-Hook nach einem Pull
+
+Der Hook in `git-hooks/post-merge` meldet geänderte Webseiten. Er gehört als
+**root-eigene Kopie nach `/usr/local/sbin`**, nicht als Verweis in den
+Arbeitsbaum: Git startet einen Hook als der Nutzer, der `git pull` ausführt
+(also root), und ein Verweis auf eine versionierte Datei würde nach dem Pull
+schon deren neue Fassung als root starten. Die Kopie startet `indexnow.py`
+außerdem nur als unprivilegierten Nutzer:
+
+```bash
+useradd --system --no-create-home --shell /usr/sbin/nologin bitdm-waechter
+install -o root -g root -m 0755 \
+  /opt/bitdm/secure-messenger/deploy/git-hooks/post-merge \
+  /usr/local/sbin/bitdm-post-merge
+ln -sfn /usr/local/sbin/bitdm-post-merge /opt/bitdm/.git/hooks/post-merge
+```
+
+Ändert sich der Hook im Repository, wird die Kopie nach der Prüfung von Hand
+mit `install` erneuert. Der Hook kann dann nur noch als `bitdm-waechter`
+laufen; Schreibzugriff auf `main` bei GitHub ist damit kein Weg mehr zu root
+auf dem Haupt-VPS.
 
 ### Aenderung vom 25.09.2026 (Audit) aufspielen — Haupt-VPS
 

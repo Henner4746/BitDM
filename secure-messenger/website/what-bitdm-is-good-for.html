@@ -1,0 +1,358 @@
+<!doctype html>
+<!--
+  Wofuer BitDM gut ist, und wofuer nicht.
+
+  Seit der Fassung nach 2.3.1. Der Text stammt aus dem von Henrik freigegebenen
+  Entwurf vom 24.12.2026. Beide Listen gehoeren zusammen: die Seite sagt offen,
+  wann BitDM die falsche Wahl ist. Wer die eine kuerzt, kuerzt die andere mit.
+
+  In den Texten heisst es ID, nicht Adresse (README.md).
+
+  Gestaltung wie die Ratgeber: Lese-Modus, eine Spalte, Nocturne. Englisch
+  zuerst, Deutsch einen Klick entfernt (localStorage 'bitdm-lang', wie ueberall).
+-->
+<html lang="en" data-lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Sprache wie auf der Startseite: eine selbst gewaehlte gilt, sonst zaehlt der
+     Browser (Deutsch oder Englisch). Vor dem Zeichnen, damit nichts aufblitzt. -->
+<script>
+(function () {
+  try {
+    var l = localStorage.getItem('bitdm-lang');
+  } catch (e) {}
+  if (l !== 'de' && l !== 'en') l = /^de/i.test(navigator.language || '') ? 'de' : 'en';
+  var r = document.documentElement;
+  r.setAttribute('data-lang', l);
+  r.setAttribute('lang', l);
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title data-de="Wofür BitDM gut ist, und wofür nicht" data-en="What BitDM is good for, and what it isn't">What BitDM is good for, and what it isn't</title>
+<meta name="description" content="When BitDM is the right messenger and when it isn't: no phone number, a separate channel, several devices, your own server. And what it can't do.">
+<link rel="canonical" href="https://bitdm.net/what-bitdm-is-good-for.html">
+<meta name="theme-color" content="#0b0c12">
+<meta name="color-scheme" content="dark">
+<meta name="robots" content="index,follow">
+<link rel="icon" href="/favicon.ico?v=2" sizes="48x48">
+<link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="BitDM">
+<meta property="og:url" content="https://bitdm.net/what-bitdm-is-good-for.html">
+<meta property="og:title" content="What BitDM is good for, and what it isn't">
+<meta property="og:description" content="When BitDM is the right messenger and when it isn't. In plain words.">
+<meta property="og:image" content="https://bitdm.net/bilder/vorschau-en.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="BitDM: messenger without a phone number. On the right a chat in the app.">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="de_DE">
+<meta name="twitter:card" content="summary_large_image">
+<!-- Datenblock, kein Skript. -->
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "@id": "https://bitdm.net/what-bitdm-is-good-for.html#article",
+  "headline": "What BitDM is good for, and what it isn't",
+  "description": "When BitDM is the right messenger and when it isn't: no phone number, a separate channel, several devices, your own server. And what it can't do.",
+  "inLanguage": ["en", "de"],
+  "datePublished": "2026-12-25",
+  "dateModified": "2026-12-25",
+  "mainEntityOfPage": "https://bitdm.net/what-bitdm-is-good-for.html",
+  "author": {"@id": "https://bitdm.net/#projekt", "@type": "Organization", "name": "BitDM", "url": "https://bitdm.net/"},
+  "publisher": {"@id": "https://bitdm.net/#projekt", "@type": "Organization", "name": "BitDM", "url": "https://bitdm.net/"},
+  "about": {"@id": "https://bitdm.net/#app", "@type": "SoftwareApplication", "name": "BitDM", "url": "https://bitdm.net/", "applicationCategory": "CommunicationApplication"}
+}
+</script>
+
+<style>
+@font-face{font-family:'Doto';src:url('/fonts/Doto.woff2') format('woff2');font-weight:100 900;font-display:swap}
+@font-face{font-family:'Chivo Mono';src:url('/fonts/ChivoMono.woff2') format('woff2');font-weight:100 900;font-display:swap}
+
+:root{
+  --ground:#0b0c12; --panel:#161826; --panel-2:#12141f;
+  --line:#3f424d; --line-soft:#272a38;
+  --lit-hi:#d2cefd; --lit:#b5abfc; --lit-mid:#9184d9;
+  --unlit:#5d5294; --unlit-deep:#423a6a; --dim:#8a80c2;
+  --ink:#f3f5fe; --body:#cfd3e5; --muted:#9397ab;
+  --r-lg:14px; --r:8px; --r-sm:4px; --r-pill:99px;
+  --rail:clamp(18px,4vw,56px);
+}
+*,*::before,*::after{box-sizing:border-box}
+/* 74 px: sonst verschwindet die Ueberschrift eines Ankers unter der Kopfleiste. */
+html{-webkit-text-size-adjust:100%; scroll-padding-top:74px}
+body{margin:0; background:var(--ground); color:var(--body);
+  font:400 16px/1.7 'Chivo Mono',ui-monospace,monospace; -webkit-font-smoothing:antialiased}
+
+/* !important: Sprachsichtbarkeit ist querschnittlich (Begruendung in vs.html). */
+html[data-lang="de"] .en{display:none!important}
+html[data-lang="en"] .de{display:none!important}
+
+.screen{font:600 11px/1 'Chivo Mono',monospace; letter-spacing:.16em;
+  text-transform:uppercase; color:var(--muted)}
+.screen-lit{color:var(--lit-mid)}
+
+h1,h2{font-family:'Doto',monospace; font-weight:700; letter-spacing:.02em;
+  text-transform:uppercase; color:var(--ink); margin:0; line-height:1.1}
+a{color:var(--lit)}
+a:focus-visible,button:focus-visible{outline:2px solid var(--lit); outline-offset:3px; border-radius:var(--r-sm)}
+
+.wrap{max-width:760px; margin:0 auto; padding:0 var(--rail)}
+
+.bezel{position:sticky; top:0; z-index:40;
+  background:linear-gradient(180deg,#0d0e16 0%,rgba(11,12,18,.92) 100%);
+  border-bottom:1px solid var(--line-soft); backdrop-filter:saturate(140%) blur(8px)}
+.bezel-in{display:flex; align-items:center; gap:20px; height:58px;
+  max-width:1180px; margin:0 auto; padding:0 var(--rail)}
+.mark{display:flex; align-items:baseline; gap:10px; margin-right:auto; text-decoration:none}
+.mark-name{font-family:'Doto',monospace; font-weight:700; font-size:21px;
+  letter-spacing:.04em; color:var(--ink); text-transform:uppercase}
+.back{color:var(--muted); text-decoration:none; padding:12px 0;
+  font:600 10px/1 'Chivo Mono',monospace; letter-spacing:.14em; text-transform:uppercase;
+  transition:color .18s}
+.back:hover{color:var(--lit)}
+.laden{padding:10px 13px; border:1px solid var(--unlit); border-radius:var(--r);
+  background:var(--unlit-deep); color:var(--lit-hi); text-decoration:none;
+  font:600 10px/1 'Chivo Mono',monospace; letter-spacing:.14em; text-transform:uppercase}
+.laden:hover{background:#4d4482}
+/* Am Handy ist nur Platz fuer einen der beiden; zur Startseite fuehrt auch der Name. */
+@media (max-width:560px){.back{display:none} .bezel-in{gap:12px}}
+.toggle{display:flex; border:1px solid var(--line); border-radius:var(--r-pill);
+  padding:2px; background:var(--panel-2)}
+.toggle button{appearance:none; border:0; background:transparent; cursor:pointer;
+  padding:9px 12px; border-radius:var(--r-pill); color:var(--muted);
+  font:600 10px/1 'Chivo Mono',monospace; letter-spacing:.14em; text-transform:uppercase;
+  transition:color .18s, background .18s}
+.toggle button:hover{color:var(--body)}
+.toggle button[aria-pressed="true"]{background:var(--unlit-deep); color:var(--lit-hi)}
+
+header.page{padding:clamp(44px,7vw,80px) 0 clamp(22px,3vw,32px)}
+header.page .screen{display:block; margin-bottom:15px}
+header.page h1{font-size:clamp(24px,4.6vw,38px)}
+header.page .stamp{margin:20px 0 0; font-size:12.5px; color:var(--muted)}
+
+section{padding:clamp(28px,4vw,42px) 0; border-top:1px solid var(--line-soft)}
+section h2{font-size:clamp(16px,2.6vw,21px); margin-bottom:18px}
+section p{margin:0 0 15px; max-width:68ch}
+section p:last-child{margin-bottom:0}
+section ul{margin:0 0 15px; padding-left:20px; max-width:68ch}
+section li{margin-bottom:9px}
+strong{color:var(--lit-hi); font-weight:600}
+code{font:500 13px/1 'Chivo Mono',monospace; color:var(--lit-hi)}
+
+/* Die eine Aussage, um die es auf der Seite geht */
+.headline-claim{
+  border:1px solid var(--line); border-radius:var(--r-lg); background:var(--panel);
+  padding:clamp(20px,3vw,28px); margin:0 0 26px;
+}
+.headline-claim p{margin:0; font-size:clamp(15px,2vw,17px); line-height:1.65; color:var(--lit-hi)}
+
+/* Karten: eingebrannte Beschriftung oben, Text darunter. Wofuer es nicht gut ist,
+   steht in gedaempfter Farbe. */
+.ways{list-style:none; padding:0; margin:0 0 15px; max-width:68ch}
+.ways li{border:1px solid var(--line-soft); border-radius:var(--r); background:var(--panel-2);
+  padding:14px 16px; margin-bottom:10px}
+.ways .way-name{display:block; margin-bottom:7px;
+  font:600 10.5px/1.5 'Chivo Mono',monospace; letter-spacing:.13em; text-transform:uppercase; color:var(--lit-mid)}
+.ways.nicht .way-name{color:var(--muted)}
+
+/* Der Weg weiter, wenn man fertig gelesen hat. */
+.probier{border:1px solid var(--line); border-radius:var(--r-lg); background:var(--panel);
+  padding:clamp(20px,3vw,28px); margin-top:clamp(10px,2vw,20px)}
+.probier-knoepfe{display:flex; flex-wrap:wrap; gap:10px; margin-top:18px}
+.knopf{display:inline-block; padding:14px 18px; border:1px solid var(--line); border-radius:var(--r);
+  background:var(--panel-2); color:var(--body); text-decoration:none;
+  font:600 11px/1.2 'Chivo Mono',monospace; letter-spacing:.14em; text-transform:uppercase}
+.knopf:hover{border-color:var(--unlit); color:var(--lit-hi)}
+.knopf-voll{background:var(--unlit-deep); border-color:var(--unlit); color:var(--lit-hi)}
+.knopf-voll:hover{background:#4d4482}
+
+/* footer.wrap UND NICHT NUR footer — sonst greift nichts davon
+   (siehe den Kommentar in docs.html: .wrap ueberstimmt die Kurzschreibweisen). */
+footer.wrap{padding:0 var(--rail) 44px; margin:34px auto 0}
+.fuss-links{display:flex; flex-wrap:wrap; gap:4px 22px; margin:0 0 14px;
+  border-top:1px solid var(--line-soft); padding-top:26px}
+.fuss-links a{padding:7px 0; color:var(--body); font-size:14px}
+footer p{margin:0; font-size:11.5px; line-height:1.7; color:var(--muted)}
+footer a{color:var(--muted)}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important; transition-duration:.01ms!important}
+}
+</style>
+<!-- Ohne JavaScript kann der Sprachumschalter nichts tun. -->
+<noscript><style>.toggle{display:none!important}</style></noscript>
+</head>
+
+<body>
+
+<header class="bezel">
+  <div class="bezel-in">
+    <a class="mark" href="/"><span class="mark-name">BitDM</span></a>
+    <a class="back" href="/">
+      <span class="de">← Startseite</span><span class="en">← Home</span>
+    </a>
+    <a class="laden" href="/#download">
+      <span class="de">Herunterladen</span><span class="en">Download</span>
+    </a>
+    <div class="toggle" role="group" aria-label="Sprache / Language">
+      <button type="button" data-set-lang="de" aria-pressed="false">DE</button>
+      <button type="button" data-set-lang="en" aria-pressed="true">EN</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <header class="page">
+    <span class="screen screen-lit de">Ratgeber</span>
+    <span class="screen screen-lit en">Guide</span>
+    <h1><span class="de">Wofür BitDM gut ist</span><span class="en">What BitDM is good for</span></h1>
+    <p class="stamp">
+      <span class="de">Und wofür nicht. Stand: 25.&nbsp;Dezember 2026.</span>
+      <span class="en">And what it isn't. As of 25&nbsp;December 2026.</span>
+    </p>
+  </header>
+
+  <section>
+    <h2><span class="de">Kurz gesagt</span><span class="en">In short</span></h2>
+    <div class="headline-claim">
+      <p class="de"><strong>BitDM ist ein Messenger, der nichts über dich wissen will.</strong> Keine Telefonnummer, keine E-Mail, kein Konto. Beim ersten Start entsteht deine ID auf deinem Gerät, und die gibst du weiter, an wen du willst.</p>
+      <p class="en"><strong>BitDM is a messenger that doesn't want to know who you are.</strong> No phone number, no email, no account. Your ID is created on your device the first time you open the app, and you choose who gets it.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="de">Dafür ist es gut</span><span class="en">Good for</span></h2>
+    <ul class="ways">
+      <li>
+        <span class="way-name de">Schreiben, ohne die Nummer herzugeben</span>
+        <span class="way-name en">Messaging without giving out your number</span>
+        <span class="de">Bei Kleinanzeigen, im Verein oder mit Leuten, die man gerade erst kennt.</span>
+        <span class="en">Classified ads, clubs, people you have only just met.</span>
+      </li>
+      <li>
+        <span class="way-name de">Ein eigener Kanal zu zweit oder in der kleinen Gruppe</span>
+        <span class="way-name en">A separate channel for two people or a small group</span>
+        <span class="de">Er hängt an keinem Konto und keinem Adressbuch.</span>
+        <span class="en">It isn't tied to an account or an address book.</span>
+      </li>
+      <li>
+        <span class="way-name de">Am PC und im Browser</span>
+        <span class="way-name en">Using it on a computer</span>
+        <span class="de">Es gibt BitDM für Android, Windows, Linux, Mac und den Browser. Bis zu fünf Geräte teilen sich eine ID.</span>
+        <span class="en">Android, Windows, Linux, Mac and the browser, with up to five devices on one ID.</span>
+      </li>
+      <li>
+        <span class="way-name de">Selbst betreiben</span>
+        <span class="way-name en">Running it yourself</span>
+        <span class="de">Der Server ist quelloffen und lässt sich auf einem eigenen Rechner einrichten. Die App baust du dafür selbst. <a href="docs.html">Anleitung</a>.</span>
+        <span class="en">The server is open source and can run on your own machine. You build the app for it yourself. <a href="docs.html">Instructions</a>.</span>
+      </li>
+    </ul>
+  </section>
+
+  <section>
+    <h2><span class="de">Dafür ist es nicht gut</span><span class="en">Not good for</span></h2>
+    <ul class="ways nicht">
+      <li>
+        <span class="way-name de">Alle Freunde auf einmal finden</span>
+        <span class="way-name en">Finding all your friends at once</span>
+        <span class="de">Es gibt keine Suche. Man muss sich die ID einmal schicken, zum Beispiel als Link oder QR-Code.</span>
+        <span class="en">There is no search. You have to send each other the ID once, for example as a link or QR code.</span>
+      </li>
+      <li>
+        <span class="way-name de">Verbergen, dass man schreibt</span>
+        <span class="way-name en">Hiding that you are talking to someone</span>
+        <span class="de">Der Server kann Nachrichten nicht lesen, sieht aber, wer wann mit wem schreibt. <a href="anonymous-messenger-without-account.html">Was du dagegen tun kannst</a>.</span>
+        <span class="en">The server can't read messages, but it does see who writes to whom and when. <a href="anonymous-messenger-without-account.html">What you can do about it</a>.</span>
+      </li>
+      <li>
+        <span class="way-name de">Sorglos sein mit den zwölf Wörtern</span>
+        <span class="way-name en">Being careless with the twelve words</span>
+        <span class="de">Sind sie und alle Geräte weg, ist die ID verloren.</span>
+        <span class="en">Lose them and all your devices, and the ID is gone.</span>
+      </li>
+    </ul>
+  </section>
+
+  <section>
+    <h2><span class="de">Geprüft?</span><span class="en">Has it been checked?</span></h2>
+    <p class="de">Ein unabhängiges Audit gibt es noch nicht. Der Code ist offen, jeder kann nachsehen: <a href="https://github.com/Henner4746/BitDM" rel="noopener">github.com/Henner4746/BitDM</a></p>
+    <p class="en">There has been no independent audit yet. The code is open for anyone to check: <a href="https://github.com/Henner4746/BitDM" rel="noopener">github.com/Henner4746/BitDM</a></p>
+  </section>
+
+  <section>
+    <h2><span class="de">Weiterlesen</span><span class="en">Read on</span></h2>
+    <ul class="de">
+      <li><a href="messenger-without-phone-number.html">Messenger ohne Telefonnummer</a>: welche Wege es gibt</li>
+      <li><a href="vs.html">BitDM neben anderen Messengern</a> (die Tabelle)</li>
+      <li><a href="/#grenzen">Was BitDM nicht kann</a>, ausführlich</li>
+    </ul>
+    <ul class="en">
+      <li><a href="messenger-without-phone-number.html">Messenger without a phone number</a>: the ways to do it</li>
+      <li><a href="vs.html">BitDM next to other messengers</a> (the table)</li>
+      <li><a href="/#grenzen">What BitDM can't do</a>, in detail</li>
+    </ul>
+  </section>
+
+  <!-- Nur der Weg zum Download, kein Knopf direkt in die Web-App: auf dem iPhone
+       muss sie erst auf den Home-Bildschirm, und das steht dort. -->
+  <section class="probier">
+    <h2><span class="de">BitDM ausprobieren</span><span class="en">Try BitDM</span></h2>
+    <p class="de">Kostenlos, ohne Nummer und ohne Konto. Für Android, Windows, Linux und Mac, auf dem iPhone im Browser.</p>
+    <p class="en">Free, no number, no account. For Android, Windows, Linux and Mac; on iPhone it runs in the browser.</p>
+    <div class="probier-knoepfe">
+      <a class="knopf knopf-voll" href="/#download"><span class="de">Herunterladen</span><span class="en">Download</span></a>
+      <a class="knopf" href="/#schritte"><span class="de">So geht es</span><span class="en">How it works</span></a>
+    </div>
+  </section>
+
+</main>
+
+<footer class="wrap">
+  <div class="fuss-links">
+    <a href="/"><span class="de">Startseite</span><span class="en">Home</span></a>
+    <a href="/#download"><span class="de">Herunterladen</span><span class="en">Download</span></a>
+    <a href="/privacy.html"><span class="de">Datenschutz</span><span class="en">Privacy</span></a>
+    <a href="/privacy.html#impressum"><span class="de">Impressum</span><span class="en">Imprint</span></a>
+    <a href="/terms.html"><span class="de">Nutzungsregeln</span><span class="en">Rules of use</span></a>
+  </div>
+  <p>
+    <span class="de">BitDM ist quelloffen unter AGPL-3.0:
+      <a href="https://github.com/Henner4746/BitDM" rel="noopener">Quellcode auf GitHub</a>.
+      Erklärvideos auf <a href="https://www.youtube.com/@BitDM" rel="noopener">YouTube</a>.
+      Ein unabhängiges Sicherheitsaudit steht noch aus.
+      Alle genannten Namen und Produkte sind Marken ihrer jeweiligen Inhaber.</span>
+    <span class="en">BitDM is open source under AGPL-3.0:
+      <a href="https://github.com/Henner4746/BitDM" rel="noopener">source on GitHub</a>.
+      Explainer videos on <a href="https://www.youtube.com/@BitDM" rel="noopener">YouTube</a>.
+      An independent security audit is still pending.
+      All names and products mentioned are trademarks of their respective owners.</span>
+  </p>
+</footer>
+
+<script>
+(function(){
+  'use strict';
+  var root = document.documentElement;
+  var titel = document.querySelector('title');
+  function setLang(l, merken){
+    root.setAttribute('data-lang', l);
+    root.setAttribute('lang', l);
+    document.title = titel.getAttribute('data-' + l);
+    document.querySelectorAll('[data-set-lang]').forEach(function(b){
+      b.setAttribute('aria-pressed', String(b.dataset.setLang === l));
+    });
+    // Gemerkt wird nur, was jemand selbst umschaltet (privacy.html sagt das zu).
+    if(merken){ try{ localStorage.setItem('bitdm-lang', l); }catch(e){} }
+  }
+  document.querySelectorAll('[data-set-lang]').forEach(function(b){
+    b.addEventListener('click', function(){ setLang(b.dataset.setLang, true); });
+  });
+  setLang(root.getAttribute('data-lang') === 'de' ? 'de' : 'en', false);
+})();
+</script>
+</body>
+</html>

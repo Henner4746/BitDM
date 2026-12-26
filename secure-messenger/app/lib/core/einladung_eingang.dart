@@ -19,6 +19,10 @@
 //                  ANGEMELDET ist das Schema unter Linux mit dem Menueeintrag
 //                  (linux/paket/menu-entry.sh), unter Windows noch nicht —
 //                  warum, steht in windows/bitdm.iss.
+//   Mac/iPhone     macOS und iOS reichen bitdm:// selbst herein
+//                  (AppDelegate.swift, SceneDelegate.swift), weiter geht es
+//                  ueber denselben Kanal (EinladungKanal.swift). Angemeldet ist
+//                  das Schema in der Info.plist.
 //
 // Was er bewirkt, ist ueberall dasselbe: "Kontakt hinzufuegen" geht mit der ID
 // im Feld auf (home/einladungslink.dart). HINZUGEFUEGT WIRD NIE VON SELBST, erst
@@ -140,7 +144,8 @@ bool einladungDarfAufgehen({
     hatIdentitaet &&
     !gesperrt &&
     !beschaeftigt &&
-    einladungsBildschirme.contains(bildschirm);
+    // 'set-...' sind die Gruppen der Einstellungen (home/einst_uebersicht.dart).
+    (einladungsBildschirme.contains(bildschirm) || bildschirm.startsWith('set-'));
 
 /// Hebt die ID aus dem letzten Einladungslink auf, bis die App sie zeigen darf.
 ///
@@ -181,7 +186,8 @@ class Einladungseingang extends ChangeNotifier {
 }
 
 /// Der Draht zur Plattform (Kanal bitdm/einladung): EinladungsKanal.kt unter
-/// Android, einladung_kanal.cc unter Linux, einladung_kanal.cpp unter Windows.
+/// Android, einladung_kanal.cc unter Linux, einladung_kanal.cpp unter Windows,
+/// EinladungKanal.swift auf Mac und iPhone.
 ///
 /// ABHOLEN STATT SCHIEBEN. Dart fragt beim Start mit 'holeLink'; bringt
 /// die Plattform spaeter einen neuen Link, stoesst die Gegenseite mit 'neu' an, und
@@ -202,7 +208,7 @@ class EinladungsKanal {
     unawaited(hole(beiLink));
   }
 
-  /// Fragt einmal nach. Wirft nie: ohne den Kanal (Test, macOS, Browser)
+  /// Fragt einmal nach. Wirft nie: ohne den Kanal (Test, Browser)
   /// gibt es auch keinen Link.
   Future<void> hole(void Function(String link) beiLink) async {
     try {

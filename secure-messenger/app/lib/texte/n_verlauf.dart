@@ -52,6 +52,10 @@ const Map<String, Map<String, String>> texteNVerlauf = {
     'n_verlauf.linkKopieren': 'Copy',
     'n_verlauf.linkKopiert': 'Address copied.',
     'n_verlauf.linkFehler': 'No browser opened. You can copy the address instead.',
+    'n_verlauf.leerBearbeitet':
+        'A message cannot be empty. To delete it, use its menu.',
+    'n_verlauf.aufnahmeKurz': 'That recording was too short. Nothing was sent.',
+    'n_verlauf.kopierFehler': 'Could not copy.',
   },
   'de': <String, String>{
     'n_verlauf.nichtGesendet':
@@ -98,5 +102,9 @@ const Map<String, Map<String, String>> texteNVerlauf = {
     'n_verlauf.linkKopiert': 'Adresse kopiert.',
     'n_verlauf.linkFehler':
         'Es ging kein Browser auf. Du kannst die Adresse stattdessen kopieren.',
+    'n_verlauf.leerBearbeitet':
+        'Leer geht nicht. Löschen kannst du die Nachricht über ihr Menü.',
+    'n_verlauf.aufnahmeKurz': 'Die Aufnahme war zu kurz. Es wurde nichts gesendet.',
+    'n_verlauf.kopierFehler': 'Das ließ sich nicht kopieren.',
   },
 };

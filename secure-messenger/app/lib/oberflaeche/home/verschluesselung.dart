@@ -17,12 +17,13 @@ extension _Verschluesselung on _HomeState {
   }
 
   Widget encSheet() {
+    if (_apple != null) return _appleChatInfo();
     return scrim(
       // Wie der Knopf heisst, der es oeffnet.
       titel: t('barrierefreiheit_semantik.chatInfo'),
       onTapOutside: () => setState(() => sheet = false),
       sheetCard(children: [
-        Center(child: Container(width: 36, height: 3, decoration: BoxDecoration(color: p.line, borderRadius: BorderRadius.circular(99)))),
+        Center(child: Container(width: 36, height: 3, decoration: _deko(color: p.line, borderRadius: BorderRadius.circular(99)))),
         const SizedBox(height: 11),
         // ZUERST DER NAME: das ist es, wofuer die meisten dieses Blatt
         // oeffnen. Nur auf diesem Geraet (spitznamen.dart).
@@ -50,8 +51,8 @@ extension _Verschluesselung on _HomeState {
           ['std', 'off', '1h', '24h', '7d'],
           [t('chatFristStd'), t('off'), t('h1'), t('h24'), t('d7')],
           _chatFristSchluessel(chat ?? c1),
-          (v) => st.setzeChatFrist(chat ?? c1,
-              v == 'std' ? null : (_fristen[v] ?? Duration.zero)),
+          (v) => unawaited(_stelleFristUm(chat ?? c1,
+              v == 'std' ? null : (_fristen[v] ?? Duration.zero))),
         ),
         const SizedBox(height: 8),
         _wertZeile(t('readReceipts'), st.einstellungen.readReceipts ? t('on') : t('off')),
@@ -74,7 +75,7 @@ extension _Verschluesselung on _HomeState {
             for (final g in pruefnummer!.groups)
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-                decoration: BoxDecoration(color: p.surf2, borderRadius: BorderRadius.circular(4)),
+                decoration: _deko(color: p.surf2, borderRadius: BorderRadius.circular(4)),
                 child: Text(g, style: _abschreibStil(size: 16, spacing: 1)),
               ),
           ])),

@@ -10,12 +10,14 @@ import 'dart:io';
 import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/models.dart';
+import 'package:bitdm/data.dart' show textFuer;
 import 'package:bitdm/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/einst.dart';
 import '../support/echte_schriften.dart';
 import '../support/n_dialoge_hilfe.dart';
 
@@ -137,6 +139,7 @@ void main() {
   aufDemTelefon('APP-PASSWORT: NUR DAS BLATT', (tester) async {
     await starteApp(tester, groesse: _telefon);
     await reiter(tester, 'SETTINGS');
+    await oeffneGruppe(tester, 'sperre');
     await tester.ensureVisible(textMit('App password').first);
     await warte(tester);
     await tester.tap(textMit('App password').first);
@@ -409,9 +412,9 @@ void main() {
     }
     await warte(tester, 3000);
     // Ohne die Endung "PDF" davor.
-    expect(ansagen(tester).where((s) => RegExp(r'^Gegenüber, Anhang: rechnung\.pdf, 1\.2 MB, ').hasMatch(s)),
+    expect(ansagen(tester).where((s) => RegExp(r'^Gegenüber, Anhang: rechnung\.pdf, 1,2 MB, ').hasMatch(s)),
         hasLength(1), reason: '${ansagen(tester)}');
-    expect(ansagen(tester).where((s) => RegExp(r'^Gegenüber, Sprachnachricht, 1\.2 MB, ').hasMatch(s)),
+    expect(ansagen(tester).where((s) => RegExp(r'^Gegenüber, Sprachnachricht, 1,2 MB, ').hasMatch(s)),
         hasLength(1), reason: '${ansagen(tester)}');
     expect(ansagen(tester).where((s) => s == 'Datei holen'), hasLength(2));
   });
@@ -476,6 +479,7 @@ void main() {
     expect(find.text(beispielAdresse), findsOneWidget);
     await doppeltippen(tester, halt(tester, 'Back'));
     await reiter(tester, 'SETTINGS');
+    await oeffneGruppe(tester, 'sperre');
     await tester.ensureVisible(textMit('App password').first);
     await warte(tester);
     expect(ansagen(tester).where((s) => s.startsWith('·') || s == '·'), isEmpty,
@@ -621,6 +625,31 @@ void main() {
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline), reason: 'Chat');
     });
   }
+
+  aufDemTelefon('NEUE GRUPPE: wie viele gewaehlt sind und was fehlt, ist jedes fuer sich da',
+      (tester) async {
+    final griff = tester.ensureSemantics();
+    await starteApp(tester, groesse: _telefon);
+    final zeile = find.textContaining(textFuer('en', 'groupCreate'), findRichText: true);
+    await tester.scrollUntilVisible(zeile, 200,
+        scrollable: find
+            .descendant(of: find.byType(ListView), matching: find.byType(Scrollable))
+            .first);
+    await tester.ensureVisible(zeile);
+    await warte(tester);
+    await tester.tap(zeile);
+    await warte(tester);
+    await tester.tap(find.byKey(const ValueKey('eingabe-tun')));
+    await warte(tester);
+    final fehler = find.descendant(
+        of: find.byKey(const ValueKey('eingabe-fehler')), matching: find.byType(Text));
+    for (final was in [find.byKey(const ValueKey('eingabe-stand')), fehler]) {
+      expect(tester.getSemantics(was).label, tester.widget<Text>(was).data,
+          reason: 'es ging im Namen des Fensters auf');
+    }
+    expect(tester.getSemantics(fehler), isSemantics(isLiveRegion: true));
+    griff.dispose();
+  });
 
   aufDemTelefon('AUCH AUF DER STARTSEITE', (tester) async {
     setzeGroesse(tester, _telefon);

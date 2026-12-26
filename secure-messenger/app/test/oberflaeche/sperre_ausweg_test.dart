@@ -8,20 +8,25 @@
 import 'dart:io';
 
 import 'package:bitdm/app_state.dart';
+import 'package:bitdm/core/browser/im_browser.dart';
 import 'package:bitdm/core/crypto/bip39.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/lock/geraete_fach.dart' show AnmeldungFehlgeschlagen;
-import 'package:bitdm/core/lock/key_vault.dart' show UnlockFailedException;
+import 'package:bitdm/core/lock/key_vault.dart'
+    show EntsperrenAbgebrochen, UnlockFailedException;
 import 'package:bitdm/core/lock/keystore_factor.dart';
 import 'package:bitdm/core/lock/vault_store.dart';
 import 'package:bitdm/core/secret_store.dart';
 import 'package:bitdm/data.dart';
 import 'package:bitdm/main.dart';
+import 'package:bitdm/oberflaeche/apple_teile.dart' show Rueckfrage;
+import 'package:bitdm/oberflaeche/home.dart' show Home;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/einst.dart';
 import '../support/woerter_probe_hilfe.dart';
 
 class _Ablage implements SchluesselAblage {
@@ -30,8 +35,15 @@ class _Ablage implements SchluesselAblage {
 
   /// Der Nutzer tippt im Anmeldedialog auf "Abbrechen".
   bool abbruch = false;
+
+  /// Das Geraet erkennt den Finger nicht.
+  bool falsch = false;
   @override
   Future<String?> lies(String k) async {
+    if (abbruch) {
+      throw const AnmeldungFehlgeschlagen('abgebrochen', abgebrochen: true);
+    }
+    if (falsch) throw const AnmeldungFehlgeschlagen('fremd');
     if (ungueltig && daten.containsKey(k)) throw const FachschluesselUngueltig();
     return daten[k];
   }
@@ -201,6 +213,81 @@ void main() {
     expect(tester.widget<TextField>(woerterFeld).controller!.text, 'abandon ability');
   });
 
+  // Das Feld wurde auch vorher leer. Zaehler und Kaestchen darunter blieben stehen, mit allen
+  // Woertern lesbar, bis jemand zurueckging.
+  for (final (name, art, browser) in [
+    ('Android', TargetPlatform.android, false),
+    ('iPhone', TargetPlatform.iOS, false),
+    ('Mac', TargetPlatform.macOS, false),
+    ('Windows', TargetPlatform.windows, false),
+    ('Linux', TargetPlatform.linux, false),
+    ('Browser am Rechner', TargetPlatform.linux, true),
+    ('Browser am Handy', TargetPlatform.android, true),
+  ]) {
+    testWidgets('WEGGELEGT: ELF WOERTER SIND NACH ZWEI MINUTEN GANZ WEG: $name', (tester) async {
+      var jetzt = DateTime(2026, 12, 25, 12);
+      Home.jetzt = () => jetzt;
+      addTearDown(() => Home.jetzt = DateTime.now);
+      debugDefaultTargetPlatformOverride = art;
+      if (browser) imBrowserFuerTests = true;
+      try {
+        Future<void> weg(Duration d) async {
+          if (art == TargetPlatform.macOS) {
+            // Dort zaehlt, was FensterKanal.swift sagt, nicht Flutter.
+            for (final da in [false, true]) {
+              await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+                  'bitdm/fenster',
+                  const StandardMethodCodec().encodeMethodCall(MethodCall('sichtbar', da)),
+                  (_) {});
+              await tester.pump(const Duration(milliseconds: 50));
+              if (!da) jetzt = jetzt.add(d);
+            }
+          } else {
+            for (final z in [
+              AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused,
+              AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed,
+            ]) {
+              if (z == AppLifecycleState.paused) jetzt = jetzt.add(d);
+              tester.binding.handleAppLifecycleStateChanged(z);
+            }
+          }
+          await warte(tester);
+        }
+
+        await gesperrtMitPasswort(tester);
+        await tippe(tester, anders);
+        final woerterFeld = find.descendant(of: hilfe, matching: find.byType(TextField));
+        final elf = woerter.take(11).toList();
+        await tester.enterText(woerterFeld, elf.join(' '));
+        await warte(tester);
+
+        /// Welche Woerter gerade irgendwo stehen, ausser im Feld selbst.
+        List<String> zuSehen() => [
+              for (final t in tester.widgetList<Text>(find.byType(Text)))
+                for (var i = 0; i < 11; i++)
+                  if (t.data == '${i + 1} ${elf[i]}') elf[i],
+            ];
+        expect(zuSehen(), hasLength(11));
+
+        await weg(const Duration(seconds: 90));
+        expect(tester.widget<TextField>(woerterFeld).controller!.text, elf.join(' '),
+            reason: 'wer sie einzeln aus einer anderen App holt, braucht ein wenig Zeit');
+        expect(zuSehen(), hasLength(11));
+
+        await weg(const Duration(minutes: 2));
+        expect(tester.widget<TextField>(woerterFeld).controller!.text, isEmpty);
+        expect(zuSehen(), isEmpty, reason: 'das Feld ist leer, die Woerter stehen noch darunter');
+        expect(find.textContaining(RegExp(r'\b11 ?/ ?12\b')), findsNothing);
+
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(seconds: 3));
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+        imBrowserFuerTests = null;
+      }
+    });
+  }
+
   group('Mit den zwoelf Woertern', () {
     testWidgets('OEFFNET, UND DANACH GIBT ES EIN NEUES PASSWORT', (tester) async {
       await gesperrtMitPasswort(tester);
@@ -263,6 +350,56 @@ void main() {
     });
   });
 
+  group('Quer mit offener Tastatur', () {
+    for (final (sprache, unlock) in [('en', 'UNLOCK'), ('de', 'ENTSPERREN')]) {
+      for (final schrift in [1.0, 1.5, 2.0]) {
+        testWidgets('NACH DEM FALSCHEN PASSWORT bleibt der Knopf ueber der Tastatur '
+            '($sprache, Schrift $schrift)', (tester) async {
+          await gesperrtMitPasswort(tester,
+              groesse: const Size(800, 360), schrift: schrift, sprache: sprache);
+          await tester.ensureVisible(feld);
+          await tester.tap(feld);
+          tester.view.viewInsets = const FakeViewPadding(bottom: 200);
+          await warte(tester);
+          final knopf = find.text(unlock);
+          for (var versuch = 0; versuch < 2; versuch++) {
+            await tester.enterText(feld, 'falsch');
+            await warte(tester);
+            expect(tester.getRect(knopf).bottom, lessThanOrEqualTo(160),
+                reason: 'vor Versuch ${versuch + 1}');
+            await tester.tap(knopf);
+            await bis(tester, () => find.text(textFuer(sprache, 'unlockFailed')).evaluate().isNotEmpty);
+            await warte(tester);
+            final r = tester.getRect(knopf);
+            expect(r.bottom, lessThanOrEqualTo(160), reason: 'er liegt unter der Tastatur');
+            expect(r.top, greaterThanOrEqualTo(0));
+            expect(knopf.hitTestable(), findsOneWidget);
+          }
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
+  });
+
+  testWidgets('EIN WORT, ZWEI WOERTER: der Satz stimmt in der Zahl', (tester) async {
+    kern.simulateExistingIdentity = false;
+    await starte(tester);
+    await tester.runAsync(
+        () => st.setzeEinstellungen(st.einstellungen.copyWith(sprache: 'de')));
+    await warte(tester);
+    await tippe(tester, find.text('ICH HABE SCHON 12 WÖRTER'));
+    for (final (eingabe, satz) in [
+      ('abandon', 'Das ist ein Wort, es braucht 12.'),
+      ('abandon ability', 'Das sind 2 Wörter, es braucht 12.'),
+    ]) {
+      await tester.enterText(find.byType(TextField), eingabe);
+      await tester.pump();
+      await tippe(tester, find.text('WIEDERHERSTELLEN'));
+      expect(find.text(satz), findsOneWidget);
+    }
+    expect(textFuer('en', 'restoreCountOne'), 'That is one word, it needs {soll}.');
+  });
+
   group('Sich ausweisen, quer mit offener Tastatur', () {
     /// Bis zur Frage nach Passwort oder Woertern; liefert das Feld darin.
     Future<Finder> frage(WidgetTester tester, {required bool woerterFrage}) async {
@@ -277,6 +414,7 @@ void main() {
       await warte(tester);
       await tester.tap(find.text('SETTINGS').first);
       await warte(tester);
+      await oeffneGruppe(tester, 'sperre');
       await tippe(tester, find.text('App password').first);
       await tester.tap(find.byKey(const ValueKey('passwort-aendern')));
       await warte(tester);
@@ -288,6 +426,31 @@ void main() {
       return find.descendant(
           of: find.byType(AlertDialog).last, matching: find.byType(EditableText));
     }
+
+    void lerntNicht(WidgetTester tester, Finder f) {
+      final e = tester.widget<EditableText>(f);
+      expect(e.enableIMEPersonalizedLearning, isFalse);
+      expect(e.enableSuggestions, isFalse);
+    }
+
+    testWidgets('DIE TASTATUR LERNT NICHTS aus Passwort und Woertern', (tester) async {
+      final woerterFeld = await frage(tester, woerterFrage: true);
+      expect(find.byKey(const ValueKey('nachweis-woerter')), findsOneWidget);
+      lerntNicht(tester, woerterFeld);
+      await tester.tap(find.text('Cancel').last);
+      await warte(tester);
+
+      await tester.runAsync(() => st.sperreWieder());
+      await warte(tester);
+      lerntNicht(tester, find.descendant(of: feld, matching: find.byType(EditableText)));
+    });
+
+    testWidgets('auch beim Wiederherstellen', (tester) async {
+      kern.simulateExistingIdentity = false;
+      await starte(tester);
+      await tippe(tester, find.text('I ALREADY HAVE 12 WORDS'));
+      lerntNicht(tester, find.byType(EditableText));
+    });
 
     for (final (woerterFrage, schrift) in [(false, 1.0), (false, 1.5), (true, 1.0), (true, 1.5)]) {
       testWidgets('${woerterFrage ? 'ZWOELF WOERTER' : 'PASSWORT'}, Schrift $schrift: man sieht, wohin man tippt',
@@ -331,6 +494,7 @@ void main() {
       expect(eins, findsOneWidget);
       await tippe(tester, ja);
       expect(zwei, findsOneWidget);
+      expect(tester.widget<Rueckfrage>(zwei).warnend, isTrue, reason: '"Endgültig löschen" war blau');
       expect(st.hatIdentitaet, isTrue, reason: 'nach EINER Rueckfrage geloescht');
 
       // Abbrechen bei der zweiten laesst alles, wie es ist.
@@ -360,6 +524,27 @@ void main() {
   });
 
   group('Nur ein Passwort: das Feld steht gleich da', () {
+    testWidgets('HANDY QUER MIT TASTATUR: Feld und "Entsperren" sind beide zu sehen',
+        (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      try {
+        await gesperrtMitPasswort(tester, groesse: const Size(667, 375));
+        await tester.showKeyboard(feld);
+        tester.view.viewInsets = const FakeViewPadding(bottom: 200);
+        addTearDown(tester.view.reset);
+        for (var i = 0; i < 6; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        final auf = find.text(textFuer('en', 'unlock').toUpperCase());
+        expect(feld.hitTestable(), findsOneWidget);
+        expect(auf.hitTestable(), findsOneWidget, reason: 'der Knopf lag hinter der Tastatur');
+        expect(tester.getRect(auf).bottom, lessThan(375 - 200));
+        await tester.pumpWidget(const SizedBox());
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
     testWidgets('AM RECHNER VORGEWAEHLT, EINGABETASTE ENTSPERRT', (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.windows;
       try {
@@ -418,6 +603,49 @@ void main() {
       await warte(tester);
       expect(feld, findsNothing);
       expect(find.text(textFuer('en', 'unlockPw').toUpperCase()), findsOneWidget);
+    });
+  });
+
+  group('Die Frage des Geraets selbst abgebrochen', () {
+    final fehlschlag = find.textContaining(textFuer('en', 'unlockFailed'));
+
+    testWidgets('AM SPERRBILDSCHIRM STEHT DANACH NICHTS, nach einem fremden Finger schon',
+        (tester) async {
+      await starte(tester);
+      await tester.runAsync(() => st.fuegeBiometrieHinzu());
+      await tester.runAsync(() => st.sperreWieder());
+      await warte(tester);
+      final bio = find.text(textFuer('en', 'unlockBio').toUpperCase());
+      ablage.abbruch = true;
+      await tippe(tester, bio);
+      await warte(tester);
+      expect(st.gesperrt, isTrue);
+      expect(fehlschlag, findsNothing, reason: 'er hat es selbst abgebrochen');
+      ablage
+        ..abbruch = false
+        ..falsch = true;
+      await tippe(tester, bio);
+      await warte(tester);
+      expect(fehlschlag, findsOneWidget);
+    });
+
+    testWidgets('BEIM BESTAETIGEN IN DEN EINSTELLUNGEN ebenso', (tester) async {
+      await starte(tester);
+      await tester.runAsync(() => st.fuegeBiometrieHinzu());
+      ablage.abbruch = true;
+      await expectLater(tester.runAsync(() async {
+        try {
+          return await st.bestaetigeMitBiometrie();
+        } on EntsperrenAbgebrochen {
+          return null;
+        }
+      }), completion(isNull));
+      ablage
+        ..abbruch = false
+        ..falsch = true;
+      expect(await tester.runAsync(() => st.bestaetigeMitBiometrie()), isFalse);
+      await warte(tester);
+      await warte(tester);
     });
   });
 
@@ -521,6 +749,7 @@ void main() {
     testWidgets('ZWEIMAL GETIPPT LEGT NUR EINES AN', (tester) async {
       await starte(tester);
       await tippe(tester, find.text('SETTINGS'));
+      await oeffneGruppe(tester, 'sperre');
       await tippe(tester, find.text(textFuer('en', 'unlockPw')).first);
       await tester.enterText(eins, echtes);
       await tester.enterText(zwei, echtes);
@@ -563,6 +792,7 @@ void main() {
       await starte(tester);
       await tester.runAsync(() => st.fuegeBiometrieHinzu());
       await tippe(tester, find.text('SETTINGS'));
+      await oeffneGruppe(tester, 'sperre');
       expect(find.text(textFuer('en', 'n_sperre.jedeAllein')), findsOneWidget);
       expect(find.text(textFuer('en', 'n_sperre.nurBio')), findsOneWidget);
 
@@ -576,6 +806,7 @@ void main() {
         (tester) async {
       await starte(tester);
       await tippe(tester, find.text('SETTINGS'));
+      await oeffneGruppe(tester, 'sperre');
       await tippe(tester, find.text(textFuer('en', 'unlockPw')).first);
       final eins = find.byKey(const ValueKey('passwort-eins'));
       final zwei = find.byKey(const ValueKey('passwort-zwei'));

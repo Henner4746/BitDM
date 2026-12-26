@@ -77,7 +77,10 @@ class Verlaufsliste extends StatefulWidget {
     this.hatAeltere = false,
     this.holeAeltere,
     this.sprung,
+    this.zumNeuen = false,
     this.sprungGenommen,
+    this.rand = const EdgeInsets.all(17),
+    this.knopfRand = const EdgeInsets.all(12),
   });
 
   /// Aelteste zuerst.
@@ -115,17 +118,29 @@ class Verlaufsliste extends StatefulWidget {
   /// waere der zweite zur selben Nachricht keiner.
   final ({String nachrichtId, int nr})? sprung;
 
+  /// Der Sprung gilt der ersten neuen Nachricht: sie kommt an den oberen Rand,
+  /// leuchtet nicht, und was darunter steht, zaehlt als neu. Passt alles Neue
+  /// aufs Bild, bleibt die Liste am Ende.
+  final bool zumNeuen;
+
   /// Gerufen, sobald der Sprung angenommen ist. Bliebe er stehen, spraenge die
   /// Liste beim naechsten Oeffnen noch einmal.
   final void Function(int nr)? sprungGenommen;
+
+  /// Der Rand um die Nachrichten. Laeuft die Liste unter Leisten durch, steht hier,
+  /// wie viel sie verdecken.
+  final EdgeInsets rand;
+
+  /// Abstand des Knopfs "nach unten" von der Ecke.
+  final EdgeInsets knopfRand;
 
   @override
   State<Verlaufsliste> createState() => _VerlaufslisteState();
 }
 
 class _VerlaufslisteState extends State<Verlaufsliste> {
-  /// Der Rand um die Nachrichten.
-  static const double _rand = 17;
+  /// Der Rand unter der letzten Nachricht.
+  double get _rand => widget.rand.bottom;
 
   /// Bis zu diesem Abstand gilt "steht am Ende": etwa eine Nachricht. Wer so
   /// nah dran ist, hat die Liste nicht verlassen, sondern nur einen Rest
@@ -265,7 +280,9 @@ class _VerlaufslisteState extends State<Verlaufsliste> {
       final o? => o.maxScrollExtent - o.minScrollExtent < 1,
       null => false,
     };
-    if (passt || widget.mitlaufen && (eigene || _abstand <= _nahAmEnde)) {
+    // DIE EIGENE IMMER, auch ohne "Neuen Nachrichten folgen": der Schalter gilt
+    // dem, was andere schreiben (Funktionstest vom 25.12.2026, B-015).
+    if (passt || eigene || widget.mitlaufen && _abstand <= _nahAmEnde) {
       if (alteReihe.isNotEmpty) _gleitet = letzte;
       final weitWeg = _abstand > (_ort?.viewportDimension ?? 0);
       ankerWarUnten || weitWeg ? _ankereUnten() : _geheAnsEnde();
@@ -352,16 +369,25 @@ class _VerlaufslisteState extends State<Verlaufsliste> {
     // Nicht am Ende halten: dafuer muessten alle Zeilen bis dorthin gebaut
     // werden, nur um sie gleich wieder wegzuwerfen.
     _legeAnsEnde(false);
-    _leuchtet = _anker;
-    _leuchtZeit?.cancel();
-    _leuchtZeit = Timer(const Duration(milliseconds: 1700), () {
-      if (mounted) setState(() => _leuchtet = null);
-    });
+    final zumNeuen = widget.zumNeuen;
+    if (zumNeuen) {
+      _gesehenBis = i > 0 ? _reihe[i - 1] : null;
+    } else {
+      _leuchtet = _anker;
+      _leuchtZeit?.cancel();
+      _leuchtZeit = Timer(const Duration(milliseconds: 1700), () {
+        if (mounted) setState(() => _leuchtet = null);
+      });
+    }
     // Erst in die Mitte. Gemessen werden kann nur, was gelegt ist, deshalb
     // alles Weitere je ein Bild spaeter.
     _nachDemBau(() {
       final o = _ort!;
-      _lauf.jumpTo(math.max(-o.viewportDimension * 0.45, o.minScrollExtent));
+      final hoehe = zumNeuen ? _gebaut[_anker]?.context.size?.height : null;
+      final hoch = hoehe == null
+          ? o.viewportDimension * 0.45
+          : o.viewportDimension - widget.rand.top - hoehe;
+      _lauf.jumpTo(math.max(-hoch, o.minScrollExtent));
       _nachDemBau(_schliesseLuecke);
     });
     return true;
@@ -530,7 +556,7 @@ class _VerlaufslisteState extends State<Verlaufsliste> {
             semanticChildCount: n + 1,
             slivers: [
               SliverPadding(
-                padding: EdgeInsets.fromLTRB(_rand, 0, _rand, unterhalb > 0 ? _rand : 0),
+                padding: widget.rand.copyWith(top: 0, bottom: unterhalb > 0 ? _rand : 0),
                 sliver: SliverList(
                   delegate: SliverChildBuilderDelegate(
                     (c, i) => _zeile(c, a + 1 + i),
@@ -545,7 +571,7 @@ class _VerlaufslisteState extends State<Verlaufsliste> {
               ),
               SliverPadding(
                 key: _mitte,
-                padding: EdgeInsets.fromLTRB(_rand, _rand, _rand, unterhalb > 0 ? 0 : _rand),
+                padding: widget.rand.copyWith(bottom: unterhalb > 0 ? 0 : _rand),
                 sliver: SliverList(
                   key: ValueKey<int>(_frisch),
                   delegate: SliverChildBuilderDelegate(
@@ -567,7 +593,10 @@ class _VerlaufslisteState extends State<Verlaufsliste> {
         ),
       ),
       if (_zeigeKnopf)
-        Positioned(right: 12, bottom: 12, child: widget.knopf(_neue, _nachUnten)),
+        Positioned(
+            right: widget.knopfRand.right,
+            bottom: widget.knopfRand.bottom,
+            child: widget.knopf(_neue, _nachUnten)),
     ]);
   }
 }

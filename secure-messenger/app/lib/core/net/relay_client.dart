@@ -102,6 +102,17 @@ class RelayException implements Exception, Ausgangsfehler {
     };
   }
 
+  /// Der Grund, wenn er die Anmeldung ohne Angabe ablehnt: ein Schluessel passt
+  /// nicht zu dem, was er kennt.
+  static const abgelehnt = 'der Server hat die Anmeldung abgelehnt';
+
+  /// Ob er dieses Geraet nicht (mehr) kennt oder ihm seinen Schluessel nicht
+  /// glaubt, auf jedem der drei Wege, auf denen er das sagt.
+  bool get geraetPasstNicht =>
+      this is RelayAbgemeldetFehler ||
+      statusCode == 403 ||
+      grund == abgelehnt && absage == null;
+
   /// Aus einem Rahmen oder Rumpf des Relays (`code`, `retry_after`).
   factory RelayException._ausRumpf(String grund, Map<Object?, Object?> m,
       {int? statusCode}) {
@@ -124,6 +135,18 @@ class RelayException implements Exception, Ausgangsfehler {
   @override
   String toString() =>
       'RelayException: $grund${statusCode == null ? '' : ' (HTTP $statusCode)'}';
+}
+
+/// Was hier gespeichert wurde, uebersteht das Neuladen nicht
+/// ([RelayClient.erstFest]): es geht nichts hinaus, was darauf beruht.
+///
+/// VORHER GING ES TROTZDEM HINAUS (Funktionstest vom 25.12.2026, B-001). Nach
+/// dem Neuladen stand der Ratchet dann auf einem Stand, den die Gegenseite
+/// laengst verbraucht hatte, und der Chat blieb in beide Richtungen still.
+class SpeicherVoll extends RelayException {
+  const SpeicherVoll() : super('der eigene Speicher nimmt nichts mehr an');
+  @override
+  bool get nichtsHinaus => true;
 }
 
 /// Der Relay kennt dieses Geraet nicht (WebSocket-Schluss 4401, "erst
@@ -227,6 +250,12 @@ class RelayNeuesteFassung extends RelayEvent {
   const RelayNeuesteFassung(this.fassung);
 }
 
+/// Der Relay hat bei der Anmeldung keine Fassung genannt: er kennt das Feld
+/// nicht, oder eine Ansage wurde zurueckgenommen.
+class RelayKeineFassung extends RelayEvent {
+  const RelayKeineFassung();
+}
+
 /// Die Verbindung ist weg. Ob und wann neu verbunden wird, entscheidet die
 /// Schicht darueber.
 /// Die Erlaubnis des Relays, ein Stueck im Zwischenlager abzulegen.
@@ -306,14 +335,25 @@ class RelayClient {
       _aufbauFrist ?? Duration(seconds: Netzweg.proxy == null ? 30 : 75);
 
   /// Kehrt zurueck, wenn alles bisher Gespeicherte einen Neustart uebersteht,
-  /// und sagt, ob es das tut. Nur im Browser gesetzt (store/festigkeit_web.dart);
+  /// und sagt, ob es das tut. Nur im Browser gesetzt (store/ablage_vfs.dart);
   /// auf dem Geraet steht es nach dem COMMIT schon fest.
   ///
-  /// Gewartet wird an drei Stellen: bevor eine Nachricht bestaetigt wird (der
-  /// Relay loescht sie daraufhin), bevor etwas Verschluesseltes hinausgeht (der
-  /// Ratchet darf danach nicht zurueckspringen) und bevor Schluessel
-  /// hochgeladen werden (zu jedem muss der private Teil noch da sein).
+  /// Gewartet wird, bevor eine Nachricht bestaetigt wird (der Relay loescht sie
+  /// daraufhin), bevor etwas Verschluesseltes hinausgeht (der Ratchet darf
+  /// danach nicht zurueckspringen) und bevor Schluessel oder die Geraeteliste
+  /// hochgeladen werden (der private Teil muss noch da sein).
+  ///
+  /// SAGT SIE NEIN, GESCHIEHT NICHTS DAVON: Gesendetes scheitert mit
+  /// [SpeicherVoll], und ein Nachweis wartet, bis es doch noch feststeht
+  /// ([bestaetigeOffene]).
   final Future<bool> Function()? erstFest;
+
+  /// Vor allem, was sich auf den eigenen Speicher verlaesst.
+  Future<void> _nurWennFest() async {
+    if (erstFest case final warteAuf? when !await warteAuf()) {
+      throw const SpeicherVoll();
+    }
+  }
 
   /// Wie lang ein Nonce des Relays zu sein hat, auf das Byte.
   ///
@@ -393,6 +433,10 @@ class RelayClient {
   /// nach der eigenen Geraeteliste gefragt wurde (§1) — und dafuer braucht es
   /// diesen Client schon.
   int? geraeteKennung;
+
+  /// Der oeffentliche Schluessel fuer Browser-Push (core/web_push.dart), wenn
+  /// dieser Relay ihn anbietet. Null heisst: hier gibt es ihn nicht.
+  String? webPushSchluessel;
 
   /// Der Geraeteschluessel dieses Geraets (docs/GERAETEABMELDUNG.md §8.1).
   ///
@@ -495,7 +539,7 @@ class RelayClient {
     final signatur = identity.keyPair.sign(message: nachricht);
     final gs = geraeteSchluessel;
 
-    await erstFest?.call();
+    await _nurWennFest();
     final antwort = await _postJson('/register', {
       'bundle': bundle.toJson(),
       'signature': base64.encode(signatur),
@@ -593,12 +637,14 @@ class RelayClient {
   /// fuehrt. 409: die Epoche passt nicht (jemand war schneller); 404/405: der
   /// Relay kennt keine Geraeteliste.
   Future<int> setzeGeraeteliste(Geraeteliste liste) async {
+    await _nurWennFest();
     final antwort = await _postJson('/geraeteliste', liste.alsJson());
     return (antwort['epoche'] as num?)?.toInt() ?? liste.epoche;
   }
 
   /// Bittet um Beitritt (§8.5).
   Future<void> beantrageBeitritt(Beitrittsanfrage anfrage) async {
+    await _nurWennFest();
     await _postJson('/geraeteliste/beitritt', anfrage.alsJson());
   }
 
@@ -810,19 +856,24 @@ class RelayClient {
         if (m['ok'] == true) {
           _istAngemeldet = true;
           _kannFluechtig = m['fluechtig'] == true;
+          final wp = m['webpush'];
+          webPushSchluessel = wp is String && wp.length == 87 ? wp : null;
           // VOR dem Abschluss der Anmeldung: wer nach `connect()` fragt,
           // findet die Fassung dann schon vor.
+          //
+          // AUCH "NICHTS" IST EINE AUSKUNFT: nimmt Henrik eine Ansage zurueck,
+          // darf niemand die Fassung mehr einrichten (core/update/).
           final f = liesFassung(m['neueste']);
-          if (f != null) {
-            _neuesteFassung = f;
-            _events.add(RelayNeuesteFassung(f));
-          }
+          _neuesteFassung = f;
+          _events.add(f == null
+              ? const RelayKeineFassung()
+              : RelayNeuesteFassung(f));
           if (!angemeldet.isCompleted) angemeldet.complete();
         } else if (!angemeldet.isCompleted) {
           // MIT DEM GRUND, wenn der Relay einen nennt (gesperrt, ausgelastet).
           // Sein Wortlaut geht nicht mit: gezeigt wird ein eigener Text.
           angemeldet.completeError(RelayException._ausRumpf(
-              'der Server hat die Anmeldung abgelehnt', m));
+              RelayException.abgelehnt, m));
         }
 
       case 'message':
@@ -1003,7 +1054,7 @@ class RelayClient {
   Future<void> sendeFluechtig(
       String to, int? geraet, Uint8List ciphertext) async {
     if (_angemeldete == null) throw const RelayException('nicht verbunden');
-    if (erstFest case final warteAuf?) await warteAuf();
+    await _nurWennFest();
     final ws = _angemeldete;
     if (ws == null) throw const RelayException('nicht verbunden');
     if (!_kannFluechtig) {
@@ -1213,7 +1264,7 @@ class RelayClient {
   Future<void> sendeAnGeraet(
       String to, int? geraet, Uint8List ciphertext) async {
     if (_angemeldete == null) throw const RelayException('nicht verbunden');
-    if (erstFest case final warteAuf?) await warteAuf();
+    await _nurWennFest();
     final ws = _angemeldete;
     if (ws == null) throw const RelayException('nicht verbunden');
 
@@ -1319,17 +1370,26 @@ class RelayClient {
   /// kommt noch einmal — genau die Richtung, in die der Irrtum fallen soll.
   ///
   /// Mit [erstFest] geht der Nachweis erst hinaus, wenn die Zeile einen
-  /// Neustart uebersteht, und sonst gar nicht: dann schickt der Relay sie beim
-  /// naechsten Verbinden noch einmal, und doppelt gelesen wird nichts.
+  /// Neustart uebersteht. So lange liegt sie beim Relay, und wer vorher neu
+  /// laedt, bekommt sie noch einmal; doppelt gelesen wird nichts.
   void bestaetigeEmpfang(int q) {
-    if (erstFest case final warteAuf?) {
-      unawaited(warteAuf().then((ok) {
-        if (ok) _sendeNachweis(q);
-      }));
-    } else {
-      _sendeNachweis(q);
-    }
+    if (erstFest == null) return _sendeNachweis(q);
+    _unbestaetigt.add(q);
+    bestaetigeOffene();
   }
+
+  /// Schickt die Nachweise, die noch darauf warten, dass es feststeht. Der Kern
+  /// ruft das auch, wenn der Speicher wieder etwas annimmt.
+  void bestaetigeOffene() {
+    final warteAuf = erstFest;
+    if (warteAuf == null || _unbestaetigt.isEmpty) return;
+    final jetzt = {..._unbestaetigt};
+    unawaited(warteAuf().then((ok) {
+      if (ok) jetzt.where(_unbestaetigt.remove).forEach(_sendeNachweis);
+    }));
+  }
+
+  final Set<int> _unbestaetigt = {};
 
   void _sendeNachweis(int q) {
     final ws = _angemeldete;

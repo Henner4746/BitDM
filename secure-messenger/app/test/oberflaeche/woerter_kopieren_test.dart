@@ -17,6 +17,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../support/einst.dart';
 import '../support/woerter_probe_hilfe.dart';
 
 const _woerter = 'abandon abandon abandon abandon abandon abandon '
@@ -139,6 +140,65 @@ void main() {
     expect(find.text('SKIP FOR NOW'), findsOneWidget);
   });
 
+  testWidgets('NACH DER FRIST STEHT DER HINWEIS NICHT WIEDER DA, wenn man die Woerter noch '
+      'einmal zeigt', (tester) async {
+    addTearDown(() => Home.jetzt = DateTime.now);
+    await bisZuDenWoertern(tester);
+    await tester.tap(knopf);
+    await warte(tester);
+    expect(hinweis, findsOneWidget);
+
+    Future<void> hinUndZurueck() async {
+      await tester.ensureVisible(find.text('I WROTE THEM DOWN'));
+      await tester.tap(find.text('I WROTE THEM DOWN'));
+      await warte(tester);
+      expect(hinweis, findsNothing);
+      final liste = find.byKey(const ValueKey('probe-liste'));
+      await tester.ensureVisible(liste);
+      await tester.tap(liste);
+      await warte(tester);
+      expect(knopf, findsOneWidget);
+    }
+
+    // Vorher gilt er noch, mit dem Rest der Zeit.
+    Home.jetzt = () => DateTime.now().add(const Duration(seconds: 40));
+    await hinUndZurueck();
+    expect(hinweis, findsOneWidget);
+    expect(hinweisText(tester), matches(RegExp(r'\b(1\d|20) s\b')));
+
+    Home.jetzt = () => DateTime.now().add(const Duration(seconds: 61));
+    await hinUndZurueck();
+    expect(hinweis, findsNothing, reason: 'die Ablage ist laengst leer');
+    await tester.pump(const Duration(seconds: 61));
+  });
+
+  for (final groesse in const [Size(1280, 720), Size(900, 480)]) {
+    testWidgets('IM FENSTER VON ${groesse.width.toInt()} x ${groesse.height.toInt()} ist '
+        '"I WROTE THEM DOWN" zu sehen, ohne zu rollen', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      try {
+        tester.view.physicalSize = groesse;
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+        await bisZuDenWoertern(tester);
+        final weiter = find.text('I WROTE THEM DOWN');
+        expect(weiter.hitTestable(), findsOneWidget, reason: 'der einzige Weg weiter fehlte');
+        expect(tester.getBottomLeft(weiter).dy, lessThan(groesse.height - 10));
+        // Alles andere ist durch Rollen da.
+        await tester.ensureVisible(find.text('about'));
+        await tester.pump();
+        expect(find.text('about').hitTestable(), findsOneWidget);
+        await tester.ensureVisible(knopf);
+        await tester.pump();
+        expect(knopf.hitTestable(), findsOneWidget);
+        expect(weiter.hitTestable(), findsOneWidget);
+        await warte(tester, 2400);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+  }
+
   testWidgets('IM FENSTER: Knopf und Hinweis stehen bei den Woertern, und '
       '"I WROTE THEM DOWN" bleibt im Bild', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
@@ -198,6 +258,7 @@ void main() {
         st.einstellungen.copyWith(blockScreenshots: false)));
     await tester.tap(find.text('SETTINGS'));
     await warte(tester);
+    await oeffneGruppe(tester, 'konto');
     expect(schutz.last, isFalse);
 
     Future<void> oeffne() async {

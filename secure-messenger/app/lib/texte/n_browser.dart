@@ -12,6 +12,10 @@ const Map<String, Map<String, String>> texteNBrowser = {
         'There was already an identity in this browser. Get it back with your '
             '12 words. Contacts and messages come back with it.',
     'n_browser.neuAnfangen': 'Start over',
+    // In der Rueckfrage zu "Alles loeschen", wenn der Browser nicht mitspielte.
+    'n_browser.dateienNochDa':
+        'Deleting did not finish. Encrypted BitDM data is still in this browser. '
+            'Try again, or reload the page and BitDM deletes the rest.',
 
     // Der Schritt nach den zwoelf Woertern (home/browser_start.dart).
     'n_browser.passwortText':
@@ -34,6 +38,17 @@ const Map<String, Map<String, String>> texteNBrowser = {
     'n_browser.linkKopieren': 'Copy invitation',
     'n_browser.linkKopiert': 'Copied',
 
+    // Der Browser speichert nichts mehr (core/store/speicherlage.dart): in der
+    // Liste, im Chat, und an der Schreibzeile, wenn jemand trotzdem sendet.
+    'n_browser.speicherVoll':
+        'This browser cannot save anything right now, usually because the '
+            'device is out of space. So BitDM is not sending anything. Free up '
+            'some space and keep this page open, and it carries on by itself. '
+            'If you reload before that, what you wrote last is gone. What '
+            'others send you waits on the server.',
+    'n_browser.speicherVollNicht': 
+        'Not sent. It stays here until something can be saved again.',
+
     // Einstellungen > Zugriff: was der Browser zum Speicher gesagt hat.
     'n_browser.speicherJa':
         'This browser has agreed to keep your BitDM data. If you clear your '
@@ -48,6 +63,10 @@ const Map<String, Map<String, String>> texteNBrowser = {
         'In diesem Browser gab es schon eine Identität. Hol sie mit deinen 12 '
             'Wörtern zurück. Kontakte und Nachrichten kommen mit.',
     'n_browser.neuAnfangen': 'Neu anfangen',
+    'n_browser.dateienNochDa':
+        'Das Löschen wurde nicht fertig. In diesem Browser liegen noch '
+            'verschlüsselte Daten von BitDM. Versuch es noch einmal oder lade die '
+            'Seite neu, dann löscht BitDM den Rest.',
 
     'n_browser.passwortText':
         'Mit einem App-Passwort bleibt deine Identität in diesem Browser, '
@@ -69,6 +88,15 @@ const Map<String, Map<String, String>> texteNBrowser = {
     'n_browser.linkEinfuegen': 'Einladungslink einfügen',
     'n_browser.linkKopieren': 'Einladung kopieren',
     'n_browser.linkKopiert': 'Kopiert',
+
+    'n_browser.speicherVoll':
+        'Dieser Browser kann gerade nichts speichern, meist weil auf dem Gerät '
+            'kein Platz mehr ist. BitDM sendet deshalb nichts. Mach Platz frei '
+            'und lass diese Seite offen, dann geht es von selbst weiter. Lädst '
+            'du sie vorher neu, ist weg, was du zuletzt geschrieben hast. Was '
+            'andere dir schicken, wartet auf dem Server.',
+    'n_browser.speicherVollNicht': 
+        'Nicht gesendet. Es bleibt hier, bis wieder etwas gespeichert werden kann.',
 
     'n_browser.speicherJa':
         'Dieser Browser hat zugesagt, deine BitDM-Daten zu behalten. Löschst '

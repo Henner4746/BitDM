@@ -33,6 +33,10 @@ export 'spitzname.dart' show Spitzname;
 /// Max UTF-8 byte length of a single text message.
 const int kMaxTextBytes = 4096;
 
+/// Bis zu dieser Groesse behaelt BitDM eine eigene Kopie von dem, was man
+/// sendet. Ein grosser Versand soll nicht den Platz verdoppeln.
+const int eigeneKopieBis = 50 * 1024 * 1024;
+
 /// Number of words in a recovery phrase (BIP39, 128 bits of entropy).
 const int kRecoveryPhraseWords = 12;
 
@@ -364,7 +368,8 @@ abstract class MessengerCore {
   Future<void> setzeFernloeschung(Fernloeschung f);
 
   /// Bittet [contactId], sich zu loeschen — als dessen Vertrauenskontakt.
-  Future<void> sendeLoeschanfrage(String contactId);
+  /// false: gespeichert, geht aber erst hinaus, wenn die Verbindung wieder da ist.
+  Future<bool> sendeLoeschanfrage(String contactId);
 
   /// Meldet, wenn genug Vertrauenskontakte gebeten haben (mit Faelligkeit).
   Stream<Fernloeschung> get fernloeschungAusgeloest;
@@ -384,8 +389,9 @@ abstract class MessengerCore {
   /// er es nicht gesagt hat (aeltere Relays sagen es nie).
   String? get neuesteFassung;
 
-  /// Meldet [neuesteFassung], sobald der Relay sie bei der Anmeldung nennt.
-  Stream<String> get neuesteFassungGemeldet;
+  /// Meldet nach jeder Anmeldung [neuesteFassung], auch null: dann nennt der
+  /// Relay keine, oder keine mehr.
+  Stream<String?> get neuesteFassungGemeldet;
 
   /// Welche Mitglieder eine eigene Gruppennachricht schon haben.
   Future<Set<String>> zugestelltAn(String gruppe, String messageId);
@@ -422,8 +428,14 @@ abstract class MessengerCore {
   Future<List<Message>> getGeplante(String contactId);
 
   /// Verschiebt eine geplante Nachricht auf [um], ohne [um] geht sie gleich
-  /// hinaus. false: sie ist inzwischen schon draussen oder geloescht.
+  /// hinaus. false: sie ist inzwischen schon draussen, vielleicht unterwegs oder
+  /// geloescht. Ist ihre Zeit um, sie aber sicher noch hier, geht es weiter.
   Future<bool> verschiebeGeplante(String contactId, String messageId, DateTime? um);
+
+  /// Wie [loescheFuerMich], aber nur, solange eine geplante Nachricht SICHER noch
+  /// hier ist, auch nach ihrer Zeit. false: sie ist schon draussen oder kann
+  /// unterwegs sein, und nichts wurde geloescht.
+  Future<bool> loescheGeplante(String contactId, String messageId);
 
   /// Holt zurueck, was das letzte [loescheFuerMich] wegnahm — solange dessen
   /// Dateien noch da sind ([rueckholFrist]). false: zu spaet.
@@ -572,6 +584,10 @@ abstract class MessengerCore {
   /// `NotInitializedException`, wenn gesperrt, und `RuheDateiKaputt`, wenn
   /// die Datei nicht aufgeht.
   Future<File> entschluesselterAnhang(String contactId, String messageId);
+
+  /// Derselbe Klartext Stueck fuer Stueck, ohne Datei. Wirft wie
+  /// [entschluesselterAnhang], auch wenn mittendrin gesperrt wird.
+  Stream<Uint8List> anhangStuecke(String contactId, String messageId);
 
   /// Der Klartext eines geholten Anhangs im Speicher, hoechstens [grenze]
   /// Byte (sonst `RuheDateiZuGross`). Fuer Vorschaubilder — ohne Datei.

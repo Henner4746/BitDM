@@ -12,8 +12,14 @@
   in 202 ms) und docs/NAHBEREICH.md. Reichweite "etwa zehn Meter drinnen" ist
   der Satz aus der App selbst (data.dart, nearStep3Body). Bedingungen: Android
   12 (kein Standortrecht, siehe AndroidManifest.xml), BLE 5.0 auf beiden
-  Seiten (ESP32-Messung im README). Kein Vermaschen: es gibt keinen Code, der
-  Nachrichten ueber fremde Telefone weiterreicht (core/nah/).
+  Seiten (ESP32-Messung im README).
+
+  Seit 25.12.2026 gilt die Seite fuer die Version NACH 2.3.1 und geht erst mit
+  ihr online: versiegelte Funkpakete und Prueffrage (docs/NAHBEREICH.md,
+  "Funkrahmen, Fassung 2") und "Fuer andere weiterreichen"
+  (docs/WEITERREICHEN.md, ab Werk aus, nur Android). Die Reichweiten und Zeiten
+  in WEITERREICHEN.md sind gerechnet, nicht gemessen: hier NICHT nennen. Ist
+  beides auf echten Telefonen gelaufen, "Noch offen" unten anpassen.
 
   Gestaltung wie vs.html, Englisch zuerst.
 -->
@@ -66,7 +72,7 @@
       "description": "Send encrypted messages to nearby phones over Bluetooth LE, without Wi-Fi, mobile data or a server. What BitDM needs, its range, measured times, limits.",
       "inLanguage": ["en", "de"],
       "datePublished": "2026-10-14",
-      "dateModified": "2026-12-22",
+      "dateModified": "2026-12-25",
       "mainEntityOfPage": "https://bitdm.net/messaging-without-internet-bluetooth.html",
       "author": {"@id": "https://bitdm.net/#projekt", "@type": "Organization", "name": "BitDM", "url": "https://bitdm.net/"},
       "publisher": {"@id": "https://bitdm.net/#projekt", "@type": "Organization", "name": "BitDM", "url": "https://bitdm.net/"},
@@ -79,7 +85,7 @@
         {
           "@type": "Question",
           "name": "Can I send messages without internet?",
-          "acceptedAnswer": {"@type": "Answer", "text": "With BitDM, yes, between Android phones in Bluetooth range, so in the same room. Switch on “Use Bluetooth” on both beforehand. Both need Android 12 or newer and Bluetooth 5.0. It only sends text; attachments need a server."}
+          "acceptedAnswer": {"@type": "Answer", "text": "With BitDM, yes, between Android phones in Bluetooth range, so in the same room. Switch on “Use Bluetooth” on both beforehand. Both need Android 12 or newer, Bluetooth 5.0 and an up-to-date BitDM. It only sends text; attachments need a server."}
         },
         {
           "@type": "Question",
@@ -89,7 +95,7 @@
         {
           "@type": "Question",
           "name": "Is it a mesh network?",
-          "acceptedAnswer": {"@type": "Answer", "text": "No. BitDM delivers straight from one phone to the other and doesn't pass messages on through anyone else's phone."}
+          "acceptedAnswer": {"@type": "Answer", "text": "Not by default: messages go straight from one phone to the other. If you and your contact both switch on “Pass on for others”, other people's Android phones running BitDM can carry messages along without seeing the content, the sender or the recipient. That only works if there are people with BitDM along the way who have switched it on too."}
         }
       ]
     }
@@ -216,6 +222,8 @@ footer a{color:var(--muted)}
   *,*::before,*::after{animation-duration:.01ms!important; transition-duration:.01ms!important}
 }
 </style>
+<!-- Ohne JavaScript kann der Sprachumschalter nichts tun. -->
+<noscript><style>.toggle{display:none!important}</style></noscript>
 </head>
 
 <body>
@@ -243,8 +251,8 @@ footer a{color:var(--muted)}
     <span class="screen screen-lit en">Guide</span>
     <h1><span class="de">Nachrichten ohne Internet, über Bluetooth</span><span class="en">Messaging without internet, over Bluetooth</span></h1>
     <p class="stamp">
-      <span class="de">Wie der Nahbereich von BitDM funktioniert, mit seinen Voraussetzungen und Grenzen. Stand: 22.&nbsp;Dezember 2026.</span>
-      <span class="en">How BitDM's nearby mode works, plus what it needs and where it stops. As of 22&nbsp;December 2026.</span>
+      <span class="de">Wie der Nahbereich von BitDM funktioniert, mit seinen Voraussetzungen und Grenzen. Stand: 25.&nbsp;Dezember 2026.</span>
+      <span class="en">How BitDM's nearby mode works, plus what it needs and where it stops. As of 25&nbsp;December 2026.</span>
     </p>
   </header>
 
@@ -259,10 +267,10 @@ footer a{color:var(--muted)}
   </section>
 
   <section>
-    <h2><span class="de">Zwei Schalter</span><span class="en">Two switches</span></h2>
+    <h2><span class="de">Drei Schalter</span><span class="en">Three switches</span></h2>
     <!-- Ab Werk aus: naheAn = false in app/lib/core/models.dart. -->
-    <p class="de"><strong>Ab Werk ist Bluetooth aus.</strong> Schaltet es auf beiden Telefonen ein, bevor ihr es braucht: Einstellungen, „Bluetooth benutzen“. Werdet außerdem vorher Kontakte, solange ihr Internet habt.</p>
-    <p class="en"><strong>Bluetooth is off by default.</strong> Switch it on on both phones before you need it: Settings, “Use Bluetooth”. Also become contacts beforehand, while you still have internet.</p>
+    <p class="de"><strong>Ab Werk ist Bluetooth aus.</strong> Schaltet es auf beiden Telefonen ein, bevor ihr es braucht: Einstellungen › Verbindung, „Bluetooth benutzen“. Werdet außerdem vorher Kontakte, solange ihr Internet habt.</p>
+    <p class="en"><strong>Bluetooth is off by default.</strong> Switch it on on both phones before you need it: Settings › Connection, “Use Bluetooth”. Also become contacts beforehand, while you still have internet.</p>
     <ul class="ways">
       <li>
         <span class="way-name de">Bluetooth benutzen</span>
@@ -276,6 +284,12 @@ footer a{color:var(--muted)}
         <span class="de">BitDM schickt und holt Nachrichten über keinen Server mehr. Kontakte in Bluetooth-Reichweite bekommen Nachrichten direkt. Alles andere wartet bis zum Ausschalten und geht dann gesammelt raus, in der Reihenfolge, in der du es geschrieben hast.</span>
         <span class="en">BitDM no longer sends or fetches messages through any server. Contacts in Bluetooth range get messages directly. Everything else waits until you switch it off, then goes out in one go, in the order you wrote it.</span>
       </li>
+      <li>
+        <span class="way-name de">Für andere weiterreichen</span>
+        <span class="way-name en">Pass on for others</span>
+        <span class="de">Dein Handy trägt Nachrichten für andere mit, und andere tragen deine. Auch das ist ab Werk aus. <a href="#weiterreichen">Mehr dazu weiter unten</a>.</span>
+        <span class="en">Your phone carries messages for other people, and they carry yours. This is off by default too. <a href="#weiterreichen">More on that below</a>.</span>
+      </li>
     </ul>
     <p class="de">Jede Nachricht nimmt nur einen Weg, sonst müsste derselbe Text zweimal verschlüsselt werden. „Nur in der Nähe“ ist auch kein Flugmodus. Andere Apps und die Internetverbindung des Telefons laufen weiter, nur BitDM benutzt sie nicht mehr.</p>
     <p class="en">Each message takes only one path; two would mean encrypting the same text twice. “Nearby only” isn't flight mode either. Other apps and the phone's internet connection keep working, and only BitDM stops using it.</p>
@@ -286,6 +300,7 @@ footer a{color:var(--muted)}
     <ul class="de">
       <li><strong>Android 12 oder neuer auf beiden Telefonen.</strong> Ältere Versionen behandeln eine Bluetooth-Suche wie eine Ortung und verlangen dafür den Standortzugriff, um den BitDM nicht bittet. Dort lehnt die App den Nahbereich ab und nennt den Grund.</li>
       <li><strong>Bluetooth LE 5.0 auf beiden Seiten.</strong> Bluetooth 4.2 empfängt die erweiterte Werbung nicht, die BitDM benutzt; gemessen an einem ESP32-Prüfstand.</li>
+      <li><strong>Eine aktuelle Version auf beiden Telefonen.</strong> Ein Telefon mit 2.3.1 oder älter und eines mit einer neueren Version sehen sich über Bluetooth nicht. Nachrichten zwischen ihnen gehen über den Relay oder warten, verloren geht keine.</li>
       <li><strong>Die andere Person als Kontakt.</strong> Du findest nur Leute, die schon in deinen Kontakten sind. Eine Kontaktanfrage geht nicht über Bluetooth. Fügst du jemanden ohne Internet hinzu, wartet die Anfrage, bis du wieder eine Verbindung hast.</li>
       <li><strong>Nur Text.</strong> Anhänge brauchen den Speicherserver, deshalb lehnt die App sie bei „Nur in der Nähe“ sofort mit einem Hinweis ab.</li>
       <li><strong>Die Android-App.</strong> Unter Windows, Linux und im Browser gibt es keinen Nahbereich.</li>
@@ -293,6 +308,7 @@ footer a{color:var(--muted)}
     <ul class="en">
       <li><strong>Android 12 or newer on both phones.</strong> Older versions treat a Bluetooth scan as locating you and demand location access, which BitDM doesn't ask for. On those, the app refuses nearby mode and tells you why.</li>
       <li><strong>Bluetooth LE 5.0 on both sides.</strong> Bluetooth 4.2 can't receive the extended advertising BitDM uses (measured on an ESP32 test rig).</li>
+      <li><strong>An up-to-date version on both phones.</strong> A phone on 2.3.1 or older and one on a newer version don't see each other over Bluetooth. Messages between them go via the relay or wait; none get lost.</li>
       <li><strong>The other person as a contact.</strong> You'll only find people who are already in your contacts. A contact request doesn't go over Bluetooth. If you add someone without internet, the request waits until you're connected again.</li>
       <li><strong>Text only.</strong> Attachments need the storage server, so in “nearby only” the app turns them down right away and tells you.</li>
       <li><strong>The Android app.</strong> Windows, Linux and the browser don't have nearby mode.</li>
@@ -305,41 +321,67 @@ footer a{color:var(--muted)}
     <p class="en">If a phone broadcast its own ID, anyone who saw it once could recognise that phone anywhere. BitDM sends <strong>beacons</strong> instead, six bytes per contact, each computed from the secret you share with that one contact and the current 15-minute window.</p>
     <p class="de">Nur wer das Geheimnis kennt, erkennt darin seinen Kontakt. Alle anderen sehen sechs Byte Rauschen, die sich jede Viertelstunde ändern; Fremde bleiben dadurch mit Absicht unsichtbar. Weil zwei Telefone nie genau dieselbe Uhrzeit haben, prüft die App drei Fenster statt einem.</p>
     <p class="en">Only someone holding the secret can pick out their contact. Everyone else sees six bytes of noise that change every quarter hour, which keeps strangers invisible by design. Since two phones never have exactly the same time, the app checks three windows instead of one.</p>
+    <p class="de">Was danach über die Luft geht, ist ebenfalls verschlüsselt, jedes Paket mit einem Schlüssel, den nur ihr beide aus eurem gemeinsamen Geheimnis berechnen könnt. Ein Telefon gilt außerdem erst als erreichbar, wenn es eine zufällige Prüffrage beantwortet hat.</p>
+    <p class="en">Whatever goes over the air after that is encrypted too, each packet with a key that only the two of you can compute from your shared secret. On top of that, a phone only counts as reachable once it has answered a random challenge.</p>
     <p class="de">Eine Anwesenheitsanzeige gibt es nicht. Eine Nachricht zeigt, wie sie gereist ist, aber nie, wer gerade in der Nähe war. Für einzelne Kontakte kannst du auch unsichtbar werden. Dann bekommen sie kein Leuchtfeuer, von ihnen wird keins erwartet, und Nachrichten an sie gehen immer über den Relay.</p>
     <p class="en">There's no presence indicator. A message shows how it travelled, never who was nearby. You can also go invisible to individual contacts; then no beacon is sent to them, none is expected from them, and messages to them always go via the relay.</p>
   </section>
 
+  <section id="weiterreichen">
+    <h2><span class="de">Über die Handys anderer Leute</span><span class="en">Through other people's phones</span></h2>
+    <!-- Aus docs/WEITERREICHEN.md ("Was Fremde sehen und was nicht", "Was die App
+         damit macht") und app/lib/texte/n_weiter.dart. -->
+    <p class="de">Ist dein Kontakt nicht in Reichweite und auch der Server nicht erreichbar, kann ein fremdes Android-Handy mit BitDM die Nachricht mitnehmen und weitergeben, wenn es deinem Kontakt begegnet. <strong>Ab Werk ist das aus.</strong> BitDM fragt dich einmal danach, wenn du Bluetooth einschaltest. Ändern kannst du es jederzeit in den Einstellungen unter „In der Nähe“.</p>
+    <p class="en">If your contact is out of range and the server can't be reached either, someone else's Android phone running BitDM can take the message along and hand it over when it meets your contact. <strong>This is off by default.</strong> BitDM asks you about it once, when you switch Bluetooth on. You can change it at any time in the settings under “Nearby”.</p>
+    <ul class="de">
+      <li><strong>Es braucht Leute unterwegs.</strong> Das klappt nur, wenn zwischen dir und deinem Kontakt Leute mit BitDM unterwegs sind, die es auch eingeschaltet haben. Ob und wann eine Nachricht ankommt, kann dir niemand versprechen. Hast du vorher wieder Netz, geht sie ganz normal raus.</li>
+      <li><strong>Fremde sehen weder Inhalt noch Absender noch Empfänger.</strong> Sie sehen, dass ein BitDM-Paket durchkommt, von welchem Gerät im Funk und später, ob es angekommen ist. Alle Pakete sind gleich groß. Wer die ganze Zeit neben einem Handy bleibt und mitfunkt, kann vermuten, dass ein Paket von dort kommt oder dorthin sollte. Eine ID oder einen Namen erfährt er dabei nicht.</li>
+      <li><strong>Ihr müsst es beide einschalten,</strong> du und dein Kontakt, und euch vorher schon geschrieben haben. Die allererste Nachricht geht nicht über Fremde.</li>
+      <li><strong>Nur Text und Umfragen aus Chats zu zweit.</strong> Geheime Nachrichten, Gruppen, Anhänge und Anrufe gehen nie über fremde Handys.</li>
+      <li><strong>Es kostet etwas Akku und bis zu 5 MB Speicher.</strong></li>
+    </ul>
+    <ul class="en">
+      <li><strong>It takes people on the move.</strong> It only works if there are people with BitDM between you and your contact who have switched it on too. Nobody can promise whether or when a message gets there. If you're back online first, it goes out the normal way.</li>
+      <li><strong>Strangers see neither the content nor the sender nor the recipient.</strong> They can see that a BitDM packet is passing through, which device it came from over the radio and, later on, whether it arrived. All packets are the same size. Someone who stays next to a phone the whole time and takes part over Bluetooth can guess that a packet came from there or was meant for it. They don't learn an ID or a name that way.</li>
+      <li><strong>Both of you have to switch it on,</strong> you and your contact, and you need to have written to each other before. The very first message doesn't travel through strangers.</li>
+      <li><strong>Only text and polls from one-to-one chats.</strong> Secret messages, groups, attachments and calls never go through other people's phones.</li>
+      <li><strong>It costs some battery and up to 5 MB of storage.</strong></li>
+    </ul>
+  </section>
+
   <section>
     <h2><span class="de">Was wir gemessen haben</span><span class="en">What we measured</span></h2>
+    <p class="de">Alle Zahlen stammen von älteren Versionen.</p>
+    <p class="en">All of these figures come from older versions.</p>
     <ul class="de">
       <li><strong>325 Byte in 1,35 Sekunden</strong> zwischen zwei Telefonen, beide ohne WLAN und Mobilfunk. Als einzige dieser Zahlen hat sie kein Protokoll im Repository.</li>
       <li><strong>120 ms</strong>, bis ein Telefon das andere findet, und <strong>700 Byte in 202 ms</strong> hin und zurück über eine Bluetooth-Verbindung (GATT), ohne Systemdialog auf einem der Geräte. Beides steht in <a href="https://github.com/Henner4746/BitDM/blob/main/secure-messenger/docs/NAHBEREICH.md" rel="noopener">docs/NAHBEREICH.md</a>.</li>
       <li><strong>Die Gegenrichtung</strong> am 26.09.2026: Ein Galaxy S25 Ultra in „Nur in der Nähe“ schickte verschlüsselte Nachrichten über Bluetooth 5.4 an einen PC mit dem echten BitDM-Kern. Der PC antwortete auf demselben Weg, Zustell- und Lesebestätigungen kamen zurück.</li>
-      <li><strong>Noch offen:</strong> Seit Version 1.8 haben wir zwei aktuelle Telefone nicht mehr gegeneinander gemessen.</li>
+      <li><strong>Noch offen:</strong> Seit Version 1.8 haben wir zwei aktuelle Telefone nicht mehr gegeneinander gemessen. Die verschlüsselten Funkpakete, die Prüffrage und das Weiterreichen liefen bisher nur in Tests und zwischen Android-Emulatoren, noch nicht zwischen echten Telefonen.</li>
     </ul>
     <ul class="en">
       <li><strong>325 bytes in 1.35 seconds</strong> between two phones, both with Wi-Fi and mobile data off. It's the only one of these figures with no log in the repository.</li>
       <li><strong>120 ms</strong> for one phone to find the other, and <strong>700 bytes in 202 ms</strong> there and back over a Bluetooth connection (GATT), with no system dialog on either device. Both are documented in <a href="https://github.com/Henner4746/BitDM/blob/main/secure-messenger/docs/NAHBEREICH.md" rel="noopener">docs/NAHBEREICH.md</a>.</li>
       <li><strong>The other direction</strong> on 26.09.2026: a Galaxy S25 Ultra in “nearby only” sent encrypted messages over Bluetooth 5.4 to a PC running the real BitDM core. The PC answered the same way, and delivery and read receipts made it back.</li>
-      <li><strong>Still open:</strong> we haven't measured two current phones against each other since version 1.8.</li>
+      <li><strong>Still open:</strong> we haven't measured two current phones against each other since version 1.8. The encrypted radio packets, the challenge and passing messages on have so far only run in tests and between Android emulators, not between real phones.</li>
     </ul>
   </section>
 
   <section>
     <h2><span class="de">Grenzen</span><span class="en">Limits</span></h2>
-    <!-- "Funkpakete offen" am Code geprueft (22.12.2026): das Schluesselbuendel
-         geht als lesbares JSON ueber Funk (_schickeBuendelUeberFunk in
-         real_messenger_core.dart), core/nah/stueckelung.dart prueft nur auf
-         Uebertragungsfehler. Kommt die Versiegelung in die App, hier aendern. -->
+    <!-- Was von aussen sichtbar bleibt: docs/NAHBEREICH.md, "Funkrahmen,
+         Fassung 2", Abschnitt "Grenzen". -->
     <ul class="de">
-      <li><strong>Reichweite:</strong> gemessen auf zwei Metern im selben Raum; durch Wände reicht es weniger weit. Über fremde Telefone reicht BitDM keine Nachrichten weiter, und wenn der Kontakt außer Reichweite ist, wartet die Nachricht.</li>
-      <li><strong>Dein Signal bleibt sichtbar, die Funkpakete sind noch offen:</strong> Jeder in Reichweite sieht, dass ein Gerät sendet, und an den festen Dienstkennungen auch, dass jemand BitDM benutzt. Deine Leuchtfeuer erkennen nur deine Kontakte. Die Bluetooth-Pakete selbst sind aber nicht noch einmal eigens verschlüsselt, auch nicht in Version 2.2.0. Der Inhalt deiner Nachrichten bleibt Ende-zu-Ende-verschlüsselt, doch wer den Funkverkehr mitschneidet, kann daraus BitDM-IDs lesen und so sehen, wer mit wem schreibt.</li>
+      <li><strong>Reichweite:</strong> gemessen auf zwei Metern im selben Raum; durch Wände reicht es weniger weit. Ist dein Kontakt außer Reichweite, wartet die Nachricht, oder sie reist <a href="#weiterreichen">über die Handys anderer Leute</a>, wenn ihr das eingeschaltet habt.</li>
+      <li><strong>Dein Signal bleibt sichtbar:</strong> Jeder in Reichweite sieht, dass ein Gerät sendet, und an den festen Dienstkennungen auch, dass jemand BitDM benutzt. Er sieht auch, wann zwei Geräte Pakete tauschen und wie groß sie sind, aber keine IDs und keine Inhalte. Deine Leuchtfeuer erkennen nur deine Kontakte.</li>
+      <li><strong>Bis 2.3.1 waren die Funkpakete offen:</strong> Bis einschließlich 2.3.1 waren die Bluetooth-Pakete selbst nicht noch einmal eigens verschlüsselt. Der Inhalt der Nachrichten blieb Ende-zu-Ende-verschlüsselt, doch wer den Funkverkehr mitschnitt, konnte daraus BitDM-IDs lesen und so sehen, wer mit wem schreibt. Neuere Versionen verschlüsseln auch die Funkpakete. Aktualisiert deshalb beide Telefone.</li>
       <li><strong>Es kostet Akku.</strong></li>
       <li><strong>Kein externes Audit:</strong> Bisher hat niemand den Nahbereich oder den Rest von BitDM unabhängig geprüft.</li>
     </ul>
     <ul class="en">
-      <li><strong>Range:</strong> measured at two metres in the same room; walls shorten it. BitDM doesn't pass messages on through other people's phones, so if your contact is out of range, the message waits.</li>
-      <li><strong>Your signal is still visible, and the radio packets aren't sealed yet:</strong> anyone in range can see that some device is broadcasting, and can tell from the fixed service identifiers that someone is using BitDM. Only your contacts recognise your beacons. The Bluetooth packets themselves, though, aren't encrypted a second time on their own, and that includes version 2.2.0. Your messages stay end-to-end encrypted, but someone recording the radio traffic can read BitDM IDs from it and so see who is talking to whom.</li>
+      <li><strong>Range:</strong> measured at two metres in the same room; walls shorten it. If your contact is out of range, the message waits, or it travels <a href="#weiterreichen">through other people's phones</a> if you've both switched that on.</li>
+      <li><strong>Your signal is still visible:</strong> anyone in range can see that some device is broadcasting, and can tell from the fixed service identifiers that someone is using BitDM. They can also see when two devices exchange packets and how large they are, but no IDs and no content. Only your contacts recognise your beacons.</li>
+      <li><strong>Up to 2.3.1 the radio packets were open:</strong> up to and including 2.3.1, the Bluetooth packets themselves weren't encrypted a second time on their own. Messages stayed end-to-end encrypted, but someone recording the radio traffic could read BitDM IDs from it and so see who was talking to whom. Newer versions encrypt the radio packets as well, so update both phones.</li>
       <li><strong>It costs battery life.</strong></li>
       <li><strong>No external audit:</strong> there's been no independent review of nearby mode or the rest of BitDM yet.</li>
     </ul>
@@ -349,19 +391,19 @@ footer a{color:var(--muted)}
     <h2><span class="de">Kurze Antworten</span><span class="en">Short answers</span></h2>
     <dl class="qa de">
       <dt>Kann ich Nachrichten ohne Internet verschicken?</dt>
-      <dd>Mit BitDM ja, zwischen Android-Telefonen in Bluetooth-Reichweite, also im selben Raum. Schaltet vorher auf beiden „Bluetooth benutzen“ ein. Beide brauchen Android 12 oder neuer und Bluetooth 5.0. Es geht nur Text, Anhänge brauchen einen Server.</dd>
+      <dd>Mit BitDM ja, zwischen Android-Telefonen in Bluetooth-Reichweite, also im selben Raum. Schaltet vorher auf beiden „Bluetooth benutzen“ ein. Beide brauchen Android 12 oder neuer, Bluetooth 5.0 und ein aktuelles BitDM. Es geht nur Text, Anhänge brauchen einen Server.</dd>
       <dt>Braucht Bluetooth-Messaging den Standortzugriff?</dt>
       <dd>Bei BitDM nicht. Der Nahbereich verlangt Android 12, denn erst ab dort geht eine Bluetooth-Suche ohne Standortzugriff. Auf älteren Android-Versionen lehnt BitDM den Nahbereich ab, statt nach deinem Standort zu fragen.</dd>
       <dt>Ist das ein Mesh-Netz?</dt>
-      <dd>Nein. BitDM stellt direkt von Telefon zu Telefon zu und reicht keine Nachrichten über die Geräte anderer Leute weiter.</dd>
+      <dd>Von Haus aus nicht: Nachrichten gehen direkt von Telefon zu Telefon. Schaltet ihr beide „Für andere weiterreichen“ ein, können Android-Handys anderer Leute mit BitDM sie mitnehmen, ohne Inhalt, Absender oder Empfänger zu sehen. Das klappt nur, wenn unterwegs Leute mit BitDM da sind, die es auch eingeschaltet haben.</dd>
     </dl>
     <dl class="qa en">
       <dt>Can I send messages without internet?</dt>
-      <dd>With BitDM, yes, between Android phones in Bluetooth range, so in the same room. Switch on “Use Bluetooth” on both beforehand. Both need Android 12 or newer and Bluetooth 5.0. It only sends text; attachments need a server.</dd>
+      <dd>With BitDM, yes, between Android phones in Bluetooth range, so in the same room. Switch on “Use Bluetooth” on both beforehand. Both need Android 12 or newer, Bluetooth 5.0 and an up-to-date BitDM. It only sends text; attachments need a server.</dd>
       <dt>Does messaging over Bluetooth need location access?</dt>
       <dd>Not with BitDM. Nearby mode needs Android 12, since that's where a Bluetooth scan stops requiring location access. On older Android versions BitDM refuses nearby mode rather than ask for your location.</dd>
       <dt>Is it a mesh network?</dt>
-      <dd>No. BitDM delivers straight from one phone to the other and doesn't pass messages on through anyone else's phone.</dd>
+      <dd>Not by default: messages go straight from one phone to the other. If you and your contact both switch on “Pass on for others”, other people's Android phones running BitDM can carry messages along without seeing the content, the sender or the recipient. That only works if there are people with BitDM along the way who have switched it on too.</dd>
     </dl>
   </section>
 
@@ -383,8 +425,8 @@ footer a{color:var(--muted)}
        muss sie erst auf den Home-Bildschirm, und das steht dort. -->
   <section class="probier">
     <h2><span class="de">BitDM ausprobieren</span><span class="en">Try BitDM</span></h2>
-    <p class="de">Kostenlos, ohne Nummer und ohne Konto. Für Android, Windows und Linux, auf iPhone und Mac im Browser.</p>
-    <p class="en">Free, no number, no account. For Android, Windows and Linux; on iPhone and Mac it runs in the browser.</p>
+    <p class="de">Kostenlos, ohne Nummer und ohne Konto. Für Android, Windows, Linux und Mac, auf dem iPhone im Browser.</p>
+    <p class="en">Free, no number, no account. For Android, Windows, Linux and Mac; on iPhone it runs in the browser.</p>
     <div class="probier-knoepfe">
       <a class="knopf knopf-voll" href="/#download"><span class="de">Herunterladen</span><span class="en">Download</span></a>
       <a class="knopf" href="/#schritte"><span class="de">So geht es</span><span class="en">How it works</span></a>

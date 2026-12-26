@@ -9,6 +9,7 @@ Your address *is* your public key.**
 [Android](https://bitdm.net/bitdm-2.3.1.apk) ·
 [Windows](https://bitdm.net/bitdm-windows-setup-2.3.1.exe) ·
 [Linux](https://github.com/Henner4746/BitDM/releases/download/v2.3.1/bitdm-linux-x64-2.3.1.tar.gz) ·
+[Mac](https://github.com/Henner4746/BitDM/releases/download/vX.Y.Z/BitDM-X.Y.Z-mac.dmg) ·
 [in the browser](https://bitdm.net/app/) ·
 [help with installing](https://bitdm.net/#download)
 
@@ -16,13 +17,15 @@ Your address *is* your public key.**
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_3.0-6f62a8.svg)](LICENSE)
 ![Version](https://img.shields.io/badge/version-2.3.1-6f62a8)
-![Platform](https://img.shields.io/badge/platform-Android_9%2B_%7C_Windows_%7C_Linux_%7C_Web-6f62a8)
+![Platform](https://img.shields.io/badge/platform-Android_9%2B_%7C_Windows_%7C_Linux_%7C_macOS_12%2B_%7C_Web-6f62a8)
 
 | Platform | State |
 |---|---|
 | **Android 9+** | released, signed APK |
 | **Windows x64** | released, unsigned installer and zip |
 | **Linux** | released, tar.gz; tested in a container under Xvfb, not yet on a real desktop |
+| **Mac, macOS 12+** | [dmg](#mac), not checked by Apple |
+| **iPhone** | best in the browser; [test version via SideStore](https://bitdm.net/iphone/), not tried on a real iPhone |
 | **Web** | runs at [bitdm.net/app](https://bitdm.net/app/), limited |
 
 Most messengers ask for your number first. BitDM asks for nothing. On first
@@ -94,7 +97,9 @@ off: **325 bytes in 1.35 seconds**, the one measurement on this page for which
 no log exists in the repository. The radio underneath was measured separately on
 the same two phones and is written down: **120 ms to find the peer, 700 bytes in
 202 ms** over GATT, and no system dialog at any point
-([`docs/NAHBEREICH.md`](secure-messenger/docs/NAHBEREICH.md)).
+([`docs/NAHBEREICH.md`](secure-messenger/docs/NAHBEREICH.md)). All of these come
+from older versions; the radio part has been rebuilt after 2.3.1 and not yet
+measured again on two real phones.
 
 To find each other without broadcasting who they are, devices emit **beacons**
 instead of addresses: six bytes per contact, derived from the shared secret and
@@ -137,6 +142,8 @@ curl -fsSL https://bitdm.net/install.sh | sudo bash -s -- --dry-run
 | Messages over the relay | working | end-to-end over the live relay |
 | Nearby transport, no network | **proven one direction** | 325 B / 1.35 s between two devices, both offline (the one figure here with no log in the repository); independently witnessed by an ESP32 rig acting as a foreign device |
 | Nearby, second direction | **working** | 26.09.2026: a Galaxy S25 Ultra in *nearby-only* mode sent Signal-encrypted messages on its own to a PC running the real BitDM core over Bluetooth 5.4; the PC decrypted, replied over Bluetooth, and delivery and read receipts came back the same way (`app/test_manuell/pc_kontakt_test.dart`, `tools/pc_kontakt/`) |
+| Nearby, rebuilt radio part (after 2.3.1) | **not yet on real phones** | every packet between two contacts is sealed, and a device has to answer a challenge before it counts as in range. Checked in tests; the radio code and the challenge also ran between two Android 16 emulators. **Versions up to 2.3.1 and newer ones do not see each other over Bluetooth**; messages then take the relay or wait ([`docs/NAHBEREICH.md`](secure-messenger/docs/NAHBEREICH.md)) |
+| Passing messages on through other people's phones | **not yet on real phones** | Android only, off by default, the app asks once. Checked in tests and between Android emulators; it only helps if people with BitDM are on the way ([`docs/WEITERREICHEN.md`](secure-messenger/docs/WEITERREICHEN.md)) |
 | Nearby-only switch | working | the app opens no relay connection at all; `test/core/nur_nahbereich_test.dart`, `test/nah/schalter_test.dart`, `test/nah/schalter_echt_test.dart` |
 | Attachments | working | separate encrypted blob store, never through the relay |
 | Update over an existing install | working | 1.5.0+11 → 1.5.1+12, identity and contacts survived |
@@ -159,6 +166,7 @@ Along the way that rig also measured something the specs do not make obvious:
 | **Android 9+** | released, signed APK | Android 12+ | UnifiedPush | app password, fingerprint, device PIN, hardware key |
 | **Windows x64** | released, unsigned installer and zip | no | no (the connection stays open instead) | app password |
 | **Linux** | released, tar.gz; tested in a container under Xvfb, not yet on a real desktop | no | no | app password |
+| **Mac, macOS 12+** | released, dmg, not checked by Apple; tested on one Mac with Apple silicon and macOS 27, but not yet recording, camera or Touch ID there | no | no (the connection stays open instead) | app password, Touch ID |
 | **Web** | runs at [bitdm.net/app](https://bitdm.net/app/), limited | no | no | app password |
 
 Nearby, push and three of the four lock factors sit behind an Android platform
@@ -176,8 +184,8 @@ entry is greyed out and says why.
 
 
 **Features beyond the core:** replies, reactions, edits, delete for everyone,
-polls, groups (up to 20), voice messages (Android), scheduled and pinned
-messages, note to self, typing indicator, search, encrypted backup, panic
+polls, groups (up to 20), voice messages (Android, not tried on
+Mac yet), scheduled and pinned messages, note to self, typing indicator, search, encrypted backup, panic
 password. Where each comes from, what is deliberately missing and the known
 limits: [`docs/FUNKTIONSVERGLEICH.md`](secure-messenger/docs/FUNKTIONSVERGLEICH.md)
 (German).
@@ -241,6 +249,12 @@ above, checked by Android against the same signing key.
 redirect page, because GitHub strips `obtainium://` links; on
 [bitdm.net](https://bitdm.net) the link opens Obtainium directly).
 
+**With neither,** BitDM can download the next version itself from 3.0.0 on, when
+you tap a button and agree. It only accepts what is signed with the same key, and
+Android asks once more afterwards. On Windows and Linux it downloads by itself and
+offers a restart. How it works:
+[`lib/core/update`](secure-messenger/app/lib/core/update/update_ablauf.dart).
+
 BitDM is in neither official catalogue, F-Droid's or Google Play's. The APK is still built
 reproducibly with F-Droid's own tooling (`fdroid build`, workflow
 `.github/workflows/android-fdroid.yml`); F-Droid's test build of 1.9.1 came out
@@ -268,8 +282,8 @@ you have to believe.
 
 **Read [Known gaps](#known-gaps) first if you already use BitDM on a phone.**
 A second install joins your identity as another device. It needs your 12 words
-and a code from the phone (Settings › My ID › Manage devices › Add device). It
-sees everything new from then on, but no old history, and the phone stays
+and a code from the phone (Settings › Identity & devices › Devices › Add
+device). It sees everything new from then on, but no old history, and the phone stays
 signed in until you sign it out.
 
 The installer comes from
@@ -314,6 +328,41 @@ relay.bitdm.net, so 1.9.1 has not yet sent a message on Linux. Two Linux
 instances of a newer development build did exchange messages over a local
 relay: contact request, accept, both directions, and again after a locked
 restart.
+
+### Mac
+
+[`BitDM-X.Y.Z-mac.dmg`](https://github.com/Henner4746/BitDM/releases/download/vX.Y.Z/BitDM-X.Y.Z-mac.dmg)
+(MAC_BYTES bytes) from the
+[GitHub release](https://github.com/Henner4746/BitDM/releases/tag/vX.Y.Z), for
+macOS 12 or newer, Apple silicon and Intel.
+
+| What | Value |
+|---|---|
+| **dmg** (sha256) | `MAC_SHA256` |
+
+**macOS shows a warning the first time.** Apple has not checked the package: it
+only checks software from developers who pay 99 dollars a year, and BitDM
+doesn't. Compare the hash, then:
+
+1. Open the file and drag BitDM into the Applications folder.
+2. Open BitDM there. In the warning, click "Done", not "Move to Trash".
+3. Open System Settings › Privacy & Security. BitDM is at the bottom, with an
+   "Open Anyway" button. Click it and confirm with your Mac password.
+
+Bluetooth and security keys don't work on the Mac. The "Liquid Glass" theme
+needs macOS 26 or newer. What has been tested and what hasn't:
+[`docs/APPLE.md`](secure-messenger/docs/APPLE.md) (German).
+
+### iPhone
+
+The easiest way is the browser: open <https://bitdm.net/app/> in Safari and add
+it to the Home Screen before you set it up.
+
+There is also a **test version via SideStore, for tinkerers only**:
+<https://bitdm.net/iphone/>. It takes several steps and a refresh every 7 days,
+and messages only arrive while BitDM is open on the screen. It has only been
+tested in the simulator, not on a real iPhone, and at the moment signing in to
+SideStore often fails.
 
 ### Web
 
@@ -561,7 +610,9 @@ concerned. Two separate bugs in this project had that single root cause.
 - **Nearby between two phones** has been measured phone→phone once (29.07.2026)
   and phone↔PC in both directions (26.09.2026, the PC running the real core with
   a Windows Bluetooth bridge). Two current phones against each other have not
-  been re-measured since 1.8.x.
+  been re-measured since 1.8.x, and the radio part rebuilt after 2.3.1 has only
+  run in tests and between emulators. Update both phones: versions up to 2.3.1
+  and newer ones do not see each other over Bluetooth.
 - **Devices can be signed out, but whoever knows the 12 words can take
   over.** A second install with the same 12 words *joins the address* rather
   than taking it over: the relay keeps up to five devices per address
@@ -569,8 +620,8 @@ concerned. Two separate bugs in this project had that single root cause.
   identity keeps a signed device list. Contacts check the list themselves and
   encrypt only to the devices on it, whatever a relay claims.
   A new device needs the 12 words plus a code from a device already on the list
-  (Settings › My ID › Manage devices › Add device). A lost device is signed out
-  there; with no other device left, choose "Sign out all other devices" on the
+  (Settings › Identity & devices › Devices › Add device). A lost device is
+  signed out there; with no other device left, choose "Sign out all other devices" on the
   new one. The signed-out device receives nothing more, cannot sign back in,
   and forgets the 12 words as soon as it connects again; its chats stay on it,
   encrypted. **The limit:** anyone who knows the 12 words can do the same, sign
@@ -583,13 +634,13 @@ concerned. Two separate bugs in this project had that single root cause.
   ([specification](secure-messenger/docs/MEHRGERAETE.md), §9; signing out:
   [`docs/GERAETEABMELDUNG.md`](secure-messenger/docs/GERAETEABMELDUNG.md)).
 - **The web build runs at <https://bitdm.net/app/>, but limited.** Identity,
-  app password, unlock after reload, restore from the 12 words and text
-  messages between two browsers work (tested headless against a local relay).
+  app password, unlock after reload, restore from the 12 words, and text
+  messages, photos and files between two browsers work (tested headless against a local relay).
   The database sits encrypted in IndexedDB (SQLite3MultipleCiphers as WASM).
   Without an app password the identity lives in memory only and is gone on
   reload. On purpose, because the browser's key store would keep the key right
-  next to the data. No attachments, voice messages, nearby, push or screenshot
-  protection. The relay itself sends no CORS headers; nginx in front of
+  next to the data. No voice messages, nearby or screenshot protection; push only
+  if the operator turns it on ([browser push](secure-messenger/docs/WEB-PUSH.md)). The relay itself sends no CORS headers; nginx in front of
   relay.bitdm.net allows exactly the origin `https://bitdm.net`, so a web build
   hosted anywhere else cannot register there.
 - **Linux has only been tested in a container.** Debian 13 under Xvfb
@@ -612,6 +663,11 @@ concerned. Two separate bugs in this project had that single root cause.
 ## License
 
 **AGPL-3.0** ([LICENSE](LICENSE)).
+
+Bundled fonts and icons keep their own licenses, next to the files in
+`secure-messenger/app/assets/fonts/`: Doto, Chivo Mono, Noto Sans Symbols 2, Noto
+Sans Math, Noto Sans JP, Inter and Geist Mono under the SIL Open Font License 1.1,
+Phosphor Icons under the MIT License.
 
 Not GPL, deliberately. The GPL triggers on *distributing* a program. Someone
 who modifies the relay and merely operates it distributes nothing and would

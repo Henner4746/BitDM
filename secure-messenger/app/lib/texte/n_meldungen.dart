@@ -30,7 +30,7 @@ const Map<String, Map<String, String>> texteMeldungen = {
     'n_meldungen.hindernis':
         'Live receiving is not running right now: Android stopped it. For now BitDM checks every 15 minutes. It tries again the next time you put the app away.',
     'n_meldungen.pushGestoert':
-        'Push is not working right now: the push app does not answer or is gone. For now BitDM checks every 15 minutes itself. Open ntfy once, or choose another way here.',
+        'Push is not working right now: the push app refuses, does not answer or is gone. For now BitDM checks every 15 minutes itself. Open ntfy once, or choose another way here.',
     'n_meldungen.anstossGesperrt':
         'With push, BitDM at least tells you that a message may be waiting.',
 
@@ -79,6 +79,16 @@ const Map<String, Map<String, String>> texteMeldungen = {
     'n_meldungen.uhrStunde': 'Hour',
     'n_meldungen.uhrMinute': 'Minute',
     'n_meldungen.uhrFehler': 'This time does not exist',
+
+    // Die Push-App nutzt einen fremden Server.
+    'n_meldungen.pushFremd':
+        'The push app uses a different server, so push does not work. For now BitDM checks every 15 minutes itself. Change the server as shown in the guide, then turn push off and on again here.',
+    'n_meldungen.pushWahl': 'Which push app should BitDM use?',
+
+    // Der Meldungskanal in den Einstellungen von Android.
+    'n_meldungen.kanal': 'Messages',
+    'n_meldungen.kanalText':
+        'Tells you that a new message is there. Never what it says.',
   },
   'de': <String, String>{
     'n_meldungen.alle15': 'Sieht alle 15 Minuten nach',
@@ -91,16 +101,16 @@ const Map<String, Map<String, String>> texteMeldungen = {
     'n_meldungen.schwaecher':
         'Android hat den ständigen Empfang beendet. BitDM sieht jetzt alle 15 Minuten nach.',
     'n_meldungen.anstossWeg':
-        'Der Anstoß über die Push-App geht nicht mehr. BitDM sieht jetzt alle 15 Minuten nach.',
+        'Push geht nicht mehr. BitDM sieht jetzt alle 15 Minuten nach.',
     'n_meldungen.anfrage': 'Neue Kontaktanfrage',
     'n_meldungen.zusage': 'Deine Kontaktanfrage wurde angenommen',
 
     'n_meldungen.hindernis':
         'Der ständige Empfang läuft gerade nicht: Android hat ihn beendet. BitDM sieht solange alle 15 Minuten nach. Beim nächsten Weglegen der App versucht es BitDM neu.',
     'n_meldungen.pushGestoert':
-        'Der Anstoß geht gerade nicht: Die Push-App antwortet nicht oder ist weg. BitDM sieht solange selbst alle 15 Minuten nach. Öffne ntfy einmal oder wähle hier einen anderen Weg.',
+        'Push geht gerade nicht: Die Push-App lehnt ab, antwortet nicht oder ist weg. BitDM sieht solange selbst alle 15 Minuten nach. Öffne ntfy einmal oder wähle hier einen anderen Weg.',
     'n_meldungen.anstossGesperrt':
-        'Beim Anstoß sagt BitDM dir aber Bescheid, dass vielleicht eine Nachricht wartet.',
+        'Bei Push sagt BitDM dir aber Bescheid, dass vielleicht eine Nachricht wartet.',
 
     'n_meldungen.sperreTitel': 'Wann soll BitDM sperren?',
     'n_meldungen.sperreText':
@@ -142,5 +152,13 @@ const Map<String, Map<String, String>> texteMeldungen = {
     'n_meldungen.uhrStunde': 'Stunde',
     'n_meldungen.uhrMinute': 'Minute',
     'n_meldungen.uhrFehler': 'Diese Uhrzeit gibt es nicht',
+
+    'n_meldungen.pushFremd':
+        'Die Push-App nutzt einen anderen Server, deshalb geht Push nicht. BitDM sieht solange selbst alle 15 Minuten nach. Stell den Server wie in der Anleitung um. Schalte Push danach hier aus und wieder ein.',
+    'n_meldungen.pushWahl': 'Welche Push-App soll BitDM nutzen?',
+
+    'n_meldungen.kanal': 'Nachrichten',
+    'n_meldungen.kanalText':
+        'Sagt, dass eine neue Nachricht da ist. Nie, was drinsteht.',
   },
 };

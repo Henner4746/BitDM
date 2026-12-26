@@ -1,0 +1,40 @@
+BitDM für den Mac (macOS 12 oder neuer, Apple-Chip und Intel)
+
+1. BitDM in den Ordner „Programme“ ziehen.
+2. BitDM dort öffnen. macOS sagt beim ersten Mal, dass es BitDM nicht prüfen
+   konnte. Auf „Fertig“ klicken, NICHT auf „In den Papierkorb legen“.
+3. Systemeinstellungen > Datenschutz & Sicherheit. Ganz unten steht BitDM,
+   daneben „Dennoch öffnen“. Anklicken, mit dem Mac-Passwort bestätigen.
+   Danach startet BitDM immer normal.
+
+Warum das nötig ist: Apple prüft nur Programme von Entwicklern, die dafür
+99 Dollar im Jahr zahlen. BitDM tut das nicht. Ob deine Datei echt ist, siehst
+du an der Prüfsumme neben dem Download (shasum -a 256 <datei>).
+
+Nach einem Update fragt macOS einmal nach dem Schlüsselbund. Mac-Passwort
+eingeben und „Immer erlauben“ wählen: Dort liegt der Schlüssel zu deinen
+Nachrichten.
+
+Entfernen: in BitDM unter Einstellungen > Notfall alles löschen, dann BitDM in
+den Papierkorb legen.
+
+------------------------------------------------------------------------------
+
+BitDM for the Mac (macOS 12 or newer, Apple silicon and Intel)
+
+1. Drag BitDM into the Applications folder.
+2. Open it there. The first time, macOS says it could not check BitDM. Click
+   "Done", NOT "Move to Trash".
+3. System Settings > Privacy & Security. At the bottom you will find BitDM with
+   an "Open Anyway" button. Click it and confirm with your Mac password. From
+   then on BitDM starts normally.
+
+Why: Apple only checks software from developers who pay 99 dollars a year for
+it. BitDM does not. The checksum next to the download tells you whether your
+file is genuine (shasum -a 256 <file>).
+
+After an update macOS asks once about the keychain. Enter your Mac password and
+choose "Always Allow": that is where the key to your messages is kept.
+
+To remove it: in BitDM, delete everything under Settings > Emergency, then move
+BitDM to the Trash.

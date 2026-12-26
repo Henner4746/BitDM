@@ -83,7 +83,7 @@ extension _EingabeSenden on _HomeState {
           : t('chat_bedienung.planen_halten'),
       triggerMode: TooltipTriggerMode.manual,
       waitDuration: const Duration(milliseconds: 600),
-      decoration: BoxDecoration(
+      decoration: _deko(
           color: p.surf2,
           borderRadius: BorderRadius.circular(6),
           border: Border.all(color: p.line)),
@@ -94,49 +94,52 @@ extension _EingabeSenden on _HomeState {
           builder: (innen) => _knopfAnsage(
             t('send'),
             true,
-            GestureDetector(
+            _Bedienbar(imFenster: _imFenster, onTap: () => _sendenGedrueckt(innen), bau: (_, fokus) => GestureDetector(
               key: const ValueKey('senden-knopf'),
-              // Das Feld JETZT fragen, nicht [bereit]: das stammt vom letzten
-              // Bauen und kann einen Tastendruck alt sein.
-              onTap: () {
-                if (draftCtl.text.trim().isNotEmpty) {
-                  unawaited(send());
-                } else if (chat != null &&
-                    _bearbeitungsZiel == null &&
-                    _teilen.vorbereitetFuer(chat!).isNotEmpty) {
-                  // Laeuft schon ein Versand, zeigt die Leiste es.
-                  if (!_teilen.sendet && st.versandFrei) unawaited(_sendeGeteilte(chat!));
-                } else {
-                  innen.findAncestorStateOfType<TooltipState>()?.ensureTooltipVisible();
-                }
-              },
+              onTap: () => _sendenGedrueckt(innen),
               // LANGER DRUCK PLANT, wie bei Signal. Rechtsklick am Rechner.
               onLongPress: _planeSenden,
               onSecondaryTap: _planeSenden,
-              child: _sendeFlaeche(bereit: bereit, mitWort: mitWort),
-            ),
+              child: _sendeFlaeche(bereit: bereit, mitWort: mitWort, fokus: fokus),
+            )),
           ),
         ),
       ),
     );
   }
 
+  void _sendenGedrueckt(BuildContext innen) {
+    // Das Feld JETZT fragen, nicht [_sendeKnopf.bereit]: das stammt vom letzten Bauen und
+    // kann einen Tastendruck alt sein. Beim Bearbeiten sagt [send] auch, warum leer nicht
+    // geht.
+    if (draftCtl.text.trim().isNotEmpty || _bearbeitungsZiel != null) {
+      unawaited(send());
+    } else if (chat != null &&
+        _bearbeitungsZiel == null &&
+        _teilen.vorbereitetFuer(chat!).isNotEmpty) {
+      // Laeuft schon ein Versand, zeigt die Leiste es.
+      if (!_teilen.sendet && st.versandFrei) unawaited(_sendeGeteilte(chat!));
+    } else {
+      innen.findAncestorStateOfType<TooltipState>()?.ensureTooltipVisible();
+    }
+  }
+
   /// Das Aussehen von Senden: der Pfeil, am Rechner mit Platz das Wort. Auch
   /// fuer eine laufende Aufnahme (sprach_blase.dart).
-  Widget _sendeFlaeche({required bool bereit, bool mitWort = false}) =>
+  Widget _sendeFlaeche({required bool bereit, bool mitWort = false, bool fokus = false}) =>
       AnimatedContainer(
         duration: const Duration(milliseconds: 160),
         width: mitWort ? null : Masse.eingabeHoehe,
         height: Masse.eingabeHoehe,
         alignment: Alignment.center,
         padding: mitWort ? const EdgeInsets.symmetric(horizontal: 18) : null,
-        decoration: BoxDecoration(
+        decoration: _deko(
             color: bereit ? p.accent : p.surf2,
             borderRadius: BorderRadius.circular(Masse.eingabeRund),
-            border: Border.all(color: bereit ? p.accent : p.line)),
+            border: Border.all(color: fokus ? p.accHover : bereit ? p.accent : p.line)),
         child: ExcludeSemantics(
           child: mitWort
-              ? Text(t('send').toUpperCase(),
+              ? Text(gross(t('send')),
                   style: mono(
                       size: 11.5,
                       weight: FontWeight.w600,
@@ -192,6 +195,10 @@ class _NichtSofortState extends State<_NichtSofort>
 
   @override
   Widget build(BuildContext context) => GestureDetector(
+        // OPAK: in "Liquid Glass" ist das Kind Luft fuer jeden Druck (der Knopf darunter soll
+        // nicht selbst schalten), und ohne das hier kam der Tipp nirgends an. Aufnehmen und
+        // Senden gingen dort gar nicht (25.12.2026).
+        behavior: HitTestBehavior.opaque,
         onTap: () {
           if (!_anlauf.isAnimating) widget.onTap();
         },
@@ -207,7 +214,7 @@ class _AufnahmeKnopf extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => _NichtSofort(
+  Widget build(BuildContext context) => _Bedienbar(imFenster: _imFenster, onTap: onTap, bau: (ueber, fokus) => _NichtSofort(
         onTap: onTap,
         child: Container(
           key: const ValueKey('mikro-bereit'),
@@ -217,7 +224,7 @@ class _AufnahmeKnopf extends StatelessWidget {
           decoration: BoxDecoration(
               color: p.surf2,
               borderRadius: BorderRadius.circular(Masse.eingabeRund),
-              border: Border.all(color: p.line)),
+              border: Border.all(color: ueber || fokus ? p.accHover : p.line)),
           // GEZEICHNET, NICHT GESETZT. Als Textzeichen (●) hing die Groesse an
           // der Schrift — in Chivo Mono ein Stecknadelkopf neben dem vollen "+"
           // (Emulatorlauf 25.09.2026).
@@ -225,7 +232,7 @@ class _AufnahmeKnopf extends StatelessWidget {
               width: 12, height: 12,
               decoration: BoxDecoration(color: p.muted, shape: BoxShape.circle)),
         ),
-      );
+      ));
 }
 
 /// Ein Pfeil nach rechts, wie ein Papierflieger. Gezeichnet wie der

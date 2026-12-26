@@ -5,7 +5,17 @@ part of '../home.dart';
 
 extension _Verteilerlisten on _HomeState {
   /// Eine Zeile fuer eine Verteilerliste — Antippen oeffnet das Schreibblatt.
-  Widget verteilerZeile(Verteiler v) => InkWell(
+  Widget verteilerZeile(Verteiler v) => _apple != null
+      ? _appleChatZeile(
+          key: ValueKey('verteiler-${v.id}'),
+          id: v.id,
+          ansage: '${v.name}, ${t('listTag')}, ${_mitgliederZahl(v.mitglieder.length)}',
+          bild: _appleZeichenbild('megaphone.fill', v.id.hashCode, mass(40, 56)),
+          titel: v.name,
+          vorschau: '${t('listTag')} · ${_mitgliederZahl(v.mitglieder.length)}',
+          onTap: () => verteilerBlatt(v),
+        )
+      : InkWell(
         key: ValueKey('verteiler-${v.id}'),
         onTap: () => verteilerBlatt(v),
         child: Padding(
@@ -13,7 +23,7 @@ extension _Verteilerlisten on _HomeState {
           child: Row(children: [
             Container(
               width: 40, height: 40, alignment: Alignment.center,
-              decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), border: Border.all(color: p.tintLine)),
+              decoration: _deko(borderRadius: BorderRadius.circular(8), border: Border.all(color: p.tintLine)),
               // Nur Bild: vorgelesen werden die Texte daneben.
               child: ExcludeSemantics(
                   child: Text('⇉', style: TextStyle(fontSize: 18, color: p.accLight, height: 1))),
@@ -47,7 +57,7 @@ extension _Verteilerlisten on _HomeState {
     final bekommen = <String>{};
     var gesendet = '';
     var laeuft = false;
-    showModalBottomSheet<void>(
+    zeigeBlatt<void>(
       context: context,
       isScrollControlled: true,
       builder: (ctx) => StatefulBuilder(builder: (ctx, neu) {
@@ -95,7 +105,9 @@ extension _Verteilerlisten on _HomeState {
         }
 
         return Padding(
-          padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.of(ctx).viewInsets.bottom),
+          // Oben haelt sonst der Griff den Abstand. In der Mitte des Fensters gibt es keinen.
+          padding: EdgeInsets.fromLTRB(20, _apple != null && !appleHand ? 20 : 0, 20,
+              20 + MediaQuery.of(ctx).viewInsets.bottom),
           child: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(v.name, style: doto(size: 18, weight: FontWeight.w600, color: p.ink)),
@@ -109,9 +121,10 @@ extension _Verteilerlisten on _HomeState {
               Container(
                 constraints: const BoxConstraints(minHeight: Masse.eingabeHoehe),
                 alignment: Alignment.centerLeft,
-                decoration: BoxDecoration(color: p.surf2, borderRadius: BorderRadius.circular(Masse.eingabeRund), border: Border.all(color: p.line)),
+                decoration: _deko(color: p.surf2, borderRadius: BorderRadius.circular(Masse.eingabeRund), border: Border.all(color: p.line)),
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
-                child: TextField(
+                child: Feldname(t('message'), TextField(
+                  autofillHints: ausfuellen,
                   key: const ValueKey('verteiler-text'),
                   controller: text,
                   // Was waehrend des Sendens dazukaeme, ginge an niemanden —
@@ -126,9 +139,9 @@ extension _Verteilerlisten on _HomeState {
                     bekommen.clear();
                     meldung = null;
                   }),
-                  decoration: InputDecoration(border: InputBorder.none, hintText: t('message'),
+                  decoration: InputDecoration(filled: false, border: InputBorder.none, hintText: t('message'),
                       hintStyle: mono(size: 13.5, color: p.dim)),
-                ),
+                )),
               ),
               // VORHER GESAGT, nicht erst nach fuenfzig vergeblichen Versuchen.
               if (zuViel > 0)
@@ -179,7 +192,8 @@ extension _Verteilerlisten on _HomeState {
   Future<bool> _listeWirklichLoeschen(BuildContext ctx, Verteiler v) async =>
       await showDialog<bool>(
         context: ctx,
-        builder: (c) => AlertDialog(
+        builder: (c) => Rueckfrage(
+          warnend: true,
           backgroundColor: p.surf,
           scrollable: true,
           title: Text(t('n_zeit.listeWegFrage').replaceFirst('{name}', v.name),
@@ -203,7 +217,7 @@ extension _Verteilerlisten on _HomeState {
   Future<void> _legeVerteilerAnDialog(
       {Iterable<String> vorauswahl = const [], Verteiler? aendere}) async {
     final name = TextEditingController(text: aendere?.name);
-    String? fehler;
+    var versucht = false;
     final kandidaten = st.schreibbareKontakte.where((k) => !st.istNotizen(k.id)).toList();
     final vorher = {...vorauswahl, ...?aendere?.mitglieder};
     final gewaehlt = <String>{
@@ -211,15 +225,16 @@ extension _Verteilerlisten on _HomeState {
         if (vorher.contains(k.id)) k.id,
     };
     final anfang = {...gewaehlt};
+    // SAGEN STATT ABSCHNEIDEN. AppState.legeVerteilerAn nimmt nur die
+    // ersten 50; wer mehr ankreuzte, verlor den Rest, ohne es zu erfahren.
+    String? fehlt() => gewaehlt.length > Verteiler.maxMitglieder
+        ? t('gruppen_verwaltung.verteilerZuViele')
+        : name.text.trim().isEmpty || gewaehlt.isEmpty
+            ? t('listInvalid')
+            : null;
     Future<void> fertig(BuildContext ctx, StateSetter neu) async {
-      if (name.text.trim().isEmpty || gewaehlt.isEmpty) {
-        neu(() => fehler = t('listInvalid'));
-        return;
-      }
-      // SAGEN STATT ABSCHNEIDEN. AppState.legeVerteilerAn nimmt nur die
-      // ersten 50; wer mehr ankreuzte, verlor den Rest, ohne es zu erfahren.
-      if (gewaehlt.length > Verteiler.maxMitglieder) {
-        neu(() => fehler = t('gruppen_verwaltung.verteilerZuViele'));
+      if (fehlt() != null) {
+        neu(() => versucht = true);
         return;
       }
       Navigator.pop(ctx);
@@ -233,6 +248,10 @@ extension _Verteilerlisten on _HomeState {
       gefuellt: () =>
           name.text.trim() != (aendere?.name ?? '') ||
           !setEquals(gewaehlt, anfang),
+      felder: () => [name],
+      bereit: () => name.text.trim().isNotEmpty && gewaehlt.isNotEmpty,
+      fehler: () => versucht ? fehlt() : null,
+      stand: () => kandidaten.isEmpty ? null : _wahlStand(gewaehlt, Verteiler.maxMitglieder),
       inhalt: (neu) => [
         Text(t('listExplain'), style: mono(size: 11, color: p.dim, height: 1.5)),
         const SizedBox(height: 4),
@@ -245,16 +264,7 @@ extension _Verteilerlisten on _HomeState {
         const SizedBox(height: 6),
         if (kandidaten.isEmpty)
           Text(t('groupNoContacts'), style: mono(size: 12, color: p.muted)),
-        for (final k in kandidaten)
-          CheckboxListTile(
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-            value: gewaehlt.contains(k.id),
-            onChanged: (v) => neu(() => v == true ? gewaehlt.add(k.id) : gewaehlt.remove(k.id)),
-            title: Text(kontaktTitel(k.id), style: mono(size: 12, color: p.ink)),
-            subtitle: kurzIdUntertitel(k.id),
-          ),
-        if (fehler != null) _eingabeFehler(fehler!),
+        ..._kontaktWahl(kandidaten, gewaehlt, neu, hoechstens: Verteiler.maxMitglieder),
       ],
       tun: t(aendere == null ? 'actCreate' : 'actSave'),
       beiTun: fertig,

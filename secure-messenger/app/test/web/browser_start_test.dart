@@ -27,6 +27,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/einst.dart';
 import '../support/echte_schriften.dart';
 import '../support/woerter_probe_hilfe.dart';
 
@@ -219,6 +220,32 @@ void main() {
       expect(kern.angelegt, 0);
     });
 
+    // Funktionstest vom 25.12.2026, B-006: der Browser verweigert die
+    // Zwischenablage, und "Einfuegen" tat wortlos nichts.
+    testWidgets('EINFUEGEN DER WOERTER SAGT, WENN NICHTS KOMMT', (tester) async {
+      await starte(tester);
+      await tester.tap(knopf('de', 'restoreLink'));
+      await warte(tester);
+      bote.setMockMethodCallHandler(SystemChannels.platform, (c) async {
+        if (c.method == 'Clipboard.getData') {
+          throw PlatformException(code: 'paste_fail');
+        }
+        return null;
+      });
+      final einfuegen = knopf('de', 'paste');
+      await tester.ensureVisible(einfuegen);
+      await tester.tap(einfuegen);
+      await warte(tester);
+      expect(find.text(txt('de', 'n_einstieg.ablageNichts')), findsOneWidget);
+
+      bote.setMockMethodCallHandler(SystemChannels.platform,
+          (c) async => c.method == 'Clipboard.getData' ? {'text': ' eins zwei '} : null);
+      await tester.tap(einfuegen);
+      await warte(tester);
+      expect(find.text(txt('de', 'n_einstieg.ablageNichts')), findsNothing);
+      expect(find.text('eins zwei'), findsOneWidget);
+    });
+
     testWidgets('vom Home-Bildschirm: der Einladungslink laesst sich einfuegen', (tester) async {
       alsHomeAppFuerTests = true;
       final eingang = Einladungseingang();
@@ -322,6 +349,24 @@ void main() {
       expect(s('browser-schutz'), findsNothing);
     });
 
+    testWidgets('"ZURUECK", WAEHREND ES FESTGELEGT WIRD: keine Frage ueber der fertigen App',
+        (tester) async {
+      await bisPasswort(tester);
+      await tester.enterText(s('passwort-eins'), 'Schwert Erste Garten Wert');
+      await tester.enterText(s('passwort-zwei'), 'Schwert Erste Garten Wert');
+      await tester.pump();
+      await tester.ensureVisible(knopf('en', 'n_browser.passwortKnopf'));
+      await tester.pump();
+      await tester.tap(knopf('en', 'n_browser.passwortKnopf'));
+      await tester.pump(const Duration(milliseconds: 10));
+      expect(st.festgelegt, 0, reason: 'Voraussetzung: es laeuft noch');
+      await tester.binding.handlePopRoute();
+      await warte(tester, 800);
+      expect(st.festgelegt, 1);
+      expect(find.text(txt('en', 'secureSkipAsk')), findsNothing);
+      expect(s('browser-schutz'), findsNothing, reason: 'es ging weiter');
+    });
+
     testWidgets('das Beispiel aus der App wird nicht angenommen', (tester) async {
       await bisPasswort(tester);
       await tester.enterText(s('passwort-eins'), 'tree lamp river cloud');
@@ -414,6 +459,7 @@ void main() {
     expect(s('ohne-passwort'), findsNothing);
     await tester.tap(knopf('de', 'navSet'));
     await warte(tester);
+    await oeffneGruppe(tester, 'sperre');
     await tester.scrollUntilVisible(s('speicher-zusage'), 200,
         scrollable: find.byType(Scrollable).first);
     expect(find.text(txt('de', 'n_browser.speicherNein')), findsOneWidget);

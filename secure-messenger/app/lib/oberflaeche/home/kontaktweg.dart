@@ -55,6 +55,11 @@ extension _Kontaktweg on _HomeState {
   Widget _anfragenSammelzeile(int n) {
     final text = t('n_bedienung.offeneAnfragen').replaceFirst('{n}', '$n');
     void um() => setState(() => _eigeneAnfragenOffen = !_eigeneAnfragenOffen);
+    if (_apple != null) {
+      return _appleListenZeile(
+          _eigeneAnfragenOffen ? 'chevron.down' : 'chevron.right', text, um,
+          key: const ValueKey('eigene-anfragen'));
+    }
     return Semantics(
       container: true,
       button: true,
@@ -98,7 +103,9 @@ extension _Kontaktweg on _HomeState {
   /// immer (t06, Fund 3).
   String _wartetWarum(Contact k) => st.serverKenntNicht(k.id)
       ? t('n_leitung.idUnbekannt')
-      : _wartetSeit(k);
+      : st.anfrageWartetAufPlatz(k)
+          ? t('n_kontaktweg.nochNichtGesendet')
+          : _wartetSeit(k);
 
   /// Eine Anfrage, die WIR gestellt haben und die noch offen ist.
   ///
@@ -109,6 +116,20 @@ extension _Kontaktweg on _HomeState {
   /// oeffnet sie ein kleines Blatt ([_anfrageBlatt]).
   Widget wartendeAnfrage(Contact k) {
     void auf() => unawaited(_anfrageBlatt(k.id));
+    if (_apple != null) {
+      return _appleChatZeile(
+        key: ValueKey('eigene-anfrage-${k.id}'),
+        id: k.id,
+        ansage: '${kontaktTitel(k.id)}, ${_wartetWarum(k)}',
+        bild: Opacity(opacity: 0.5, child: _appleBild(k.id, mass(40, 56))),
+        titel: kontaktTitel(k.id),
+        titelIstId: st.spitznameVon(k.id) == null,
+        vorschau: _wartetWarum(k),
+        zeit: t('pending'),
+        blass: true,
+        onTap: auf,
+      );
+    }
     return Semantics(
       container: true,
       button: true,
@@ -145,8 +166,8 @@ extension _Kontaktweg on _HomeState {
                 const SizedBox(width: 8),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(4), border: Border.all(color: p.line)),
-                  child: Text(t('pending').toUpperCase(), style: mono(size: 10, color: p.dim, spacing: 1.2)),
+                  decoration: _deko(borderRadius: BorderRadius.circular(4), border: Border.all(color: p.line)),
+                  child: Text(gross(t('pending')), style: mono(size: 10, color: p.dim, spacing: 1.2)),
                 ),
               ]),
             ),
@@ -161,7 +182,7 @@ extension _Kontaktweg on _HomeState {
   Future<void> _anfrageBlatt(String id) async {
     // Was nach dem Schliessen passiert. NICHT im Blatt selbst: der
     // Teilen-Dialog und die Meldung "kopiert" laegen sonst dahinter.
-    final tun = await showModalBottomSheet<Future<void> Function()>(
+    final tun = await zeigeBlatt<Future<void> Function()>(
       context: context,
       backgroundColor: p.surf,
       isScrollControlled: true,
@@ -203,12 +224,12 @@ extension _Kontaktweg on _HomeState {
                         // DIE GANZE ADRESSE: hier faellt auf, dass man die
                         // falsche genommen hat.
                         markierbar(adresseFormatiert(id),
-                            style: mono(size: 10.5, color: p.muted, height: 1.45)),
+                            style: _alsKennung(mono(size: 10.5, color: p.muted, height: 1.45))),
                       ]),
                     ),
                   ]),
                   const SizedBox(height: 12),
-                  Text(_wartetSeit(k),
+                  Text(st.anfrageWartetAufPlatz(k) ? t('n_kontaktweg.nochNichtGesendet') : _wartetSeit(k),
                       style: mono(size: 12.5, color: p.ink, height: 1.5)),
                   const SizedBox(height: 6),
                   if (st.serverKenntNicht(id))
@@ -219,7 +240,9 @@ extension _Kontaktweg on _HomeState {
                   Text(
                       t(st.einstellungen.nurNahbereich
                           ? 'reqWaitsNote'
-                          : 'n_kontaktweg.anfrageHilfe'),
+                          : st.anfrageWartetAufPlatz(k)
+                              ? 'n_kontaktweg.wartetAufPlatz'
+                              : 'n_kontaktweg.anfrageHilfe'),
                       style: mono(size: 11.5, color: p.muted, height: 1.5)),
                   const SizedBox(height: 16),
                   outlineBtn(t('n_kontaktweg.nochEinladen'),
@@ -257,7 +280,7 @@ extension _Kontaktweg on _HomeState {
   Future<void> _zieheAnfrageZurueck(String id) async {
     final sicher = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => Rueckfrage(
         backgroundColor: p.surf,
         title: Text(t('n_kontaktweg.zurueckziehenFrage'),
             style: mono(size: 15, weight: FontWeight.w500, color: p.ink)),
@@ -309,7 +332,7 @@ extension _Kontaktweg on _HomeState {
                 sendReq,
                 Container(
                   margin: const EdgeInsets.only(top: 10),
-                  decoration: BoxDecoration(
+                  decoration: _deko(
                       color: p.surf2,
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(color: p.line)),
@@ -318,6 +341,7 @@ extension _Kontaktweg on _HomeState {
                   child: Semantics(
                     label: t('n_kontaktweg.nameFeld'),
                     child: TextField(
+                      autofillHints: ausfuellen,
                       key: const ValueKey('neuer-name'),
                       controller: nameCtl,
                       maxLines: 1,
@@ -361,12 +385,12 @@ extension _Kontaktweg on _HomeState {
               child: Container(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-                decoration: BoxDecoration(
+                decoration: _deko(
                     color: fokus ? p.wash : null,
                     borderRadius: BorderRadius.circular(4),
                     border: Border.all(
                         color: ueber || fokus ? p.accHover : p.line)),
-                child: Text(text.toUpperCase(),
+                child: Text(gross(text),
                     style: mono(size: 11, color: p.muted, spacing: 1.2)),
               ),
             ),

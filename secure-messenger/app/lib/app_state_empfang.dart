@@ -29,11 +29,12 @@ class Meldetexte {
     this.schwaecher =
         'Android hat den ständigen Empfang beendet. BitDM sieht jetzt alle 15 Minuten nach.',
     this.anstossWeg =
-        'Der Anstoß über die Push-App geht nicht mehr. BitDM sieht jetzt alle 15 Minuten nach.',
+        'Push geht nicht mehr. BitDM sieht jetzt alle 15 Minuten nach.',
     this.anfrage = 'Neue Kontaktanfrage',
     this.zusage = 'Deine Kontaktanfrage wurde angenommen',
     this.neueGruppe = 'Du bist in einer neuen Gruppe',
     this.gruppeUebernommen = 'Du bist jetzt Admin einer Gruppe',
+    this.webPush = 'Vielleicht wartet eine neue Nachricht.',
   });
 
   static String _imTaktErsatz(int minuten) => 'Sieht alle $minuten Minuten nach';
@@ -55,6 +56,9 @@ class Meldetexte {
   final String zusage;
   final String neueGruppe;
   final String gruppeUebernommen;
+
+  /// Bei geschlossener Web-App (core/web_push.dart).
+  final String webPush;
 }
 
 extension HintergrundEmpfang on AppState {
@@ -88,16 +92,25 @@ extension HintergrundEmpfang on AppState {
 
   /// Sieht nach, ob etwas da ist. Laeuft schon ein Blick, wartet der Aufruf
   /// auf dessen Ende — zwei gleichzeitig risse einander die Verbindung weg.
-  Future<void> blick() =>
-      _blickLauf ??= _blick().whenComplete(() => _blickLauf = null);
+  ///
+  /// DEN ANSTOSS PRUEFT JEDER RUF, auch mitten in einem Blick und bei offener
+  /// App: Android ruft, weil gerade eine App entfernt wurde (Empfangswecker.kt).
+  Future<void> blick() {
+    final laeuft = _blickLauf;
+    if (laeuft != null) return Future.wait([laeuft, _pruefeAnstoss()]);
+    return _blickLauf = _blick().whenComplete(() => _blickLauf = null);
+  }
 
   Future<void> _blick() async {
     if (!bereit) await boot();
-    if (_imVordergrund || _entsorgt) return;
+    if (_entsorgt) return;
+    if (_imVordergrund) return _pruefeAnstoss();
     // ZUERST EINE UEBERFAELLIGE SPERRE. Ihr Wecker ist ein Dart-Zeitgeber und
     // steht still, solange das Handy schlaeft; dieser Aufruf kommt aus dem
     // Schlaf. Ohne das hier bliebe BitDM bis zum naechsten Aufwachen offen.
     _planeHintergrundSperre();
+    await _pruefeAnstoss();
+    if (_imVordergrund || _entsorgt) return;
     if (_fernNachfrist || einstellungen.nurNahbereich) return;
     // AUCH OHNE EMPFANG, WENN ETWAS GEPLANTES HINAUS SOLL. "Aus" heisst, dass
     // BitDM nicht von selbst nachsieht — nicht, dass es liegen laesst, was der
@@ -264,6 +277,7 @@ extension HintergrundEmpfang on AppState {
     if (p == null || !empfangsTakt.angestossen || !hatIdentitaet) return;
     try {
       await p.melde();
+      _wartAufPushApp();
     } on PushException {
       pushFehlgeschlagen();
     } on Object {
@@ -271,11 +285,53 @@ extension HintergrundEmpfang on AppState {
     }
   }
 
-  /// Der Verteiler nimmt BitDM nicht an.
+  /// ANTWORTET DER VERTEILER GAR NICHT, sagt es sonst niemand: Android stellt
+  /// einer App, die nach dem Installieren nie geoeffnet wurde, nichts zu.
+  void _wartAufPushApp() {
+    _pushFrist?.cancel();
+    if (_entsorgt || pushEndpunkt != null || pushGestoert) return;
+    _pushFrist = Timer(pushGeduld, pushFehlgeschlagen);
+  }
+
+  /// Der Verteiler nimmt BitDM nicht an, oder er schweigt.
   void pushFehlgeschlagen() {
-    if (!empfangsTakt.angestossen || pushGestoert) return;
+    _pushFrist?.cancel();
+    if (!(empfangsTakt.angestossen || _pushMeldetAn) || pushGestoert) return;
     pushGestoert = true;
     notifyListeners();
+  }
+
+  /// GILT DER ANSTOSS NOCH? Gefragt beim Zurueckkommen, nach dem Entsperren und
+  /// bei jedem Blick.
+  ///
+  /// Die Abmeldung der Push-App kommt nicht immer hier an. Bis 25.12.2026 sagte
+  /// BitDM dann "sieht jetzt alle 15 Minuten nach", gespeichert war es auch, aber
+  /// die Einstellung stand weiter auf "Anstoss" und der Wecker auf vier Stunden,
+  /// bis BitDM neu startete.
+  Future<void> _pruefeAnstoss() async {
+    bool hinfaellig() =>
+        _entsorgt || !bereit || gesperrt || !hatIdentitaet || !empfangsTakt.angestossen;
+    if (hinfaellig()) return;
+    final gespeichert = await tresor?.empfangsTaktNeuGelesen();
+    if (hinfaellig()) return;
+    if (gespeichert != null && gespeichert != EmpfangsTakt.push.minuten) {
+      empfangsTakt = EmpfangsTakt.vonMinuten(gespeichert);
+      notifyListeners();
+      await _beendePush();
+      if (!_imVordergrund) unawaited(_starteHintergrundempfang());
+      return;
+    }
+    final p = push;
+    if (p == null) return;
+    if (await p.appFehlt(warAngemeldet: pushEndpunkt != null)) {
+      // Der Endpunkt gilt nicht mehr. Kommt sie wieder, nennt sie einen neuen.
+      pushEndpunkt = null;
+      pushFehlgeschlagen();
+    } else if (pushGestoert && !pushFremd && _imVordergrund) {
+      // "Oeffne ntfy einmal" steht im Hinweis. Wer das tat und zurueckkommt,
+      // soll nicht erst BitDM neu starten muessen.
+      await _erneuerePush();
+    }
   }
 
   /// Der Verteiler hat BitDM abgemeldet, meist weil die ntfy-App weg ist.
@@ -294,6 +350,12 @@ extension HintergrundEmpfang on AppState {
     if (gesperrt) return pushFehlgeschlagen();
     await setzeEmpfangsTakt(EmpfangsTakt.viertelstunde);
     if (!_imVordergrund) await _starteHintergrundempfang();
+    // ERST DER WECKER, DANN DER SATZ, der ihn verspricht. Noch einmal, auch wenn
+    // der Plan schon gemeldet ist: stimmte er bei Android nicht, kaeme bis zu
+    // vier Stunden lang nichts an.
+    _gemeldeterPlan = null;
+    _meldePlan();
+    await _planLauf;
     await Benachrichtigungen.instanz.zeigeEmpfang(text: meldetexte.anstossWeg);
   }
 
@@ -308,7 +370,7 @@ extension HintergrundEmpfang on AppState {
     final plan = _plan();
     if (plan == _gemeldeterPlan) return;
     _gemeldeterPlan = plan;
-    unawaited(w.plane(plan));
+    _planLauf = w.plane(plan);
   }
 
   EmpfangsPlan _plan() {

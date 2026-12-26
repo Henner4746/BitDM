@@ -12,7 +12,8 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:path_provider/path_provider.dart';
+
+import '../zwischenordner.dart';
 
 /// So beginnt jede bereinigte Kopie.
 const bereinigteKopie = 'bitdm-rein-';
@@ -27,8 +28,17 @@ final _aufnahme = RegExp(r'^CAP-?\d+\.jpg$');
 Future<int> raeumeSendeResteAuf([Directory? ordner]) async {
   if (kIsWeb) return 0;
   var weg = 0;
+  // Auf dem iPhone gehoert der Ordner der Kamera ganz BitDM
+  // (kamera_foto_screen.dart, iphoneKameraOrdner).
+  if (ordner == null && defaultTargetPlatform == TargetPlatform.iOS) {
+    try {
+      await Directory('${Directory.systemTemp.path}/camera').delete(recursive: true);
+    } catch (_) {
+      // Gibt es nicht: dann liegt auch nichts herum.
+    }
+  }
   try {
-    final d = ordner ?? await getTemporaryDirectory();
+    final d = ordner ?? await zwischenordner();
     final android = defaultTargetPlatform == TargetPlatform.android;
     await for (final e in d.list(followLinks: false)) {
       if (e is! File) continue;

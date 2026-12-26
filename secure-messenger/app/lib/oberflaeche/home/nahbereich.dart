@@ -15,7 +15,12 @@ extension _Nahbereich on _HomeState {
   /// legt sie um und wundert sich, dass nichts mehr ankommt.
   ///
   /// Die Reihenfolge ist die Aussage: erst der WEG, dann das VERBOT.
-  Widget nahbereichBlock() {
+  Widget nahbereichBlock() =>
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: _nahbereichTeile());
+
+  /// Seine Zeilen einzeln: im Thema "Glas" macht [_AppleBausteine._gruppiert] daraus eine Gruppe
+  /// wie jede andere in den Einstellungen.
+  List<Widget> _nahbereichTeile() {
     final z = st.funkzustand;
     final prefs = st.einstellungen;
 
@@ -65,16 +70,34 @@ extension _Nahbereich on _HomeState {
       }
     }
 
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    /// Ein erklaerender Satz unter einem Schalter.
+    Widget satz(String s) => _apple != null
+        ? settingCard(child: Text(s, style: mono(size: 11, color: p.muted)))
+        : Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 11),
+            child: Text(s, style: mono(size: 11, color: p.dim, height: 1.5)));
+
+    /// Ein Kasten, der keine Zeile ist.
+    Widget kasten(Widget w) => _apple != null
+        ? _ausserhalb(Padding(padding: const EdgeInsets.only(top: 10, bottom: 10), child: w))
+        : w;
+
+    return [
       label6(t('nearby')),
-      toggleRow(t('nearbyUse'), t('nearbyUseSub'), prefs.naheAn, _schalteFunkUm),
+      // Wer Bluetooth schon vor der Frage an hatte, bekommt sie, wenn er hier
+      // vorbeikommt, und nicht mitten im Chat.
+      _WennZuSehen(
+        dann: _frageWeiterreichen,
+        child: toggleRow(
+            t('nearbyUse'), t('nearbyUseSub'), prefs.naheAn, _schalteFunkUm),
+      ),
 
       if (hindernis != null) ...[
         const SizedBox(height: 3),
-        _hinweisKasten(hindernis, warnend: false),
+        kasten(_hinweisKasten(hindernis, warnend: false)),
         if (ausweg != null) ...[
           const SizedBox(height: 6),
-          ausweg,
+          kasten(ausweg),
         ],
       ],
 
@@ -88,14 +111,25 @@ extension _Nahbereich on _HomeState {
       // laese sich, als funke das Telefon trotzdem.
       if (prefs.naheAn && hindernis == null && (z?.geht ?? false)) ...[
         const SizedBox(height: 4),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 11),
-          child: Text(t('nearbyCost'),
-              style: mono(size: 11, color: p.dim, height: 1.5)),
-        ),
+        satz(t('nearbyCost')),
         const SizedBox(height: 13),
       ] else
         const SizedBox(height: 3),
+
+      // FUER ANDERE WEITERREICHEN (docs/WEITERREICHEN.md). Erst sichtbar, wenn
+      // Bluetooth an ist: ohne tut er nichts, und ein Schalter, der nichts tut,
+      // ist der, den man danach fuer kaputt haelt.
+      if (prefs.naheAn && hindernis == null) ...[
+        toggleRow(t('nearOthers'), t('nearOthersSub'), prefs.weiterreichen,
+            () => st.setzeEinstellungen(prefs.copyWith(
+                weiterreichen: !prefs.weiterreichen, weiterGefragt: true))),
+        if (prefs.weiterreichen) ...[
+          const SizedBox(height: 4),
+          satz(t('nearOthersCost')),
+          const SizedBox(height: 13),
+        ] else
+          const SizedBox(height: 3),
+      ],
 
       toggleRow(t('nearOnly'), t('nearOnlySub'), prefs.nurNahbereich,
           () => st.setzeEinstellungen(
@@ -114,7 +148,7 @@ extension _Nahbereich on _HomeState {
       // die der Nutzer schon getroffen hat.
       if (prefs.nurNahbereich && !prefs.naheAn) ...[
         const SizedBox(height: 3),
-        _hinweisKasten(t('nearbyNeedsBoth')),
+        kasten(_hinweisKasten(t('nearbyNeedsBoth'))),
       ],
 
       // DER KASTEN GEHOERT UNTER SEINEN SCHALTER, nicht unter den Link. Er
@@ -122,15 +156,19 @@ extension _Nahbereich on _HomeState {
       // wie eine Ueberschrift zu einer Warnung, zu der es nicht gehoert.
       if (prefs.nurNahbereich) ...[
         const SizedBox(height: 3),
+        if (_apple != null)
+          kasten(_hinweisKasten(
+              '${t('nearOnlyNow')}\n${t(prefs.naheAn ? 'nearOnlyWarnRadio' : 'nearOnlyWarn')}'))
+        else
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(Masse.innen),
-          decoration: BoxDecoration(
+          decoration: _deko(
               color: p.tint,
               borderRadius: BorderRadius.circular(8),
               border: Border.all(color: p.tintLine)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(t('nearOnlyNow').toUpperCase(),
+            Text(gross(t('nearOnlyNow')),
                 style: mono(
                     size: 10,
                     weight: FontWeight.w600,
@@ -152,11 +190,19 @@ extension _Nahbereich on _HomeState {
       // Wer wissen will, was ihn erwartet, soll nachlesen koennen, BEVOR er
       // etwas umlegt.
       const SizedBox(height: 3),
+      if (_apple != null)
+        settingCard(
+            onTap: () => go('nahHilfe'),
+            child: Row(children: [
+              Expanded(child: Text(gross(t('nearGuideLink')), style: _zeilenTitel)),
+              _weiterPfeil,
+            ]))
+      else
       GestureDetector(
         onTap: () => go('nahHilfe'),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(11, 2, 11, 6),
-          child: Text(t('nearGuideLink').toUpperCase(),
+          child: Text(gross(t('nearGuideLink')),
               style: mono(
                   size: 10,
                   weight: FontWeight.w600,
@@ -164,7 +210,7 @@ extension _Nahbereich on _HomeState {
                   spacing: 1.2)),
         ),
       ),
-    ]);
+    ];
   }
 
   Future<void> _fordereFunkRechte() async {
@@ -187,7 +233,8 @@ extension _Nahbereich on _HomeState {
     if (id == null) return;
     final sicher = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => Rueckfrage(
+        warnend: true,
         backgroundColor: p.surf,
         title: Text(t('removeContact'),
             style: mono(size: 15, weight: FontWeight.w500, color: p.ink)),
@@ -240,11 +287,97 @@ extension _Nahbereich on _HomeState {
     }
     await st.setzeEinstellungen(st.einstellungen.copyWith(naheAn: true));
     if (mounted) setState(() {});
+    await _frageWeiterreichen();
+  }
+
+  /// Ob die Frage noch aussteht und hier hingehoert.
+  bool get _weiterFrageDran =>
+      mounted &&
+      !st.gesperrt &&
+      istEinstellung(screen) &&
+      enroll == null &&
+      !panic &&
+      _homeObenauf &&
+      st.einstellungen.naheAn &&
+      !st.einstellungen.weiterreichen &&
+      !st.einstellungen.weiterGefragt;
+
+  /// Fragt EINMAL, ob dieses Handy auch Nachrichten fuer andere tragen darf
+  /// (docs/WEITERREICHEN.md, Henriks Entscheidung vom 25.12.2026): beim ersten
+  /// Einschalten von Bluetooth, sonst beim naechsten Blick auf "In der Naehe".
+  ///
+  /// NUR, WENN DER FUNK AUCH GEHT. Sonst steht der Schalter nicht da, von dem
+  /// die Frage spricht; dann kommt sie, sobald es geht.
+  ///
+  /// DANEBEN TIPPEN UND ZURUECK SIND EIN NEIN. Raeumt BitDM das Blatt selbst
+  /// weg, etwa beim Sperren, hat niemand geantwortet: [_raeumeOberflaecheAuf]
+  /// setzt dann [_weiterFrageOffen] zurueck, und sie kommt spaeter wieder.
+  Future<void> _frageWeiterreichen() async {
+    if (_weiterFrageOffen || !_weiterFrageDran) return;
+    _weiterFrageOffen = true;
+    try {
+      await st.pruefeFunk();
+      final z = st.funkzustand;
+      if (!_weiterFrageDran || z == null || !z.geht || !z.erweitert) return;
+      final ja = await _zeigeWeiterFrage();
+      if (!mounted || !_weiterFrageOffen || !istEinstellung(screen)) return;
+      await st.setzeEinstellungen(st.einstellungen
+          .copyWith(weiterreichen: ja ?? false, weiterGefragt: true));
+    } finally {
+      _weiterFrageOffen = false;
+    }
+  }
+
+  Future<bool?> _zeigeWeiterFrage() {
+    // BEIDE GLEICH: gleich gross, gleiche Farbe, keiner hat den Fokus.
+    Widget antwort(BuildContext ctx, bool ja) => KeyedSubtree(
+          key: ValueKey(ja ? 'weiter-ja' : 'weiter-nein'),
+          child: outlineBtn(t(ja ? 'n_weiter.ja' : 'n_weiter.nein'),
+              () => Navigator.pop(ctx, ja),
+              accent: false, textColor: p.ink),
+        );
+    return zeigeBlatt<bool>(
+      context: context,
+      backgroundColor: p.surf,
+      isScrollControlled: true,
+      useSafeArea: true,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(14))),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          key: const ValueKey('weiter-frage'),
+          padding: const EdgeInsets.fromLTRB(22, 20, 22, 18),
+          child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Bei grosser Schrift rollt der Text, die Antworten bleiben
+                // stehen.
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          h2(t('n_weiter.titel'), size: 20),
+                          for (final k in const ['bringt', 'lesen', 'wen', 'kostet']) ...[
+                            const SizedBox(height: 10),
+                            Text(t('n_weiter.$k'),
+                                style: mono(size: 12.5, color: p.ink, height: 1.5)),
+                          ],
+                        ]),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                _knopfPaar(antwort(ctx, false), antwort(ctx, true)),
+              ]),
+        ),
+      ),
+    );
   }
 
   /// Was das Zeichen an einer Nachricht bedeutet.
   void _erklaereNaehe() {
-    showModalBottomSheet<void>(
+    zeigeBlatt<void>(
       context: context,
       backgroundColor: p.surf,
       shape: const RoundedRectangleBorder(
@@ -259,7 +392,7 @@ extension _Nahbereich on _HomeState {
                 child: Container(
                     width: 36,
                     height: 3,
-                    decoration: BoxDecoration(
+                    decoration: _deko(
                         color: p.line,
                         borderRadius: BorderRadius.circular(99))),
               ),
@@ -296,11 +429,11 @@ extension _Nahbereich on _HomeState {
         };
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(22, 17, 22, 22),
+      padding: _seitenRand(const EdgeInsets.fromLTRB(22, 17, 22, 22)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          iconBtn('‹', () => go('set')),
-          const SizedBox(width: 11),
+          iconBtn('‹', _gehZurueck),
+          if (_apple == null) const SizedBox(width: 11),
           Expanded(child: h2(t('connTest'), size: 20)),
         ]),
         const SizedBox(height: 6),
@@ -315,7 +448,7 @@ extension _Nahbereich on _HomeState {
             width: double.infinity,
             padding: const EdgeInsets.all(12),
             margin: const EdgeInsets.only(bottom: 6),
-            decoration: BoxDecoration(
+            decoration: _deko(
                 color: p.surf2, borderRadius: BorderRadius.circular(8)),
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -335,7 +468,7 @@ extension _Nahbereich on _HomeState {
                 ),
                 Expanded(
                   child: Text(t(sch.schluessel),
-                      style: TextStyle(fontSize: 13.5, color: p.ink)),
+                      style: _zeilenTitel),
                 ),
                 if (sch.dauer != null)
                   Text('${sch.dauer!.inMilliseconds} ms',
@@ -393,7 +526,7 @@ extension _Nahbereich on _HomeState {
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
+            decoration: _deko(
                 color: p.surf2, borderRadius: BorderRadius.circular(8)),
             child: SelectableText(st.letzteTechnischeMeldung!,
                 style: mono(size: 11, color: p.muted, height: 1.5)),
@@ -422,13 +555,8 @@ extension _Nahbereich on _HomeState {
   /// 'test' hatte, aber niemand sieht sie). Wenn der Nahbereich fuer den
   /// Desktop kommt, faellt er zusammen mit `nahbereichBlock` wieder an.
   Widget nahHilfeScreen() {
-    Widget schritt(int nr, String titel, String text) => Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(13),
-          margin: const EdgeInsets.only(bottom: 6),
-          decoration: BoxDecoration(
-              color: p.surf2, borderRadius: BorderRadius.circular(8)),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Widget schritt(int nr, String titel, String text) {
+      final zeile = Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             SizedBox(
               width: 26,
               child: Text('$nr',
@@ -439,29 +567,42 @@ extension _Nahbereich on _HomeState {
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(titel, style: TextStyle(fontSize: 13.5, color: p.ink)),
+                    Text(titel, style: _zeilenTitel),
                     const SizedBox(height: 3),
                     Text(text,
                         style: mono(size: 11.5, color: p.muted, height: 1.55)),
                   ]),
             ),
-          ]),
-        );
+      ]);
+      if (_apple != null) return settingCard(child: zeile);
+      return Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(13),
+          margin: const EdgeInsets.only(bottom: 6),
+          decoration: _deko(
+              color: p.surf2, borderRadius: BorderRadius.circular(8)),
+          child: zeile);
+    }
+
+    // Im Thema "Glas" steht er in einer Gruppe wie die Schritte.
+    Widget absatz(String s) {
+      final text = Text(s, style: mono(size: 12, color: p.muted, height: 1.6));
+      return _apple != null ? settingCard(child: text) : text;
+    }
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(22, 17, 22, 22),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          iconBtn('‹', () => go('set')),
-          const SizedBox(width: 11),
+      padding: _seitenRand(const EdgeInsets.fromLTRB(22, 17, 22, 22)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: _gruppiert([
+        _ausserhalb(Row(children: [
+          iconBtn('‹', _gehZurueck),
+          if (_apple == null) const SizedBox(width: 11),
           Expanded(child: h2(t('nearGuide'), size: 20)),
-        ]),
+        ])),
         const SizedBox(height: 12),
-        _hinweisKasten(t('nearGuideKurz')),
+        _ausserhalb(_hinweisKasten(t('nearGuideKurz'))),
         const SizedBox(height: 18),
         label6(t('nearGuideWhat')),
-        Text(t('nearGuideWhatBody'),
-            style: mono(size: 12, color: p.muted, height: 1.6)),
+        absatz(t('nearGuideWhatBody')),
         const SizedBox(height: 18),
         label6(t('nearGuideSteps')),
         schritt(1, t('nearStep1'), t('nearStep1Body')),
@@ -471,13 +612,61 @@ extension _Nahbereich on _HomeState {
         schritt(5, t('nearStep5'), t('nearStep5Body')),
         const SizedBox(height: 18),
         label6(t('nearGuideBack')),
-        Text(t('nearGuideBackBody'),
-            style: mono(size: 12, color: p.muted, height: 1.6)),
+        absatz(t('nearGuideBackBody')),
         const SizedBox(height: 18),
         label6(t('nearGuideLimits')),
-        Text(t('nearGuideLimitsBody'),
-            style: mono(size: 12, color: p.muted, height: 1.6)),
-      ]),
+        absatz(t('nearGuideLimitsBody')),
+      ])),
     );
   }
+}
+
+/// Ruft [dann], wenn die Mitte von [child] zu sehen ist und nichts mehr rollt:
+/// beim Oeffnen der Seite und nach jedem Rollen. Die Mitte und nicht das Ganze:
+/// bei sehr grosser Schrift ist eine Zeile hoeher als ein kleiner Bildschirm.
+class _WennZuSehen extends StatefulWidget {
+  const _WennZuSehen({required this.dann, required this.child});
+
+  final VoidCallback dann;
+  final Widget child;
+
+  @override
+  State<_WennZuSehen> createState() => _WennZuSehenState();
+}
+
+class _WennZuSehenState extends State<_WennZuSehen> {
+  ValueListenable<bool>? _rollt;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final rollt = Scrollable.maybeOf(context)?.position.isScrollingNotifier;
+    if (rollt == _rollt) return;
+    _rollt?.removeListener(_schau);
+    _rollt = rollt?..addListener(_schau);
+    _schau();
+  }
+
+  @override
+  void dispose() {
+    _rollt?.removeListener(_schau);
+    super.dispose();
+  }
+
+  void _schau() {
+    if (_rollt?.value ?? false) return;
+    // Erst nach dem Bild: vorher hat [child] noch keinen Platz.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || (_rollt?.value ?? false)) return;
+      final ich = context.findRenderObject();
+      final fenster = Scrollable.maybeOf(context)?.context.findRenderObject();
+      if (ich is! RenderBox || !ich.hasSize || fenster is! RenderBox) return;
+      final mitte = ich.localToGlobal(ich.size.center(Offset.zero), ancestor: fenster).dy;
+      if (mitte > 0 && mitte < fenster.size.height) widget.dann();
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

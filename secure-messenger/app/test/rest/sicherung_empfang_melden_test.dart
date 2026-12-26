@@ -3,10 +3,14 @@
 // einem Blick auf "Anstoss", die fehlende Frage nach dem Umzug, das Melden
 // nach einem Kaltstart.
 
+import 'dart:async';
 import 'dart:io';
 
+import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/dateien.dart';
 import 'package:bitdm/core/empfang.dart';
+import 'package:bitdm/core/fake_messenger_core.dart';
+import 'package:bitdm/core/models.dart' show AnhangEintrag, AnhangZustand;
 import 'package:bitdm/core/nutzungsregeln.dart';
 import 'package:bitdm/core/push.dart';
 import 'package:bitdm/data.dart';
@@ -17,6 +21,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../meldungen/hilfen.dart';
 
+import '../support/einst.dart';
+
 /// Der "Speichern unter"-Dialog und der Dateiwaehler.
 class _Wahl extends DateiWahl {
   /// Was das Speichern antwortet: ein Name, null (abgebrochen) oder ein Fehler.
@@ -25,9 +31,14 @@ class _Wahl extends DateiWahl {
   /// false: ein Cloud-Ordner, der sich nicht nachlesen laesst.
   bool geprueft = true;
   GewaehlteDatei? waehlt;
+  int gefragt = 0;
 
   @override
-  Future<GewaehlteDatei?> waehlen() async => waehlt;
+  Future<GewaehlteDatei?> waehlen() async {
+    gefragt++;
+    return waehlt;
+  }
+
   @override
   Future<void> gibFrei(String zettel) async {}
   @override
@@ -56,6 +67,57 @@ class _OhnePushApp extends PushAnbindung {
       throw const PushException(PushHindernis.keinVerteiler);
   @override
   Future<void> melde_ab() async {}
+}
+
+/// Eine Push-App ist da, sagt aber Nein.
+class _PushAppLehntAb extends _OhnePushApp {
+  @override
+  Future<void> melde({String? verteilerName}) async =>
+      throw const PushException(PushHindernis.abgelehnt);
+}
+
+/// Eine Push-App nimmt die Anmeldung an und lehnt sie sofort danach ab.
+class _PushAppSagtSofortAb extends _OhnePushApp {
+  _PushAppSagtSofortAb(this.absage);
+  final void Function() absage;
+  @override
+  Future<void> melde({String? verteilerName}) async => absage();
+}
+
+/// Zwei Push-Apps, noch keine gewaehlt.
+class _ZweiPushApps extends PushAnbindung {
+  _ZweiPushApps() : super(beiEndpunkt: (_) {}, beiAnstoss: () {}, beiAbmeldung: () {});
+  final gewaehlt = <String>[];
+  @override
+  Future<void> starte() async {}
+  @override
+  Future<List<String>> verteiler() async => ['io.heckel.ntfy', 'org.beispiel.push'];
+  @override
+  Future<String?> aktuellerVerteiler() async => null;
+  @override
+  Future<void> melde({String? verteilerName}) async {
+    if (verteilerName == null) return super.melde();
+    gewaehlt.add(verteilerName);
+  }
+
+  @override
+  Future<void> melde_ab() async {}
+}
+
+/// In die Sicherung passte nicht alles.
+class _ZuVielDrin extends AppState {
+  _ZuVielDrin(super.core, {super.dateien});
+  @override
+  List<AnhangEintrag> get sicherungOhne => [
+        for (var i = 1; i <= 10; i++)
+          AnhangEintrag(
+              messageId: 'm$i',
+              chatId: 'c',
+              senderId: 's',
+              name: 'film-$i.mp4',
+              groesse: i * 11000000,
+              zustand: AnhangZustand.da),
+      ];
 }
 
 void main() {
@@ -124,6 +186,7 @@ void main() {
     await starte(t);
     await t.tap(find.text('SETTINGS'));
     await warte(t);
+    await oeffneGruppe(t, 'sicherung');
     final vorher = a.st.einstellungen.sicherungSeit;
 
     wahl.antwort = const FileSystemException('voll');
@@ -142,11 +205,41 @@ void main() {
     expect(a.st.einstellungen.sicherungSeit, isNot(vorher));
   });
 
+  testWidgets('SICHERUNG MIT DATEIEN UEBER DER GRENZE: ein Fenster nennt, was fehlt; ohne '
+      'Dateien sagt niemand etwas', (t) async {
+    final st = _ZuVielDrin(FakeMessengerCore()..simulateExistingIdentity = true, dateien: wahl);
+    addTearDown(st.dispose);
+    await t.binding.setSurfaceSize(const Size(420, 5000));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    await t.runAsync(() => st.boot());
+    await t.pumpWidget(BitApp(state: st));
+    await warte(t);
+    await tippe(t, find.text('SETTINGS'));
+    await oeffneGruppe(t, 'sicherung');
+    wahl.antwort = 'gut.bitdm';
+    await tippe(t, find.text(en('backupCreate').toUpperCase()));
+    await t.tap(find.text(en('backupWithFiles')));
+    await bis(t, find.byKey(const ValueKey('sicherung-ohne')));
+    expect(find.text('${en('backupSaved')} gut.bitdm'), findsOneWidget);
+    expect(find.textContaining('film-10.mp4'), findsOneWidget, reason: 'die groesste zuerst');
+    expect(find.textContaining('film-1.mp4'), findsNothing);
+    expect(find.text('and 2 more'), findsOneWidget);
+    await t.tap(find.text(en('close')));
+    await warte(t);
+
+    await tippe(t, find.text(en('backupCreate').toUpperCase()));
+    await t.tap(find.text(en('backupNoFiles')));
+    await bis(t, find.text('${en('backupSaved')} gut.bitdm'));
+    expect(find.byKey(const ValueKey('sicherung-ohne')), findsNothing);
+    await t.pump(const Duration(seconds: 5));
+  });
+
   testWidgets('SICHERUNG IN DIE CLOUD, die sich nicht nachlesen laesst: '
       'kein "Gespeichert", sondern die Bitte nachzusehen', (t) async {
     await starte(t);
     await t.tap(find.text('SETTINGS'));
     await warte(t);
+    await oeffneGruppe(t, 'sicherung');
     wahl
       ..antwort = 'x.bitdm'
       ..geprueft = false;
@@ -160,6 +253,7 @@ void main() {
     await starte(t);
     await t.tap(find.text('SETTINGS'));
     await warte(t);
+    await oeffneGruppe(t, 'sicherung');
     final datei = File('${a.verzeichnis.path}/x.bitdm')..writeAsStringSync('quatsch');
     wahl.waehlt = GewaehlteDatei(
         pfad: datei.path, name: 'x.bitdm', groesse: 7, zettel: 'z', kopiert: false);
@@ -187,6 +281,7 @@ void main() {
     await starte(t);
     await t.tap(find.text('SETTINGS'));
     await warte(t);
+    await oeffneGruppe(t, 'sicherung');
     final daten = await t.runAsync(() => a.kern.erstelleSicherung()) as Uint8List;
     final datei = File('${a.verzeichnis.path}/x.bitdm')..writeAsBytesSync(daten);
     wahl.waehlt = GewaehlteDatei(
@@ -199,17 +294,181 @@ void main() {
     expect(a.meldungen.android.gefragt, 1);
   });
 
+  testWidgets('BEIM EINSPIELEN STEHT DA, DASS ES LAEUFT, und ein zweiter Klick '
+      'tut nichts', (t) async {
+    await starte(t);
+    await t.tap(find.text('SETTINGS'));
+    await warte(t);
+    await oeffneGruppe(t, 'sicherung');
+    final daten = await t.runAsync(() => a.kern.erstelleSicherung()) as Uint8List;
+    final datei = File('${a.verzeichnis.path}/x.bitdm')..writeAsBytesSync(daten);
+    wahl.waehlt = GewaehlteDatei(
+        pfad: datei.path, name: 'x.bitdm', groesse: daten.length, zettel: 'z', kopiert: false);
+    // Damit die Frage nach den Meldungen kommt.
+    a.meldungen.android.an = false;
+    final laeuft = find.text(en('sicherung.laeuftEin'));
+    final knopf = find.text(en('backupRestore').toUpperCase());
+
+    for (final daten in [null, 'quatsch']) {
+      if (daten != null) datei.writeAsStringSync(daten);
+      a.kern
+        ..eingespielt = 0
+        ..einspielenHaelt = Completer<void>();
+      expect(laeuft, findsNothing);
+      await tippe(t, knopf);
+      await bis(t, laeuft);
+      await tippe(t, knopf);
+      expect(wahl.gefragt, 1, reason: 'die Dateiauswahl ging noch einmal auf');
+      expect(a.kern.eingespielt, 1);
+
+      a.kern.einspielenHaelt!.complete();
+      for (var i = 0; i < 60 && laeuft.evaluate().isNotEmpty; i++) {
+        await warte(t);
+      }
+      expect(laeuft, findsNothing, reason: 'auch nach einem Fehler geht es weiter');
+      if (daten == null) {
+        await bis(t, find.byKey(const ValueKey('hinweis-frage')));
+        await t.tap(find.text(en('n_meldungen.erlaubnisJa').toUpperCase()));
+        await warte(t);
+      }
+      wahl.gefragt = 0;
+    }
+    expect(find.text(en('backupWrong')), findsOneWidget);
+  });
+
   testWidgets('"ANSTOSS" OHNE PUSH-APP: die Anleitung kommt, der Empfang bleibt',
       (t) async {
     await starte(t);
     await t.tap(find.text('SETTINGS'));
     await warte(t);
+    await oeffneGruppe(t, 'meldungen');
     expect(a.st.empfangsTakt, EmpfangsTakt.viertelstunde);
     a.st.push = _OhnePushApp();
     await tippe(t, find.text(en('bgPush')));
     await bis(t, find.text(en('pushGuideTitle').toUpperCase()));
     expect(a.st.empfangsTakt, EmpfangsTakt.viertelstunde,
         reason: 'wer nur die Anleitung ansah, bekam danach nichts mehr');
+  });
+
+  testWidgets('"NTFY OEFFNEN" OHNE NTFY: es steht in der offenen Anleitung',
+      (t) async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(const MethodChannel('bitdm/fenster'), (_) async => false);
+    await starte(t);
+    await t.tap(find.text('SETTINGS'));
+    await warte(t);
+    await oeffneGruppe(t, 'meldungen');
+    a.st.push = _OhnePushApp();
+    await tippe(t, find.text(en('bgPush')));
+    await tippe(t, find.text(en('pushOpenNtfy').toUpperCase()));
+    expect(find.text(en('pushNoNtfy')).hitTestable(), findsOneWidget);
+    await tippe(t, find.text(en('close').toUpperCase()).last);
+    expect(find.text(en('pushGuideTitle').toUpperCase()), findsNothing);
+    expect(find.text(en('pushNoNtfy')), findsNothing,
+        reason: 'der Satz tauchte danach unter "Zugriff" auf');
+  });
+
+  testWidgets('DIE PUSH-APP LEHNT AB: es steht beim Empfang, nicht beim Zugriff',
+      (t) async {
+    await starte(t);
+    await t.tap(find.text('SETTINGS'));
+    await warte(t);
+    await oeffneGruppe(t, 'meldungen');
+    a.st.push = _PushAppLehntAb();
+    await tippe(t, find.text(en('bgPush')));
+    final satz = find.text(en('pushFailed'));
+    expect(satz, findsOneWidget);
+    expect(t.getTopLeft(satz).dy, greaterThan(t.getTopLeft(find.text(en('bgPush'))).dy));
+
+    await tippe(t, find.text(en('bg15')));
+    expect(satz, findsNothing, reason: 'eine andere Wahl macht ihn hinfaellig');
+  });
+
+  testWidgets('DIE PUSH-APP SAGT SOFORT AB: der Kasten steht gleich da', (t) async {
+    await starte(t);
+    await t.tap(find.text('SETTINGS'));
+    await warte(t);
+    await oeffneGruppe(t, 'meldungen');
+    a.st.push = _PushAppSagtSofortAb(a.st.pushFehlgeschlagen);
+    await tippe(t, find.text(en('bgPush')));
+    await bis(t, find.text(en('n_meldungen.pushGestoert')));
+    expect(a.st.empfangsTakt, EmpfangsTakt.push);
+    expect(a.wecker.plan.minuten, 15);
+  });
+
+  testWidgets('FREMDER PUSH-SERVER: es steht bei der Einstellung', (t) async {
+    await starte(t);
+    await t.tap(find.text('SETTINGS'));
+    await warte(t);
+    await oeffneGruppe(t, 'meldungen');
+    a.st.push = _ZweiPushApps();
+    await t.runAsync(() async {
+      await a.st.push!.melde(verteilerName: 'io.heckel.ntfy');
+      a.st.empfangsTakt = EmpfangsTakt.push;
+      await a.st.nimmPushEndpunkt('https://ntfy.sh/upAbc');
+    });
+    await warte(t);
+    final satz = find.text(en('n_meldungen.pushFremd'));
+    expect(satz, findsOneWidget);
+    expect(a.wecker.plan.minuten, 15,
+        reason: 'ohne Anstoss muss BitDM selbst nachsehen');
+
+    await t.runAsync(() => a.st.nimmPushEndpunkt('https://push.bitdm.net/upAbc'));
+    await warte(t);
+    expect(satz, findsNothing);
+  });
+
+  testWidgets('ZWEI PUSH-APPS: man waehlt eine', (t) async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+            const MethodChannel('bitdm/fenster'),
+            (c) async => c.method == 'appName' &&
+                    (c.arguments as Map)['paket'] == 'io.heckel.ntfy'
+                ? 'ntfy'
+                : null);
+    await starte(t);
+    await t.tap(find.text('SETTINGS'));
+    await warte(t);
+    await oeffneGruppe(t, 'meldungen');
+    final apps = _ZweiPushApps();
+    a.st.push = apps;
+    await tippe(t, find.text(en('bgPush')));
+    expect(find.text(en('pushGuideTitle').toUpperCase()), findsNothing,
+        reason: 'die Anleitung zum Installieren hilft hier nicht');
+    expect(find.text(en('n_meldungen.pushWahl')), findsOneWidget);
+    expect(find.text('ntfy'), findsOneWidget);
+    expect(find.text('org.beispiel.push'), findsOneWidget,
+        reason: 'ohne Namen steht die Kennung da');
+
+    // Abbrechen aendert nichts.
+    await t.tap(find.text(en('cancel')));
+    await warte(t);
+    expect(apps.gewaehlt, isEmpty);
+    expect(a.st.empfangsTakt, EmpfangsTakt.viertelstunde);
+
+    await tippe(t, find.text(en('bgPush')));
+    await t.tap(find.text('ntfy'));
+    await warte(t);
+    expect(apps.gewaehlt, ['io.heckel.ntfy']);
+    // Gespeichert wird in echter Zeit.
+    for (var i = 0; i < 60 && a.st.empfangsTakt != EmpfangsTakt.push; i++) {
+      await warte(t);
+    }
+    expect(a.st.empfangsTakt, EmpfangsTakt.push);
+    // Die gewaehlte App antwortet.
+    await t.runAsync(() => a.st.nimmPushEndpunkt('https://push.bitdm.net/upAbc'));
+  });
+
+  testWidgets('"STICK PRUEFEN" ist fuer Vorlesehilfen ein Knopf', (t) async {
+    final semantik = t.ensureSemantics();
+    await starte(t);
+    await t.tap(find.text('SETTINGS'));
+    await warte(t);
+    await oeffneGruppe(t, 'sperre');
+    await tippe(t, find.text(en('hw')));
+    expect(t.getSemantics(find.bySemanticsLabel(en('fidoProbe'))),
+        isSemantics(label: en('fidoProbe'), isButton: true, hasTapAction: true));
+    semantik.dispose();
   });
 
   testWidgets('MELDEN NACH EINEM KALTSTART: alle Nachrichten stehen zur Wahl',
@@ -257,6 +516,7 @@ void main() {
     await starte(t);
     await t.tap(find.text('SETTINGS'));
     await warte(t);
+    await oeffneGruppe(t, 'ueber');
     final zeile = find.byKey(const ValueKey('datenschutz-zeile'));
     await t.ensureVisible(zeile);
     expect(find.descendant(of: zeile, matching: find.text(en('n_rest.datenschutz'))),

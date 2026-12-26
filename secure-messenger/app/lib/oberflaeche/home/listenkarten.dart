@@ -24,12 +24,27 @@ extension _Listenkarten on _HomeState {
   /// Fassung kann warten.
   List<Widget> _listenKarten() {
     final karten = <Widget>[
+        // ZUERST: es geht gerade gar nichts hinaus.
+        if (st.speicherKlemmt)
+          Padding(
+            key: const ValueKey('speicher-voll'),
+            padding: const EdgeInsets.fromLTRB(22, 10, 22, 0),
+            child: webHinweis(t('n_browser.speicherVoll')),
+          ),
         // NICHT IN DER GERAETELISTE: Code eingeben oder alle anderen abmelden
         // (geraete_seite.dart). Ohne das stuende hier nur "keine Verbindung".
         if (_geraetFehlt)
           _BleibtDa(
               key: const ValueKey('beitritt'),
               child: BeitrittsKarte(st: st, stil: _geraeteStil)),
+        // DER SERVER HAT DATEN VERLOREN, und dieses Geraet kommt nicht mehr hinein.
+        // "Keine Verbindung" allein schickte einen zum WLAN.
+        if (st.listeBeimServerAelter)
+          Padding(
+            key: const ValueKey('liste-aelter'),
+            padding: const EdgeInsets.fromLTRB(22, 10, 22, 0),
+            child: webHinweis(t('n_geraete.listeAelter')),
+          ),
         // VERTIPPT? Zu den eben eingegebenen Woertern kennt der Relay kein
         // Geraet (SEC-H2, RealMessengerCore.wiederhergestelltUnbekannt).
         if (st.wiederhergestelltUnbekannt) unbekannteWoerterKarte(),
@@ -52,7 +67,7 @@ extension _Listenkarten on _HomeState {
           sicherungAngebotKarte(),
         // EINMAL NACH EINER WOCHE OHNE SICHERUNG (abschaltbar).
         if (st.sicherungErinnerungFaellig) sicherungErinnerungKarte(),
-        if (st.updateHinweis != null) updateKarte(st.updateHinweis!),
+        if (st.updateKarte case final k?) updateKarte(k),
     ];
     return [...karten, if (karten.isNotEmpty) const SizedBox(height: Masse.nah)];
   }

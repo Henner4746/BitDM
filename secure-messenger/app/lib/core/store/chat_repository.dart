@@ -208,6 +208,8 @@ class ChatRepository {
       // liegenbleiben, und eine neue Anfrage faengt von vorn an.
       final ruht = ruhendeAnfragen();
       if (ruht.remove(adresse)) _schreibeRuhende(raw, ruht);
+      final ungesendet = ungesendeteAnfragen();
+      if (ungesendet.remove(adresse)) _schreibeUngesendete(raw, ungesendet);
       // UND SEIN LOESCHRECHT. Bis 25.09.2026 blieb ein entfernter Kontakt in
       // der Liste der Vertrauten stehen: wer ihn rauswarf, weil er ihm nicht
       // mehr traute, liess ihm ausgerechnet die Stimme fuer "loesch dieses
@@ -681,12 +683,21 @@ class ChatRepository {
     String? lies(String k) => db.meta('$_praefix$k');
     final dauer = int.tryParse(lies('lifetime_seconds') ?? '');
     return AppPreferences(
-      thema: (lies('thema') ?? '').isEmpty ? 'nocturne' : lies('thema')!,
+      // DER SCHALTER "LIQUID GLASS" (nur in der Mac-Vorschau vom Dezember 2026) ist
+      // seither ein Thema: wer ihn an hatte, bekommt es.
+      thema: lies('glas') == '1'
+          ? 'liquidGlass'
+          : (lies('thema') ?? '').isEmpty
+              ? 'nocturne'
+              : lies('thema')!,
       themaWandern: int.tryParse(lies('thema_wandern') ?? '') ?? 0,
       schriftGroesse: const ['normal', 'gross', 'sehrgross'].contains(lies('schrift_groesse'))
           ? lies('schrift_groesse')!
           : 'normal',
       hoherKontrast: lies('hoher_kontrast') == '1',
+      menueleiste: lies('menueleiste') != '0',
+      glasStufe: lies('glas_stufe') ?? '',
+      webPush: lies('webPush') == '1',
       sprache: (lies('sprache') ?? '').isEmpty ? null : lies('sprache'),
       entschluesseln: lies('entschluesseln') != '0',
       tor: lies('tor') == '1',
@@ -706,6 +717,8 @@ class ChatRepository {
       // Ebenfalls ab Werk aus, aber aus einem anderen Grund: Funk kostet Akku
       // und zeigt Anwesenheit. Das schaltet man ein, wenn man es will.
       naheAn: lies('nahe_an') == '1',
+      weiterreichen: lies('weiterreichen') == '1',
+      weiterGefragt: lies('weiter_gefragt') == '1',
       // `!= '0'` und nicht `== '1'`: dieser ist ab Werk AN, ein fehlender
       // Eintrag muss also true ergeben. Bei den beiden darueber ist es
       // umgekehrt, und die Schreibweise ist der einzige Unterschied.
@@ -717,6 +730,8 @@ class ChatRepository {
       panikFach: (lies('panik_fach') ?? '').isEmpty ? null : lies('panik_fach'),
       fassungSpaeter: (lies('fassung_spaeter') ?? '').isEmpty ? null : lies('fassung_spaeter'),
       fassungGemeldet: (lies('fassung_gemeldet') ?? '').isEmpty ? null : lies('fassung_gemeldet'),
+      // Ab Werk AN, also `!= '0'` wie bei autoScroll.
+      updateVonSelbst: lies('update_von_selbst') != '0',
       woerterPruefen: lies('woerter_pruefen') == '1',
       sicherungAngebot: lies('sicherung_angebot') == '1',
       // Ab Werk AN, also `!= '0'` wie bei autoScroll.
@@ -736,6 +751,10 @@ class ChatRepository {
       setze('thema_wandern', '${p.themaWandern}');
       setze('schrift_groesse', p.schriftGroesse);
       setze('hoher_kontrast', p.hoherKontrast ? '1' : '0');
+      setze('glas', '0');
+      setze('menueleiste', p.menueleiste ? '1' : '0');
+      setze('glas_stufe', p.glasStufe);
+      setze('webPush', p.webPush ? '1' : '0');
       setze('sprache', p.sprache ?? '');
       setze('entschluesseln', p.entschluesseln ? '1' : '0');
       setze('tor', p.tor ? '1' : '0');
@@ -750,12 +769,15 @@ class ChatRepository {
       setze('block_screenshots', p.blockScreenshots ? '1' : '0');
       setze('nur_nahbereich', p.nurNahbereich ? '1' : '0');
       setze('nahe_an', p.naheAn ? '1' : '0');
+      setze('weiterreichen', p.weiterreichen ? '1' : '0');
+      setze('weiter_gefragt', p.weiterGefragt ? '1' : '0');
       setze('auto_scroll', p.autoScroll ? '1' : '0');
       setze('bilder_holen', p.bilderHolen);
       setze('tipp_anzeige', p.tippAnzeige ? '1' : '0');
       setze('panik_fach', p.panikFach ?? '');
       setze('fassung_spaeter', p.fassungSpaeter ?? '');
       setze('fassung_gemeldet', p.fassungGemeldet ?? '');
+      setze('update_von_selbst', p.updateVonSelbst ? '1' : '0');
       setze('woerter_pruefen', p.woerterPruefen ? '1' : '0');
       setze('sicherung_angebot', p.sicherungAngebot ? '1' : '0');
       setze('sicherung_erinnern', p.sicherungErinnern ? '1' : '0');
@@ -1045,7 +1067,9 @@ class ChatRepository {
   /// * nur neuere als die zuletzt uebernommene ([am]) — zwei Wege koennen
   ///   die Reihenfolge vertauschen,
   /// * nur innerhalb von [frist] nach dem Absenden, gerechnet in der Uhr des
-  ///   ABSENDERS auf beiden Seiten; die Uhr des Empfaengers kommt nicht vor.
+  ///   ABSENDERS auf beiden Seiten,
+  /// * und nur, solange der Empfang HIER nicht laenger her ist als [frist] plus
+  ///   die laengste Laufzeit ([_nochRechtzeitig], die eigene Uhr).
   ///
   /// [store] ist der Sitzungsfortschritt beim Empfang — dieselbe
   /// Transaktion, aus demselben Grund wie in [speichereEmpfangen].
@@ -1063,7 +1087,7 @@ class ChatRepository {
           'WHERE chat_id = ? AND sender_id = ? AND id = ? AND kind = ? '
           '  AND widerrufen = 0 AND bearbeitet_zahl < ? '
           '  AND (bearbeitet_at IS NULL OR bearbeitet_at < ?) '
-          '  AND ? - sent_at BETWEEN 0 AND ?',
+          '  AND ? - sent_at BETWEEN 0 AND ? AND $_nochRechtzeitig',
           [
             text,
             t,
@@ -1075,6 +1099,7 @@ class ChatRepository {
             t,
             t,
             frist.inMilliseconds,
+            _fruehesterEmpfang(frist),
           ]);
       ging = raw.updatedRows > 0;
       if (store != null) SignalStoreRepository.schreibeDelta(raw, store);
@@ -1082,6 +1107,21 @@ class ChatRepository {
     store?.markClean();
     return ging;
   }
+
+  /// DIE FRIST NACH DER EIGENEN UHR, fuer [bearbeite] und [widerrufe]. Beide
+  /// Zeiten der Regel davor nennt der Absender; der Empfang steht hier fest.
+  /// Eigene Nachrichten haben keinen (`received_at` ist NULL) und bleiben bei
+  /// der Regel davor.
+  static const _nochRechtzeitig = '(received_at IS NULL OR received_at >= ?)';
+
+  /// Wie lange eine Bearbeitung oder ein Widerruf hoechstens unterwegs sein
+  /// kann: 14 Tage im Ausgang des Absenders und danach 14 beim Relay.
+  static const Duration steuerungUnterwegs = Duration(days: 28);
+
+  static int _fruehesterEmpfang(Duration frist) => DateTime.now()
+      .toUtc()
+      .subtract(frist + steuerungUnterwegs)
+      .millisecondsSinceEpoch;
 
   /// Aendert den Text einer GEPLANTEN eigenen Nachricht, deren Zeit noch nicht
   /// da ist. Sie liegt nur hier: es gibt niemanden, dem eine Bearbeitung zu
@@ -1130,8 +1170,11 @@ class ChatRepository {
   /// `faellig` BLEIBT AUCH DANN GESETZT: daran erkennt [setzeStatus], dass sie
   /// im Verlauf ans Ende gehoert. Und `sent_at` geht mit, sonst stuende beim
   /// Empfaenger die alte geplante Zeit.
+  ///
+  /// [auchFaellige]: auch eine, deren Zeit schon um ist. Das darf nur, wer weiss,
+  /// dass sie noch nicht hinausging (RealMessengerCore `_geplanteNochHier`).
   bool verschiebeGeplante(String chatId, String senderId, String id,
-      DateTime um, DateTime jetzt) {
+      DateTime um, DateTime jetzt, {bool auchFaellige = false}) {
     var ging = false;
     final t = um.toUtc().millisecondsSinceEpoch;
     db.transaction((raw) {
@@ -1146,7 +1189,7 @@ class ChatRepository {
             senderId,
             id,
             MessageStatus.sending.index,
-            jetzt.toUtc().millisecondsSinceEpoch,
+            auchFaellige ? 0 : jetzt.toUtc().millisecondsSinceEpoch,
           ]);
       ging = raw.updatedRows > 0;
     });
@@ -1156,8 +1199,8 @@ class ChatRepository {
   /// "Fuer alle loeschen": leert eine Nachricht und laesst die Stelle stehen.
   ///
   /// Dieselben Regeln fuer den Absender wie bei [bearbeite]; die Frist
-  /// ([frist]) gilt, gerechnet in der Uhr des Absenders. Anhang und
-  /// Reaktionen fallen mit weg.
+  /// ([frist]) gilt genauso, in der Uhr des Absenders und ab dem Empfang hier.
+  /// Anhang und Reaktionen fallen mit weg.
   ///
   /// Rueckgabe: die lokalen Dateien — der Aufrufer muss sie loeschen, sonst
   /// laege der "geloeschte" Anhang weiter im Speicher. Null, wenn nichts
@@ -1171,8 +1214,15 @@ class ChatRepository {
       raw.execute(
           "UPDATE messages SET body = '', widerrufen = 1, angeheftet = NULL "
           'WHERE chat_id = ? AND sender_id = ? AND id = ? AND widerrufen = 0 '
-          '  AND ? - sent_at BETWEEN 0 AND ?',
-          [chatId, senderId, id, t, frist.inMilliseconds]);
+          '  AND ? - sent_at BETWEEN 0 AND ? AND $_nochRechtzeitig',
+          [
+            chatId,
+            senderId,
+            id,
+            t,
+            frist.inMilliseconds,
+            _fruehesterEmpfang(frist),
+          ]);
       if (raw.updatedRows > 0) {
         final dateien = _anhangDateien(
             raw,
@@ -1323,8 +1373,23 @@ class ChatRepository {
   /// in der Liste stehen, werden aber nicht mehr wiederholt — siehe
   /// [RealMessengerCore._lehnteAb]. In der Datenbank, denn wiederholt wird
   /// gerade nach einem Neustart.
-  Set<String> ruhendeAnfragen() {
-    final roh = db.meta('anfragen_ruhen');
+  Set<String> ruhendeAnfragen() => _adressen('anfragen_ruhen');
+
+  /// Eigene Anfragen, die noch nie hinausgingen. Steht in der Datenbank, damit
+  /// die Oberflaeche es auch nach einem Neustart ohne Netz weiss.
+  Set<String> ungesendeteAnfragen() => _adressen('anfragen_ungesendet');
+
+  void merkeAnfrageUngesendet(String adresse, bool ja) {
+    final alle = ungesendeteAnfragen();
+    if (!(ja ? alle.add(adresse) : alle.remove(adresse))) return;
+    db.transaction((raw) => _schreibeUngesendete(raw, alle));
+  }
+
+  static void _schreibeUngesendete(CommonDatabase raw, Set<String> alle) =>
+      _schreibeAdressen(raw, 'anfragen_ungesendet', alle);
+
+  Set<String> _adressen(String schluessel) {
+    final roh = db.meta(schluessel);
     if (roh == null || roh.isEmpty) return <String>{};
     try {
       return (jsonDecode(roh) as List).whereType<String>().toSet();
@@ -1346,10 +1411,14 @@ class ChatRepository {
   }
 
   static void _schreibeRuhende(CommonDatabase raw, Set<String> alle) =>
+      _schreibeAdressen(raw, 'anfragen_ruhen', alle);
+
+  static void _schreibeAdressen(
+          CommonDatabase raw, String schluessel, Set<String> alle) =>
       raw.execute(
           'INSERT INTO meta (key, value) VALUES (?,?) '
           'ON CONFLICT(key) DO UPDATE SET value = excluded.value',
-          ['anfragen_ruhen', jsonEncode(alle.toList())]);
+          [schluessel, jsonEncode(alle.toList())]);
 
   /// Ersetzt den Text einer EIGENEN Nachricht — fuer [geheimeNachrichten]
   /// nach der Zustellung. Anders als [bearbeite] ohne Zaehler und Frist: das
@@ -1780,6 +1849,13 @@ class ChatRepository {
       return {};
     }
   }
+
+  /// Alle Pfade, an denen noch ein Anhang haengt.
+  List<String> anhangPfade() => [
+        for (final r in db.raw
+            .select('SELECT pfad FROM anhaenge WHERE pfad IS NOT NULL'))
+          r['pfad'] as String
+      ];
 
   static void _merkeZuLoeschen(CommonDatabase raw, Set<String> pfade) => pfade.isEmpty
       ? raw.execute('DELETE FROM meta WHERE key = ?', [_zuLoeschen])
@@ -2305,8 +2381,9 @@ class ChatRepository {
   }
 
   /// Die geholten Anhaenge fuer eine Sicherung mit Dateien — ohne
-  /// Einmal-Ansichten, kleinste zuerst, bis [grenze] Bytes.
-  List<AnhangEintrag> anhaengeFuerSicherung(int grenze) {
+  /// Einmal-Ansichten, kleinste zuerst, bis [grenze] Bytes. `ohne` sind die, die
+  /// nicht mehr hineinpassen: das muss jemand erfahren.
+  ({List<AnhangEintrag> dabei, List<AnhangEintrag> ohne}) anhaengeFuerSicherung(int grenze) {
     // Dieselbe Regel wie in [sicherungsInhalt]: nichts, was verschwinden soll.
     final zeilen = db.raw.select(
         'SELECT a.* FROM anhaenge a JOIN messages m ON m.chat_id = a.chat_id '
@@ -2315,15 +2392,14 @@ class ChatRepository {
         '  AND m.expires_at IS NULL '
         'ORDER BY a.groesse',
         [AnhangZustand.da.index]);
-    final aus = <AnhangEintrag>[];
+    final dabei = <AnhangEintrag>[], ohne = <AnhangEintrag>[];
     var summe = 0;
     for (final r in zeilen) {
       final a = _zuAnhang(r);
-      if (summe + a.groesse > grenze) break;
       summe += a.groesse;
-      aus.add(a);
+      (summe > grenze ? ohne : dabei).add(a);
     }
-    return aus;
+    return (dabei: dabei, ohne: ohne);
   }
 
   /// Spielt eine Sicherung ein, OHNE Vorhandenes zu ueberschreiben.

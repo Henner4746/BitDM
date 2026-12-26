@@ -18,7 +18,7 @@ extension _SperreFrage on _HomeState {
     if (!mounted || !_nurAufAndroid) return;
     if (!st.empfangsTakt.an || st.sperrfristAlsZahl != 0 || st.gesperrt) return;
 
-    final frist = await showModalBottomSheet<int>(
+    final frist = await zeigeBlatt<int>(
       context: context,
       backgroundColor: p.surf,
       isScrollControlled: true,
@@ -73,7 +73,7 @@ extension _SperreFrage on _HomeState {
       // gerade erst entstanden, vor einem Augenblick gab es gar keine.
       await st.setzeSperrfrist(frist);
     } on Object catch (e) {
-      if (mounted) setState(() => lockFehler = '$e');
+      if (mounted) setState(() => lockFehler = _sperrFehler(e));
     }
   }
 }

@@ -34,15 +34,17 @@ class _FotoWahl {
 /// Ganze Gigabyte in 1024er-Rechnung, also eher etwas weniger, als das Lager
 /// wirklich annimmt (5 GiB sind 5,37 GB): eine Grenze, die man anzeigt, darf
 /// nicht mehr versprechen, als sie haelt.
-String fotoGrenzeText() =>
-    '${AppState.anhangHoechstGroesse ~/ (1024 * 1024 * 1024)} GB';
+String fotoGrenzeText({int grenze = AppState.anhangHoechstGroesse}) =>
+    grenze >= 1024 * 1024 * 1024
+        ? '${grenze ~/ (1024 * 1024 * 1024)} GB'
+        : '${grenze ~/ (1024 * 1024)} MB';
 
 extension _Fotos on _HomeState {
   /// "Fotos auswaehlen": mehrere Bilder auf einmal. Am PC kennt die
   /// Dateiwahl nur eines je Durchgang (siehe Dateien.waehlenMehrere).
   Future<void> fotosWaehlen(String cid) async {
-    if (kIsWeb) {
-      st.meldeFehler('anhangWeb');
+    if (st.dateien.auswahlFehlt case final f?) {
+      st.meldeFehler(f);
       return;
     }
     final wahl = await st.imSystemDialog(() => st.dateien
@@ -68,7 +70,7 @@ extension _Fotos on _HomeState {
     await _fotosSenden(cid, fotos, hinweise: hinweise);
   }
 
-  /// "Foto aufnehmen": nur in der Android-App ([kameraFotoMoeglich]).
+  /// "Foto aufnehmen": nur auf Android und iPhone ([kameraFotoMoeglich]).
   Future<void> fotoAufnehmen(String cid) async {
     // RESTE EINES FRUEHEREN LAUFS WEG, bevor ein neues Foto entsteht — aber
     // nur, solange nichts hinausgeht und nichts auf ein "Nochmal senden"
@@ -210,7 +212,7 @@ extension _Fotos on _HomeState {
               }
               if (ctx.mounted) _schliesse(ctx);
             },
-            child: AlertDialog(
+            child: Rueckfrage(
             key: const ValueKey('foto-vorschau'),
             backgroundColor: p.surf,
             title: Text(
@@ -235,7 +237,7 @@ extension _Fotos on _HomeState {
                     const SizedBox(height: 12),
                     Text(
                         (eins ? t('fotos.groesseEins') : t('fotos.groesseMehrere'))
-                            .replaceFirst('{groesse}', groesseText(zusammen))
+                            .replaceFirst('{groesse}', groesseText(zusammen, lang))
                             .replaceFirst('{grenze}', fotoGrenzeText()),
                         key: const ValueKey('foto-grenze'),
                         style: mono(size: 11, color: p.muted, height: 1.45)),
@@ -264,11 +266,12 @@ extension _Fotos on _HomeState {
                         const SingleActivator(LogicalKeyboardKey.numpadEnter, shift: true):
                             () => _neueZeile(unterschrift),
                       },
-                      child: TextField(
+                      child: Feldname(t('fotos.unterschrift'), TextField(
+                      autofillHints: ausfuellen,
                       key: const ValueKey('foto-unterschrift'),
                       controller: unterschrift,
                       autofocus: _amRechner,
-                      keyboardType: _amRechner ? TextInputType.text : TextInputType.multiline,
+                      keyboardType: mehrzeilig(amRechner: _amRechner),
                       textInputAction: _amRechner
                           ? eingabeAktion(TextInputAction.send)
                           : TextInputAction.newline,
@@ -294,7 +297,7 @@ extension _Fotos on _HomeState {
                         helperMaxLines: 2,
                         helperStyle: mono(size: 10, color: p.dim),
                       ),
-                    )),
+                    ))),
                   ],
                 ),
               ),
@@ -339,11 +342,11 @@ extension _Fotos on _HomeState {
                 // gewaehlt wurde. Hinaus geht die bereinigte Kopie.
                 // cacheWidth, sonst laege jedes Foto in voller Groesse im
                 // Speicher — bei dreissig Fotos ein paar hundert Megabyte.
-                child: Image.file(f.datei,
+                child: Image(
+                    image: ResizeImage(GeprueftesDateibild(f.datei), width: 176),
                     width: 88,
                     height: 88,
                     fit: BoxFit.cover,
-                    cacheWidth: 176,
                     errorBuilder: (_, _, _) => endungsKaestchen(f.name)),
               ),
             ),
@@ -361,7 +364,11 @@ extension _Fotos on _HomeState {
                       width: 24,
                       height: 24,
                       alignment: Alignment.center,
-                      decoration: BoxDecoration(shape: BoxShape.circle, color: p.scrim),
+                      // DER SCHLEIER VON "GLAS" IST IM HELLEN ZU DUENN dafuer: weiss auf einem
+                      // hellen Foto hatte 1,5 : 1.
+                      decoration: _deko(
+                          shape: BoxShape.circle,
+                          color: _apple != null && eigenesGlas ? const Color(0x99000000) : p.scrim),
                       child: const Text('×',
                           style: TextStyle(color: Colors.white, fontSize: 15, height: 1)),
                     ),
@@ -370,7 +377,7 @@ extension _Fotos on _HomeState {
               ),
           ]),
           const SizedBox(height: 3),
-          Text(zuGross ? t('fotos.zuGrossMarke') : groesseText(f.groesse),
+          Text(zuGross ? t('fotos.zuGrossMarke') : groesseText(f.groesse, lang),
               style: mono(size: 9.5, color: zuGross ? p.tintInk : p.dim)),
         ],
       ),

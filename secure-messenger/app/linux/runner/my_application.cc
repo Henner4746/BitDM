@@ -5,11 +5,14 @@
 #include <gdk/gdkx.h>
 #endif
 
+#include "bedienungshilfen.h"
 #include "datei_kanal.h"
 #include "datenordner.h"
 #include "einladung_kanal.h"
 #include "fenster.h"
 #include "geheime_ablage.h"
+#include "schluesselbund.h"
+#include "update_kanal.h"
 #include "flutter/generated_plugin_registrant.h"
 
 struct _MyApplication {
@@ -26,6 +29,12 @@ struct _MyApplication {
   // Kanal "bitdm/ablage" — die zwoelf Woerter mit Verlaufs-Sperre in die
   // Zwischenablage, siehe geheime_ablage.cc.
   FlMethodChannel* geheime_ablage;
+  // Kanal "bitdm/schluesselbund" — den Eintrag im Schluesselbund entfernen,
+  // siehe schluesselbund.cc.
+  FlMethodChannel* schluesselbund;
+  // Kanal "bitdm/update" — der Tausch gegen eine neue Fassung, siehe
+  // update_kanal.cc.
+  FlMethodChannel* update_kanal;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
@@ -84,6 +93,8 @@ static void my_application_activate(GApplication* application) {
       project, self->dart_entrypoint_arguments);
 
   FlView* view = fl_view_new(project);
+  // Ein Vorleseprogramm haelt die App sonst an, siehe bedienungshilfen.cc.
+  bedienungshilfen_richte_ein(gtk_widget_get_accessible(GTK_WIDGET(view)));
   GdkRGBA background_color;
   // Background defaults to black, override it here if necessary, e.g. #00000000
   // for transparent.
@@ -105,10 +116,14 @@ static void my_application_activate(GApplication* application) {
   self->datei_kanal = datei_kanal_neu(bote, window);
   g_clear_object(&self->geheime_ablage);
   self->geheime_ablage = geheime_ablage_neu(bote);
+  g_clear_object(&self->schluesselbund);
+  self->schluesselbund = schluesselbund_neu(bote);
   g_clear_object(&self->fenster_kanal);
   self->fenster_kanal = fenster_kanal_neu(bote, window);
   g_clear_object(&self->einladung_kanal);
   self->einladung_kanal = einladung_kanal_neu(bote);
+  g_clear_object(&self->update_kanal);
+  self->update_kanal = update_kanal_neu(bote);
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
@@ -167,8 +182,10 @@ static void my_application_dispose(GObject* object) {
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
   g_clear_object(&self->datei_kanal);
   g_clear_object(&self->geheime_ablage);
+  g_clear_object(&self->schluesselbund);
   g_clear_object(&self->fenster_kanal);
   g_clear_object(&self->einladung_kanal);
+  g_clear_object(&self->update_kanal);
   if (self->fenster != nullptr) {
     g_object_remove_weak_pointer(G_OBJECT(self->fenster),
                                  reinterpret_cast<gpointer*>(&self->fenster));

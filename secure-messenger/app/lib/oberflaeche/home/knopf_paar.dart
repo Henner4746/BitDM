@@ -36,7 +36,7 @@ extension _KnopfPaar on _HomeState {
             container: true,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(name, style: mono(size: 12, color: p.muted)),
-              Text(wert, style: TextStyle(fontSize: 12, color: p.ink)),
+              Text(wert, style: TextStyle(fontSize: _pt(12), color: p.ink)),
             ]),
           ),
         )
@@ -59,6 +59,15 @@ extension _KnopfPaar on _HomeState {
               minWidth: Masse.antippMass, minHeight: Masse.antippMass),
           child: Align(widthFactor: 1, heightFactor: 1, child: child),
         ),
+      );
+
+  /// Etwas Kleines zum Antippen, das am Rechner auch die Tastatur erreicht.
+  Widget _druckbar(
+          {Key? key, required VoidCallback tun, required Widget Function(bool fokus) bau}) =>
+      _Bedienbar(
+        imFenster: _imFenster,
+        onTap: tun,
+        bau: (_, fokus) => GestureDetector(key: key, onTap: tun, child: bau(fokus)),
       );
 
   /// Eine Zeile zum Antippen in der Chatliste ("+ Neue Gruppe"). So hoch wie
@@ -110,7 +119,7 @@ class _RolltInsBildState extends State<_RolltInsBild> {
 /// (Nachttest t12-11).
 class _MerktStelle extends StatefulWidget {
   const _MerktStelle(
-      {required this.stelle, required this.merke, required this.child, this.padding});
+      {super.key, required this.stelle, required this.merke, required this.child, this.padding});
 
   final double stelle;
   final void Function(double) merke;

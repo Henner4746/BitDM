@@ -11,13 +11,21 @@ final _bildEndung = RegExp(r'\.(jpe?g|png|webp|gif|heic|heif|avif)$', caseSensit
 /// Tausenderschritte und nicht 1024er: die Zahl steht neben einem
 /// Dateinamen, nicht in einem Speichermonitor, und "1,2 GB" ist das, was
 /// auch auf der Rechnung des Mobilfunkanbieters steht.
-String groesseText(int bytes) {
+///
+/// Deutsch ([lang] 'de') mit Komma, sonst mit Punkt.
+String groesseText(int bytes, String lang) {
+  String z(double n, int stellen) {
+    final s = n.toStringAsFixed(stellen);
+    return lang == 'de' ? s.replaceFirst('.', ',') : s;
+  }
+
+
   if (bytes < 1000) return '$bytes B';
   if (bytes < 1000 * 1000) return '${(bytes / 1000).toStringAsFixed(0)} KB';
   if (bytes < 1000 * 1000 * 1000) {
-    return '${(bytes / 1000000).toStringAsFixed(1)} MB';
+    return '${z(bytes / 1000000, 1)} MB';
   }
-  return '${(bytes / 1000000000).toStringAsFixed(2)} GB';
+  return '${z(bytes / 1000000000, 2)} GB';
 }
 
 extension _Anhaenge on _HomeState {
@@ -53,7 +61,10 @@ extension _Anhaenge on _HomeState {
     _aufnahmeTakt?.cancel();
     setState(() => _aufnahmeSeit = null);
     final a = await Sprache.stoppe();
-    if (a == null) return; // zu kurz — nichts aufgenommen
+    if (a == null) {
+      _hinweis(t('n_verlauf.aufnahmeKurz'), dauer: const Duration(seconds: 4));
+      return;
+    }
     // AUCH EINE SPRACHNACHRICHT IST "SELBST GESCHRIEBEN" — siehe
     // [Verlaufsliste.eigene]. Ohne das galt sie als fremde, und weil ihre Blase hoeher
     // ist als der Spielraum von 140 Punkten, blieb die Liste stehen: die
@@ -132,7 +143,11 @@ extension _Anhaenge on _HomeState {
       klar = await st.anhangAlsDatei(cid, a.messageId);
       if (klar == null) return;
     }
-    final bild = bytes != null ? MemoryImage(bytes) : FileImage(klar!) as ImageProvider;
+    // Der Browser kann kein Bild aus einer Datei laden; dort kommt auch ein
+    // grosses aus dem Speicher.
+    final bild = fuersVollbild(bytes != null || imBrowser
+        ? GeprueftesSpeicherbild(bytes ?? await klar!.readAsBytes())
+        : GeprueftesDateibild(klar!));
     if (a.einmal) {
       if (!await _laesstSichZeigen(bild)) {
         if (klar != null) await st.gibAnhangFrei(klar);
@@ -167,7 +182,7 @@ extension _Anhaenge on _HomeState {
   /// Dunkler Grund unter einem Knopf, der auf dem Foto liegt: auf hellen
   /// Bildern waren "‹" und "Speichern" sonst kaum zu sehen.
   Widget _aufFoto(Widget knopf) => DecoratedBox(
-        decoration: BoxDecoration(
+        decoration: _deko(
             color: Colors.black54, borderRadius: BorderRadius.circular(8)),
         child: knopf,
       );
@@ -175,7 +190,23 @@ extension _Anhaenge on _HomeState {
   Future<void> _zeigeBildRoute(ImageProvider bild, AnhangEintrag a) async {
     await Navigator.of(context).push(MaterialPageRoute<void>(
       fullscreenDialog: true,
-      builder: (ctx) => _BildSeite(zuBeimVerlassen: a.einmal, child: Scaffold(
+      builder: (ctx) => _BildSeite(zuBeimVerlassen: a.einmal, child: glasHand(ctx)
+          ? HandSchwarz(
+              schliessen: t('close'),
+              zuKey: const ValueKey('bild-schliessen'),
+              rechts: a.einmal
+                  ? marke(t('onceTag'))
+                  : GlasKnopf('square.and.arrow.down', t('n_anhang.speichern'),
+                      () => unawaited(anhangWeitergeben(a, imVollbild: true)),
+                      key: const ValueKey('bild-speichern'), zeichenGroesse: 17, aufSchwarz: true),
+              child: InteractiveViewer(
+                maxScale: 6,
+                child: Center(child: Image(image: bild,
+                    errorBuilder: (_, _, _) => Text(t('imageUnreadable'),
+                        style: systemschrift(15, genau: true, farbe: HandSchwarz.schrift)))),
+              ),
+            )
+          : AnnotatedRegion<SystemUiOverlayStyle>(value: SystemUiOverlayStyle.light, child: UnterDemTitel(child: Scaffold(
         backgroundColor: Colors.black,
         body: SafeArea(
           child: Stack(children: [
@@ -208,7 +239,7 @@ extension _Anhaenge on _HomeState {
               ),
           ]),
         ),
-      )),
+      )))),
     ));
   }
 
@@ -289,13 +320,10 @@ extension _Anhaenge on _HomeState {
   /// nicht hinaus, geschieht das erst mit der Karte zusammen (gesendet,
   /// verworfen, gesperrt), siehe [AppState.versende].
   Future<void> anhangWaehlen(String cid, {bool einmal = false}) async {
-    // IM BROWSER SAGEN, WARUM NICHTS PASSIERT. Die Dateiwahl laeuft ueber den
-    // Kanal bitdm/dateien, den es dort nicht gibt; ohne diese Zeile kaeme
-    // null zurueck und der Menuepunkt taete einfach nichts. Der ganze
-    // Anhang-Weg ist an dart:io-Dateien gebaut (anhang_versand.dart,
-    // anhang_empfang.dart) — im Browser ist er nicht nachgebaut.
-    if (kIsWeb) {
-      st.meldeFehler('anhangWeb');
+    // SAGEN, WARUM NICHTS PASSIERT, wo es keine Dateiwahl gibt. Ohne diese
+    // Zeile kaeme null zurueck, und der Menuepunkt taete einfach nichts.
+    if (st.dateien.auswahlFehlt case final f?) {
+      st.meldeFehler(f);
       return;
     }
     final gewaehlt = await st.imSystemDialog(st.dateien.waehlen);
@@ -359,16 +387,20 @@ extension _Anhaenge on _HomeState {
       width: 34,
       height: 34,
       alignment: Alignment.center,
-      decoration: BoxDecoration(
+      decoration: _deko(
         borderRadius: BorderRadius.circular(6),
         border: Border.all(color: p.line),
       ),
-      child: Text(endung,
-          maxLines: 1,
-          style: mono(
-              size: endung.length > 3 ? 7.5 : 9,
-              color: p.muted,
-              spacing: 0.5)),
+      // MIT GROSSER SCHRIFT KLEINER statt abgeschnitten: aus "PDF" wurde "PD".
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(endung,
+            maxLines: 1,
+            style: mono(
+                size: endung.length > 3 ? 7.5 : 9,
+                color: p.muted,
+                spacing: 0.5)),
+      ),
     );
   }
 
@@ -381,11 +413,11 @@ extension _Anhaenge on _HomeState {
           height: 30,
           alignment: Alignment.center,
           padding: const EdgeInsets.symmetric(horizontal: 12),
-          decoration: BoxDecoration(
+          decoration: _deko(
             borderRadius: BorderRadius.circular(8),
             border: Border.all(color: betont ? p.accent : p.line),
           ),
-          child: Text(text.toUpperCase(),
+          child: Text(gross(text),
               style: mono(
                   size: 10,
                   weight: FontWeight.w600,
@@ -419,7 +451,7 @@ extension _Anhaenge on _HomeState {
                     semanticsLabel: name == t('voice') ? name : '${t('attachment')}: $name',
                     style: mono(size: 12, color: p.ink, height: 1.35)),
                 const SizedBox(height: 2),
-                Text(statt ?? groesseText(groesse),
+                Text(statt ?? groesseText(groesse, lang),
                     semanticsLabel: ansage ?? statt?.replaceAll(' · ', ', '),
                     style: mono(size: 9.5, color: p.dim)),
               ],
@@ -434,9 +466,7 @@ extension _Anhaenge on _HomeState {
       // Die Nachricht sagt "Anhang", der Eintrag fehlt. Sollte es nicht
       // geben — beides wird in derselben Transaktion geschrieben. Falls doch,
       // lieber der Name als eine leere Blase.
-      return Align(
-          alignment: Alignment.centerLeft,
-          child: anhangKopf(m.text, 0, statt: '?'));
+      return _linksBuendig(anhangKopf(m.text, 0, statt: '?'));
     }
 
     final sprache = sprachName.hasMatch(a.name);
@@ -447,11 +477,10 @@ extension _Anhaenge on _HomeState {
     // EINMAL-ANSICHT: kein Name, keine Vorschau, kein Oeffnen fuer den
     // Absender — nur, was es ist und ob es schon angesehen wurde.
     if (a.einmal) {
-      Widget karte() => Align(
-        alignment: Alignment.centerLeft,
+      Widget karte() => _linksBuendig(
         // UMBRECHEN statt ueberlaufen: Marke und Knopf passen schon bei
         // normaler Schrift nicht immer nebeneinander.
-        child: Wrap(spacing: Masse.nah, runSpacing: 6,
+        Wrap(spacing: Masse.nah, runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center, children: [
           marke(t('onceTag')),
           // Die eigene vom anderen Geraet sagt weiter "gesendet".
@@ -481,7 +510,7 @@ extension _Anhaenge on _HomeState {
       return ListenableBuilder(
         listenable: st.spieler,
         builder: (_, _) => st.spieler.istDran((cid, m.id))
-            ? Align(alignment: Alignment.centerLeft, child: sprachSpielerZeile(cid, a))
+            ? _linksBuendig(sprachSpielerZeile(cid, a))
             : karte(),
       );
     }
@@ -489,11 +518,9 @@ extension _Anhaenge on _HomeState {
     // EINE SPRACHNACHRICHT, DIE HIER IST, ist ein Spieler und keine Datei
     // (home/sprach_blase.dart).
     if (sprache && !laeuft && a.zustand == AnhangZustand.da && a.pfad != null) {
-      return Align(
-          alignment: Alignment.centerLeft,
-          child: st.spracheMoeglich
-              ? sprachSpielerZeile(cid, a)
-              : sprachOhneSpieler(cid, a));
+      return _linksBuendig(st.spracheMoeglich
+          ? sprachSpielerZeile(cid, a)
+          : sprachOhneSpieler(cid, a));
     }
 
     // BILDER ZEIGEN, sobald sie da sind. Bis zur Grenze der Vorschau; ein
@@ -503,9 +530,8 @@ extension _Anhaenge on _HomeState {
         istBildName(a.name) &&
         a.groesse <= AppState.vorschauGrenze;
 
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Column(
+    return _linksBuendig(
+      Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -544,8 +570,9 @@ extension _Anhaenge on _HomeState {
                       }
                       final b = schnappschuss.data;
                       if (b == null) return geht();
-                      return Image.memory(b,
-                          width: 220, height: 200, fit: BoxFit.cover, cacheWidth: 440,
+                      return Image(
+                          image: ResizeImage(GeprueftesSpeicherbild(b), width: 440),
+                          width: 220, height: 200, fit: BoxFit.cover,
                           errorBuilder: (_, _, _) => geht());
                     },
                   ),
@@ -559,11 +586,11 @@ extension _Anhaenge on _HomeState {
           else
             anhangKopf(a.name, a.groesse,
                 statt: a.zustand == AnhangZustand.da && a.pfad != null && !laeuft
-                    ? '${groesseText(a.groesse)} · ${t('attachHere')}'
+                    ? '${groesseText(a.groesse, lang)} · ${t('attachHere')}'
                     : null),
           if (_dateiNurInDerApp(a)) ...[
             const SizedBox(height: Masse.nah),
-            _nurInDerApp(m, sprache ? 'n_lesbar.anhoerenNurInDerApp' : 'n_lesbar.nurInDerApp'),
+            _nurInDerApp(m, 'n_lesbar.nurInDerApp'),
           ] else if (laeuft) ...[
             const SizedBox(height: Masse.innen),
             // MIT ABBRECHEN beim Holen (seit 22.12.2026): wer unterwegs aus
@@ -589,11 +616,12 @@ extension _Anhaenge on _HomeState {
               AnhangZustand.da when a.pfad == null => ConstrainedBox(
                   key: ValueKey('ohne-kopie-${m.id}'),
                   constraints: const BoxConstraints(maxWidth: 220),
-                  child: Text(t('n_anhang.ohneKopie'),
+                  child: Text(t(a.groesse > eigeneKopieBis ? 'n_anhang.ohneKopie' : 'n_anhang.ohneKopiePlatz'),
                       style: mono(size: 10.5, color: p.muted, height: 1.45))),
               AnhangZustand.da => Wrap(spacing: Masse.nah, children: [
-                  IntrinsicWidth(
-                      child: anhangKnopf(t('attachOpen'), () => oeffneAnhang(a))),
+                  if (st.dateien.oeffnetFremdes)
+                    IntrinsicWidth(
+                        child: anhangKnopf(t('attachOpen'), () => oeffneAnhang(a))),
                   if (speicherbarerAnhang(cid, m) != null)
                     IntrinsicWidth(
                         child: anhangKnopf(t('n_anhang.speichern'),
@@ -618,15 +646,12 @@ extension _Anhaenge on _HomeState {
     );
   }
 
-  /// IM BROWSER GEHEN DATEIEN NICHT (kein dart:io), und das steht gleich da.
-  /// Vorher bot die Blase "Datei holen" an, zeigte dann 0 % und scheiterte
-  /// (Nachttest k1-8).
-  ///
-  /// AUCH EIGENE: was man am Handy verschickt, steht im Browser als zweitem
-  /// Geraet genauso angekuendigt da. Aus dem Browser selbst geht keine Datei
-  /// hinaus.
+  /// ZU GROSS FUER DEN BROWSER steht gleich da ([AppState.browserHoltHoechstens]),
+  /// statt nach Minuten zu scheitern. Auch bei eigenen: was man am Handy
+  /// verschickt, steht im Browser als zweitem Geraet genauso angekuendigt da.
   bool _dateiNurInDerApp(AnhangEintrag a) =>
       imBrowser &&
+      a.groesse > AppState.browserHoltHoechstens &&
       const {AnhangZustand.angekuendigt, AnhangZustand.laedt, AnhangZustand.gescheitert}
           .contains(a.zustand);
 
@@ -641,16 +666,25 @@ extension _Anhaenge on _HomeState {
   Widget _holBalken(String cid, String messageId, double anteil, {bool mitZahl = true}) =>
       Row(children: [
         Expanded(child: fortschrittsBalken(anteil, mitZahl: mitZahl)),
-        IconButton(
-          key: ValueKey('holen-abbrechen-$messageId'),
-          tooltip: t('n_anhang.holenAbbrechen'),
-          visualDensity: VisualDensity.compact,
-          onPressed: () => unawaited(st.brichHolenAb(cid, messageId)),
-          // Der Name kommt aus dem Tooltip.
-          icon: ExcludeSemantics(
-              child: Text('×', style: TextStyle(color: p.muted, fontSize: 16))),
-        ),
+        _kreuzKnopf(ValueKey('holen-abbrechen-$messageId'), t('n_anhang.holenAbbrechen'),
+            () => unawaited(st.brichHolenAb(cid, messageId))),
       ]);
+
+  /// Das × neben einem Balken. Der Name steht am Zeichen und nicht nur im
+  /// Tooltip: den lesen Vorleseprogramme unter Linux nicht als Namen.
+  Widget _kreuzKnopf(Key key, String name, VoidCallback? onTap) => Tooltip(
+        message: name,
+        excludeFromSemantics: true,
+        child: IconButton(
+          key: key,
+          visualDensity: VisualDensity.compact,
+          onPressed: onTap,
+          icon: Semantics(
+              label: name,
+              child: ExcludeSemantics(
+                  child: _symbol('×', 'xmark', TextStyle(color: p.muted, fontSize: 16)))),
+        ),
+      );
 
   /// Die Blase, die es noch nicht gibt.
   ///
@@ -666,7 +700,7 @@ extension _Anhaenge on _HomeState {
           child: Container(
             constraints: const BoxConstraints(maxWidth: 252),
             padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-            decoration: BoxDecoration(
+            decoration: _deko(
               color: p.tint,
               borderRadius: const BorderRadius.only(
                   topLeft: Radius.circular(8),
@@ -706,15 +740,8 @@ extension _Anhaenge on _HomeState {
                   // ABBRECHEN. Bis 22.11.2026 hatte die Karte keinen Knopf:
                   // ein Versand von Gigabytes liess sich nur durch Beenden der
                   // App aufhalten (QA-Bericht vom 18.11.2026, T2-5GB).
-                  IconButton(
-                    key: const ValueKey('anhang-abbrechen'),
-                    tooltip: t('attachCancel'),
-                    visualDensity: VisualDensity.compact,
-                    onPressed: st.wirdAbgebrochen ? null : st.brichAnhangAb,
-                    // Der Name kommt aus dem Tooltip.
-                    icon: ExcludeSemantics(
-                        child: Text('×', style: TextStyle(color: p.muted, fontSize: 16))),
-                  ),
+                  _kreuzKnopf(const ValueKey('anhang-abbrechen'), t('attachCancel'),
+                      st.wirdAbgebrochen ? null : st.brichAnhangAb),
                 ]),
               ],
             ),

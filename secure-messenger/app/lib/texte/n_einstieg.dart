@@ -11,6 +11,8 @@ const Map<String, Map<String, String>> texteNEinstieg = {
     // Ueber den zwoelf Woertern; die Erklaerung (phraseSub) steht darunter.
     'n_einstieg.woerterSub': 'Write them down now, in this order.',
     // Mehrere Nummern falsch; eine einzelne: 'einstieg.probeFalsch'.
+    // Zum Vorlesen, hinter einem Wort, das es in der Liste nicht gibt.
+    'n_einstieg.wortFremd': 'not in the word list',
     'n_einstieg.probeFalschMehr':
         "Words {n} don't match. Compare your note with the words here, then try again.",
     'n_einstieg.und': 'and',
@@ -28,6 +30,11 @@ const Map<String, Map<String, String>> texteNEinstieg = {
         'No answer yet. Compare the code and keep it open on the other device. If it is wrong, cancel and enter it again.',
 
     // "Kontakt hinzufuegen" mit der eigenen ID.
+    // "Einfügen", und es kommt nichts heraus.
+    'n_einstieg.ablageNichts':
+        'The clipboard is empty, or BitDM is not allowed to read it. Paste directly into the field.',
+    'n_einstieg.anfrageGingNicht':
+        'The request could not be saved and was not sent. Check whether this device still has free space, then try again.',
     'n_einstieg.eigeneId': "That is your own ID. Enter your friend's ID here.",
 
     // Schritt 2 in der leeren Chatliste, wo es keinen Scanner gibt.
@@ -37,6 +44,7 @@ const Map<String, Map<String, String>> texteNEinstieg = {
   },
   'de': <String, String>{
     'n_einstieg.woerterSub': 'Schreib sie jetzt auf, in dieser Reihenfolge.',
+    'n_einstieg.wortFremd': 'steht nicht in der Wortliste',
     'n_einstieg.probeFalschMehr':
         'Die Wörter {n} stimmen nicht. Vergleiche deine Notiz mit den Wörtern hier und versuch es noch einmal.',
     'n_einstieg.und': 'und',
@@ -51,6 +59,10 @@ const Map<String, Map<String, String>> texteNEinstieg = {
     'n_einstieg.beitrittStumm':
         'Noch keine Antwort. Vergleiche den Code und lass ihn auf dem anderen Gerät offen. Stimmt er nicht, brich ab und gib ihn neu ein.',
 
+    'n_einstieg.ablageNichts':
+        'Die Zwischenablage ist leer, oder BitDM darf sie nicht lesen. Füg es direkt im Feld ein.',
+    'n_einstieg.anfrageGingNicht':
+        'Die Anfrage ließ sich nicht speichern und ging nicht hinaus. Prüf, ob auf dem Gerät noch Platz ist, und versuch es noch einmal.',
     'n_einstieg.eigeneId': 'Das ist deine eigene ID. Hier kommt die ID deines Freundes hinein.',
 
     'n_einstieg.schritt2OhneKamera':

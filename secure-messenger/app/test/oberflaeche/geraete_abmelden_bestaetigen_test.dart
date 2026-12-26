@@ -22,6 +22,8 @@ class _ZweiGeraete extends AppState {
 
   final abgemeldet = <int>[];
   var alleAnderen = 0;
+  var dieses = 0;
+  bool netzWeg = false;
 
   @override
   ListenStand get geraeteStand => ListenStand.mitglied;
@@ -33,9 +35,18 @@ class _ZweiGeraete extends AppState {
         GeraetAnzeige(id: 2, istDieses: false, name: 'Laptop'),
       ];
   @override
-  Future<void> meldeGeraetAb(int id) async => abgemeldet.add(id);
+  Future<void> meldeGeraetAb(int id) async {
+    if (netzWeg) throw StateError('keine Verbindung');
+    abgemeldet.add(id);
+  }
+
   @override
   Future<void> meldeAlleAnderenAb() async => alleAnderen++;
+  @override
+  Future<void> meldeDiesesGeraetAb() async {
+    if (netzWeg) throw StateError('keine Verbindung');
+    dieses++;
+  }
 }
 
 GeraeteStil _stil(Future<bool> Function()? frisch) => GeraeteStil(
@@ -111,6 +122,62 @@ void main() {
     await tester.pumpAndSettle();
     expect(gefragt, 0);
     expect(st.abgemeldet, isEmpty);
+  });
+
+  testWidgets('AUCH DIESES GERAET NUR MIT FRISCHER ANMELDUNG', (tester) async {
+    final st = _ZweiGeraete();
+    var antwort = false;
+    await oeffne(tester, st, _stil(() async => antwort));
+    Future<void> abmelden() async {
+      await tester.ensureVisible(find.byKey(const ValueKey('dieses-abmelden')));
+      await tester.tap(find.byKey(const ValueKey('dieses-abmelden')));
+      await tester.pumpAndSettle();
+      await jaSagen(tester, _t('geraeteDiesesAbmelden'));
+    }
+
+    await abmelden();
+    expect(st.dieses, 0);
+    expect(find.byKey(const ValueKey('geraete-dialog')), findsOneWidget);
+
+    antwort = true;
+    await abmelden();
+    expect(st.dieses, 1);
+    expect(find.byKey(const ValueKey('geraete-dialog')), findsNothing);
+  });
+
+  testWidgets('EIN ANDERES GERAET ABMELDEN SCHEITERT: es steht UEBER dem Fenster, das offen '
+      'bleibt, und Vorleseprogramme bekommen es', (tester) async {
+    final griff = tester.ensureSemantics();
+    final st = _ZweiGeraete()..netzWeg = true;
+    await oeffne(tester, st, _stil(() async => true));
+    await tester.tap(find.byKey(const ValueKey('abmelden-2')));
+    await tester.pumpAndSettle();
+    await jaSagen(tester, _t('geraeteAbmelden'));
+    expect(find.byKey(const ValueKey('geraete-dialog')), findsOneWidget);
+    expect(find.text(_t('geraeteFehler')), findsOneWidget);
+    expect(find.semantics.byLabel(_t('geraeteFehler')), findsOne,
+        reason: 'es lag hinter dem Fenster');
+    // Die Meldung nimmt keine Tipps weg, und sie geht von selbst.
+    await tester.tap(find.byKey(const ValueKey('umbenennen-2')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('geraetename-dialog')), findsOneWidget);
+    await tester.pump(const Duration(seconds: 7));
+    expect(find.text(_t('geraeteFehler')), findsNothing);
+    griff.dispose();
+  });
+
+  testWidgets('DIESES GERAET ABMELDEN SCHEITERT: es steht da', (tester) async {
+    final st = _ZweiGeraete()..netzWeg = true;
+    await oeffne(tester, st, _stil(() async => true));
+    await tester.ensureVisible(find.byKey(const ValueKey('dieses-abmelden')));
+    await tester.tap(find.byKey(const ValueKey('dieses-abmelden')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, _t('geraeteDiesesAbmelden')).last);
+    // Nicht pumpAndSettle: das wartete, bis die Meldung wieder weg ist.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text(_t('geraeteFehler')), findsOneWidget);
+    await tester.pumpAndSettle();
   });
 
   test('DER WIEDERHERSTELLEN-TEXT SAGT NICHT MEHR, ABMELDEN GEHE NICHT', () {

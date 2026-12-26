@@ -26,6 +26,7 @@ import 'package:bitdm/core/messenger_core.dart';
 import 'package:bitdm/core/nah/funk.dart';
 import 'package:bitdm/core/nah/leuchtfeuer.dart';
 import 'package:bitdm/core/nah/nahbereich.dart';
+import 'package:bitdm/core/nah/weiterreichen.dart';
 import 'package:bitdm/core/net/payload.dart';
 import 'package:bitdm/core/net/relay_client.dart';
 import 'package:bitdm/core/net/relay_protocol.dart';
@@ -49,6 +50,7 @@ class MitschreibenderNahbereich extends Nahbereich {
   Future<void> starte({
     required List<NahKontakt> kontakte,
     required Uint8List eigenerOeffentlicher,
+    Weiterreichen? weiter,
   }) async {
     starts.add(kontakte.map((k) => k.adresse).toList());
     // Nicht an die Oberklasse weitergeben: die wuerde Timer aufziehen und

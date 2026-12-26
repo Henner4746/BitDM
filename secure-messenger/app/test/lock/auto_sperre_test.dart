@@ -11,6 +11,7 @@
 // abgeschaltet — und dann schuetzt sie gar nichts mehr.
 
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
@@ -80,6 +81,21 @@ void main() {
       st.vordergrund(false);
       await Future<void>.delayed(const Duration(milliseconds: 100));
       expect(st.gesperrt, isFalse, reason: 'beim Verkleinern sofort gesperrt');
+    });
+
+    // Funktionstest vom 25.12.2026, B-008: die alte Frist blieb im Speicher, die
+    // Vorgabe fiel aus, und jeder Tabwechsel sperrte.
+    test('NACH "ALLES LOESCHEN" WIEDER FUENF MINUTEN, ohne Neustart', () async {
+      st.verbindungImHintergrund = true;
+      await st.fuegeBiometrieHinzu();
+      expect(st.sperrfristAlsZahl, 300);
+      await st.allesLoeschen();
+      expect(st.sperrfristAlsZahl, 0);
+      // Der Entwurfskern legt seine Woerter nirgends ab.
+      await tresor.write(Uint8List.fromList(List.filled(16, 7)));
+      await st.identitaetAnlegen();
+      await st.fuegeBiometrieHinzu();
+      expect(st.sperrfristAlsZahl, 300);
     });
 
     test('auf Android bleibt es bei sofort', () async {

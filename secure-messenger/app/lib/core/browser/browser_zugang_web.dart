@@ -8,6 +8,7 @@ import 'package:web/web.dart' as web;
 
 import '../lock/fach_ablage.dart';
 import 'home_hinweis.dart';
+import 'merkzettel_web.dart';
 
 /// Die Fachdatei der App-Sperre in localStorage.
 ///
@@ -21,32 +22,15 @@ import 'home_hinweis.dart';
 /// localStorage und nicht IndexedDB: synchron, und `setItem` ersetzt den
 /// Wert als Ganzes — die Zusage "kein halber Inhalt" haelt der Browser
 /// selbst, ohne Nebendatei.
-FachAblage browserFachAblage(String schluessel) => _LokalAblage(schluessel);
+FachAblage browserFachAblage(String schluessel) => EintragFachAblage(
+      hole: () => web.window.localStorage.getItem(schluessel),
+      setze: (wert) => web.window.localStorage.setItem(schluessel, wert),
+      entferne: () => web.window.localStorage.removeItem(schluessel),
+      zettel: BrowserMerkzettel('$schluessel$fachZettel'),
+    );
 
-class _LokalAblage implements FachAblage {
-  _LokalAblage(this._schluessel);
-
-  final String _schluessel;
-
-  web.Storage get _speicher => web.window.localStorage;
-
-  @override
-  bool existiert() => _speicher.getItem(_schluessel) != null;
-
-  @override
-  Future<String> lies() async {
-    final wert = _speicher.getItem(_schluessel);
-    if (wert == null) throw StateError('keine Fachdatei im Browser');
-    return wert;
-  }
-
-  @override
-  Future<void> schreibe(String inhalt) async =>
-      _speicher.setItem(_schluessel, inhalt);
-
-  @override
-  void loesche() => _speicher.removeItem(_schluessel);
-}
+/// So endet der Name des Vermerks zu einem Eintrag, der weg soll.
+const String fachZettel = '-fach-rest';
 
 /// Bietet [daten] als Download unter [name] an.
 ///

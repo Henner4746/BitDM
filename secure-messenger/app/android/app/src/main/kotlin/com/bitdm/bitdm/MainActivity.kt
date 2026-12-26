@@ -286,6 +286,24 @@ class MainActivity : FlutterFragmentActivity() {
                         }
                     }
 
+                    // Ab Android 13 zeigt das System nach dem Kopieren selbst
+                    // eine Vorschau (Fenster.zeigtKopiertes).
+                    "zeigtKopiertes" ->
+                        ergebnis.success(android.os.Build.VERSION.SDK_INT >= 33)
+
+                    // Fuer das Thema "Glas" (lib/core/glas_stand_eigen.dart).
+                    "hoherKontrast" -> ergebnis.success(Kontrast.hoch(this))
+
+                    // Der Name einer Push-App, fuer die Auswahl zwischen mehreren.
+                    "appName" -> ergebnis.success(try {
+                        aufruf.argument<String>("paket")?.let {
+                            packageManager.getApplicationLabel(
+                                packageManager.getApplicationInfo(it, 0)).toString()
+                        }
+                    } catch (e: Exception) {
+                        null
+                    })
+
                     // Oeffnet eine andere App, wenn sie da ist.
                     //
                     // Fuer die Anleitung zum Anstoss-Verteiler: "ntfy oeffnen"

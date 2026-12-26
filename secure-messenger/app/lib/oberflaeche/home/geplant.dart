@@ -17,6 +17,13 @@ extension _Geplant on _HomeState {
     final vorher = start == null || start.isBefore(jetzt)
         ? jetzt.add(const Duration(hours: 1))
         : start.toLocal();
+    if (_apple != null) {
+      final um = await _appleZeitpunkt(vorher);
+      if (um == null || !mounted) return null;
+      if (um.isAfter(DateTime.now())) return um;
+      st.setzeFehler('geplantVorbei');
+      return null;
+    }
     final tag = await showDatePicker(
         context: context,
         initialDate: vorher,
@@ -24,8 +31,7 @@ extension _Geplant on _HomeState {
         lastDate: jetzt.add(const Duration(days: 365)),
         helpText: t('scheduleTitle'));
     if (tag == null || !mounted) return null;
-    final zeit = await showTimePicker(
-        context: context, initialTime: TimeOfDay.fromDateTime(vorher));
+    final zeit = await _frageUhrzeit(TimeOfDay.fromDateTime(vorher));
     if (zeit == null || !mounted) return null;
     final um = DateTime(tag.year, tag.month, tag.day, zeit.hour, zeit.minute);
     if (!um.isAfter(DateTime.now())) {
@@ -35,11 +41,37 @@ extension _Geplant on _HomeState {
     return um;
   }
 
+  /// Fragt nach einer Uhrzeit. JEDE UHRZEIT WIRD HIERUEBER ERFRAGT, damit sie
+  /// ueberall gleich aussieht.
+  ///
+  /// AUF DEUTSCH IMMER 24 STUNDEN, auch wenn das System eine 12-Stunden-Uhr meldet:
+  /// eine getippte 19 nahm "Spaeter senden" dann nicht an. Und mit eigenen
+  /// Woertern: sie richten sich nach der Sprache in BitDM, nicht nach dem System.
+  Future<TimeOfDay?> _frageUhrzeit(TimeOfDay start, {String? titel}) => showTimePicker(
+      context: context,
+      initialTime: start,
+      helpText: titel,
+      cancelText: t('cancel'),
+      confirmText: t('n_meldungen.uhrFertig'),
+      hourLabelText: t('n_meldungen.uhrStunde'),
+      minuteLabelText: t('n_meldungen.uhrMinute'),
+      errorInvalidText: t('n_meldungen.uhrFehler'),
+      builder: (ctx, uhr) {
+        final mq = MediaQuery.of(ctx);
+        return MediaQuery(
+            data: mq.copyWith(
+                alwaysUse24HourFormat: lang == 'de' || mq.alwaysUse24HourFormat),
+            child: uhr!);
+      });
+
   /// WANN GEPLANTES WIRKLICH HINAUSGEHT: das haengt am Geraet und an der
   /// Sperre, und niemand kaeme von selbst darauf.
   ///
-  /// Mit "Nur in der Naehe" weckt auch Android nicht (AppState._plan).
-  String get _wannGeplantes => t(st.verbindungImHintergrund || st.einstellungen.nurNahbereich
+  /// Mit "Nur in der Naehe" weckt auch Android nicht (AppState._plan). Und iOS weckt nie: dort
+  /// stand bis 25.12.2026 "auch wenn BitDM zu ist".
+  String get _wannGeplantes => t(st.verbindungImHintergrund ||
+          st.einstellungen.nurNahbereich ||
+          _aufIphone
       ? 'n_zustellung.geplantRechner'
       : st.faktoren.isEmpty
           ? 'n_zustellung.geplantAndroid'
@@ -56,9 +88,14 @@ extension _Geplant on _HomeState {
   Widget geplantLeiste(String cid) {
     final n = st.geplante[cid]?.where(AppState.nochGeplant).length ?? 0;
     if (n == 0) return const SizedBox.shrink();
+    // Jetzt gelesen, wie in [keineVerbindungZeile].
+    final farbe = _aufLeiste ? p.accLight : null;
     return Semantics(
+      key: const ValueKey('geplant'),
       button: true,
-      child: InkWell(
+      child: Builder(builder: (ort) {
+        _geplantOrt = ort;
+        return InkWell(
         key: const ValueKey('geplant-leiste'),
         onTap: () => _geplantBlatt(cid),
         child: Container(
@@ -70,15 +107,16 @@ extension _Geplant on _HomeState {
               n == 1
                   ? t('n_zeit.geplantEine')
                   : t('n_zeit.geplantViele').replaceFirst('{n}', '$n'),
-              style: mono(size: 12, weight: FontWeight.w600, color: p.accLight)),
+              style: mono(size: 12, weight: FontWeight.w600, color: farbe ?? p.accLight)),
         ),
-      ),
+        );
+      }),
     );
   }
 
   void _geplantBlatt(String cid) {
     _tastaturBleibtZu();
-    showModalBottomSheet<void>(
+    zeigeBlatt<void>(
       context: context,
       backgroundColor: p.surf,
       isScrollControlled: true,
@@ -122,7 +160,7 @@ extension _Geplant on _HomeState {
                   Text(zeitVon(m.geplantFuer!),
                       style: mono(size: 11.5, weight: FontWeight.w600, color: p.accLight)),
                   const SizedBox(height: 2),
-                  Text(auszug(m), maxLines: 3, overflow: TextOverflow.ellipsis,
+                  EmojiText(auszug(m), maxLines: 3, overflow: TextOverflow.ellipsis,
                       style: mono(size: 13, color: p.ink, height: 1.4)),
                   Wrap(children: [
                     knopf('jetzt', m, t('n_zeit.jetztSenden'), () => _verschiebe(cid, m, null)),
@@ -149,11 +187,20 @@ extension _Geplant on _HomeState {
     } on MessengerException {
       // Etwa: den Chat gibt es inzwischen nicht mehr.
     }
-    if (!ging) {
-      _hinweis(t('n_zeit.geplantZuSpaet'));
-    } else if (um != null) {
-      _sageGeplant(um);
-    }
+    if (!ging) return _sageZuSpaet(cid, m.id);
+    if (um != null) _sageGeplant(um);
+  }
+
+  /// "SCHON GESENDET" NUR, WENN ES STIMMT. Hat der Versand begonnen und ist
+  /// nichts bestaetigt, weiss es niemand.
+  Future<void> _sageZuSpaet(String cid, String id) async {
+    final hinaus = await st.geplanteIstHinaus(cid, id);
+    if (!mounted) return;
+    _hinweis(t(switch (hinaus) {
+      true => 'n_zeit.geplantZuSpaet',
+      false => 'n_zeit.geplantUnterwegs',
+      null => 'n_verlauf.nachrichtWeg',
+    }));
   }
 
   /// Holt [m] zum Bearbeiten ins Schreibfeld. Was dort angefangen war, ist
@@ -172,7 +219,8 @@ extension _Geplant on _HomeState {
   Future<void> _leereChat(String id) async {
     final ja = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => Rueckfrage(
+        warnend: true,
         key: const ValueKey('leeren-frage'),
         backgroundColor: p.surf,
         scrollable: true,

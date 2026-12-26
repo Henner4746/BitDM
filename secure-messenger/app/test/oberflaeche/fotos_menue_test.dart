@@ -165,7 +165,7 @@ void main() {
       expect(eintrag(tester, 'Choose photos').onTap, isNull);
       expect(find.byKey(const ValueKey('anhang-grenze')), findsNothing,
           reason: 'wo nichts geht, gehoert auch keine Grenze hin');
-      expect(textEgalWie('Files do not work in the browser'), findsOneWidget);
+      expect(textEgalWie('That does not work in the browser'), findsOneWidget);
     });
   });
 

@@ -54,8 +54,14 @@ class GeraeteStand {
   /// Android selbst schon uebersetzt hat. Null, wenn alles da ist.
   final String? grund;
 
-  const GeraeteStand(this.ok, this.grund);
+  /// Nur Apple: ein Gesicht oder ein Finger. Null, wo es niemand sagt.
+  final BiometrieSorte? sorte;
+
+  const GeraeteStand(this.ok, this.grund, {this.sorte});
 }
+
+/// Was der Sensor eines Apple-Geraets erkennt (apple/SchluesselfachKanal.swift).
+enum BiometrieSorte { gesicht, finger }
 
 /// Wird geworfen, wenn die Anmeldung nicht klappte.
 class AnmeldungFehlgeschlagen implements Exception {
@@ -122,7 +128,8 @@ class GeraeteFach implements SchluesselAblage, EintragLoeschbar {
       final antwort = await _kanal.invokeMapMethod<String, Object?>(
           'verfuegbar', {'art': art.kennung});
       return GeraeteStand(
-          antwort?['ok'] == true, antwort?['grund'] as String?);
+          antwort?['ok'] == true, antwort?['grund'] as String?,
+          sorte: BiometrieSorte.values.asNameMap()[antwort?['sorte']]);
     } on PlatformException catch (e) {
       return GeraeteStand(false, e.message);
     } on MissingPluginException {

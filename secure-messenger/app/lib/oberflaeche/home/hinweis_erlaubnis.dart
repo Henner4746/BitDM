@@ -42,7 +42,7 @@ extension _HinweisErlaubnis on _HomeState {
 
     Future<bool>? antwort;
     _hinweisFrageOffen = true;
-    final ja = await showModalBottomSheet<bool>(
+    final ja = await zeigeBlatt<bool>(
       context: context,
       backgroundColor: p.surf,
       isScrollControlled: true,
@@ -92,6 +92,19 @@ extension _HinweisErlaubnis on _HomeState {
     await _leseHinweise();
   }
 
+  /// Die Seite des Geraets, auf der sich Hinweise erlauben lassen.
+  ///
+  /// DER MAC HAT KEINEN [Empfangswecker], aber eine Adresse dafuer. Bis
+  /// 25.12.2026 hiess es dort "Die Seite ging nicht auf", und versucht hatte es
+  /// niemand. Die Kennung ist die von frueher: neuere Fassungen kennen sie
+  /// auch, macOS 12 nur sie.
+  Future<bool> _oeffneHinweisSeite() async {
+    if (st.empfangswecker case final w?) return w.oeffneHinweisEinstellungen();
+    return _amMac &&
+        await Webseite.oeffne(Uri.parse(
+            'x-apple.systempreferences:com.apple.preference.notifications'));
+  }
+
   /// "Einschalten" auf der Karte und in den Einstellungen.
   Future<void> _schalteHinweiseEin() async {
     final uhr = Stopwatch()..start();
@@ -109,7 +122,7 @@ extension _HinweisErlaubnis on _HomeState {
     // NACH EINEM NEIN FRAGT ANDROID NICHT MEHR, der Knopf taete dann nichts.
     // Also dorthin, wo es sich noch einschalten laesst. Der Browser hat keine
     // solche Seite, die sich oeffnen liesse — dann sagt es der Text.
-    if (!ok) ok = await st.empfangswecker?.oeffneHinweisEinstellungen() ?? false;
+    if (!ok) ok = await _oeffneHinweisSeite();
     if (!mounted) return;
     setState(() => _hinweisWegFehlt = !ok);
     _merkeHinweisStand(1);

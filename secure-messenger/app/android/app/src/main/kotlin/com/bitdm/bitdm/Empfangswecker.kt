@@ -41,6 +41,12 @@ class Empfangswecker : BroadcastReceiver() {
             AKTION_GEPLANT -> schickeGeplante(context, plan)
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_MY_PACKAGE_REPLACED -> nachNeustart(context, plan)
+            // EINE APP WURDE ENTFERNT, vielleicht die Push-App. UnifiedPush sagt
+            // das nicht, es merkt es erst, wenn jemand fragt. Bis 25.12.2026
+            // fragte bis zum naechsten Wecker niemand, und der stand auf vier
+            // Stunden. Ein Blick sieht nach, sagt es und stellt den Wecker.
+            Intent.ACTION_PACKAGE_FULLY_REMOVED ->
+                if (plan.anstossFraglich(BitdmMaschine.da)) seheNach(context)
         }
     }
 

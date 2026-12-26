@@ -33,6 +33,19 @@ const String beitrittPraefix = 'BitDM-Beitritt-v1\n';
 const String anmeldePraefix = 'BitDM-Geraet-Anmeldung-v1\n';
 const String nachweisPraefix = 'BitDM-Beitritt-Nachweis-v1\n';
 
+/// Wie weit eine Fassung, die NICHT der Relay auf eigene Nachfrage liefert,
+/// vor der bekannten liegen darf (docs/GERAETEABMELDUNG.md §12.3 Regel 6).
+const int epochenSprungMax = 64;
+
+/// Dasselbe, wenn zu der Adresse noch keine Fassung bekannt ist: die hoechste
+/// Epoche ueberhaupt. Dieselbe Zahl wie `EPOCHE_ANLAGE_MAX` im Relay.
+const int epocheOhneVorgaengerMax = 4096;
+
+/// Liegt [epoche] zu weit vor der bekannten Fassung [bekannt] (null: keine)?
+bool epocheZuWeit(int epoche, int? bekannt) => bekannt == null
+    ? epoche > epocheOhneVorgaengerMax
+    : epoche - bekannt > epochenSprungMax;
+
 /// Der signierte Prekey, zusaetzlich vom Geraeteschluessel unterschrieben
 /// (docs/GERAETEABMELDUNG.md §12.5 a). Gegenstueck: relay_server.py
 /// `PREKEY_PRAEFIX` und `spk_nachricht`.

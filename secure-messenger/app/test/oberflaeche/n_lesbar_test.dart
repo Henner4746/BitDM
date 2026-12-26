@@ -28,6 +28,7 @@ import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/einst.dart';
 import '../support/echte_schriften.dart';
 import '../support/n_dialoge_hilfe.dart';
 import '../support/sende_stelle.dart';
@@ -351,8 +352,9 @@ void main() {
 
       await plusUndSpaeter();
       expect(find.byType(DatePickerDialog), findsNothing);
-      expect(find.text(txt('de', 'n_lesbar.spaeterLeer')), findsOneWidget);
-      await tester.pump(const Duration(seconds: 5));
+      expect(find.text(txt('de', 'n_einst.spaeterErst')), findsOneWidget,
+          reason: 'grau, und darunter steht, was fehlt');
+      await tester.binding.handlePopRoute();
       await warte(tester);
 
       await schreibe(tester, 'bis morgen');
@@ -534,6 +536,7 @@ void main() {
       testWidgets('die Namen der Themen ${groesse.width.toInt()} x$schrift', (tester) async {
         await starteApp(tester, groesse: groesse, sprache: 'de', systemSchrift: schrift);
         await tippeReiter(tester, 'navSet');
+        await oeffneGruppe(tester, 'aussehen');
         for (final id in ['material', 'materialHell']) {
           await rolleBis(tester, s('thema-$id'), _seite);
           expect(einzeilig(tester, s('thema-$id')), isTrue, reason: id);
@@ -550,6 +553,7 @@ void main() {
       for (final (schrift, neben) in [(1.0, true), (2.0, false)]) {
         await starteApp(tester, groesse: _klein, sprache: 'de', systemSchrift: schrift);
         await tippeReiter(tester, 'navSet');
+        await oeffneGruppe(tester, 'sicherung');
         final ein = knopf('de', 'backupRestore');
         await rolleBis(tester, ein, _seite);
         final a = tester.getRect(knopf('de', 'backupCreate')), b = tester.getRect(ein);
@@ -640,6 +644,7 @@ void main() {
   testWidgets('EINSTELLUNGEN: NACH "VERBINDUNG PRUEFEN" DIESELBE STELLE', (tester) async {
     await starteApp(tester, groesse: _klein, sprache: 'de');
     await tippeReiter(tester, 'navSet');
+    await oeffneGruppe(tester, 'verbindung');
     final zeile = find.text(txt('de', 'connTestRow'));
     await rolleBis(tester, zeile, _seite);
     final vorher = tester.getTopLeft(zeile).dy;
@@ -651,10 +656,11 @@ void main() {
     expect(tester.getTopLeft(zeile).dy, moreOrLessEquals(vorher, epsilon: 1));
 
     // Ueber die Reiter weg und wieder hin: von vorn.
+    await zurUebersicht(tester);
     await tippeReiter(tester, 'navChats');
     await tippeReiter(tester, 'navSet');
     imBild(tester, find.text(txt('de', 'settings').toUpperCase()).first);
-    expect(tester.getTopLeft(find.text(txt('de', 'languageSub'))).dy, greaterThan(0));
+    expect(tester.getTopLeft(find.byKey(const ValueKey('einst-konto'))).dy, greaterThan(0));
   });
 
   group('STARTSEITE', () {
@@ -734,6 +740,7 @@ void main() {
         {bool einmal = false,
         bool meine = false,
         String name = 'urlaub.jpg',
+        int groesse = 1200000,
         String? kennung}) async {
       final cid = st.offeneUnterhaltung!;
       final id = kennung ?? 'd-${zustand.name}-$einmal';
@@ -745,57 +752,45 @@ void main() {
               status: meine ? MessageStatus.sent : MessageStatus.delivered),
           AnhangEintrag(
               messageId: id, chatId: cid, senderId: von, name: name,
-              groesse: 1200000, zustand: zustand, einmal: einmal));
+              groesse: groesse, zustand: zustand, einmal: einmal));
       await tester.runAsync(() => st.unterhaltungOeffnen(cid));
       await warte(tester);
     }
 
-    testWidgets('IM BROWSER STEHT GLEICH DA, DASS ES NUR IN DER APP GEHT', (tester) async {
+    testWidgets('IM BROWSER GEHT HOLEN WIE IN DER APP', (tester) async {
+      imBrowserFuerTests = true;
+      final st = await starteApp(tester, groesse: _mittel, sprache: 'de');
+      await tester.runAsync(() => st.setzeEinstellungen(
+          st.einstellungen.copyWith(bilderHolen: 'nie')));
+      await oeffneDemoChat(tester);
+      await kommt(tester, st, AnhangZustand.angekuendigt);
+      expect(knopf('de', 'attachGet'), findsOneWidget);
+      expect(s('nur-in-der-app-d-angekuendigt-false'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('ZU GROSS FUER DEN BROWSER STEHT GLEICH DA, auch bei eigenen', (tester) async {
       imBrowserFuerTests = true;
       final st = await starteApp(tester, groesse: _mittel, sprache: 'de');
       await oeffneDemoChat(tester);
+      const riese = AppState.browserHoltHoechstens + 1;
       for (final z in [
         AnhangZustand.angekuendigt, AnhangZustand.laedt, AnhangZustand.gescheitert,
       ]) {
-        await kommt(tester, st, z);
+        await kommt(tester, st, z, groesse: riese);
         expect(s('nur-in-der-app-d-${z.name}-false'), findsOneWidget, reason: z.name);
       }
-      await kommt(tester, st, AnhangZustand.angekuendigt, einmal: true);
-      expect(s('nur-in-der-app-d-angekuendigt-true'), findsOneWidget);
+      await kommt(tester, st, AnhangZustand.angekuendigt,
+          meine: true, kennung: 'm1', groesse: riese);
+      expect(s('nur-in-der-app-m1'), findsOneWidget);
       expect(knopf('de', 'attachGet'), findsNothing);
       expect(knopf('de', 'attachAgain'), findsNothing);
       expect(textMit('0 %'), findsNothing);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('IM BROWSER AUCH BEI DEM, WAS MAN AM HANDY VERSCHICKT HAT', (tester) async {
-      imBrowserFuerTests = true;
-      final st = await starteApp(tester, groesse: _mittel, sprache: 'de');
-      await oeffneDemoChat(tester);
-      await kommt(tester, st, AnhangZustand.angekuendigt, meine: true, kennung: 'm1');
-      expect(s('nur-in-der-app-m1'), findsOneWidget);
-      expect(knopf('de', 'attachGet'), findsNothing);
       // Einmal: was man selbst verschickt hat, sagt weiter nur das.
       await kommt(tester, st, AnhangZustand.angekuendigt,
-          meine: true, einmal: true, kennung: 'm2');
+          meine: true, einmal: true, kennung: 'm2', groesse: riese);
       expect(s('nur-in-der-app-m2'), findsNothing);
       expect(find.text(txt('de', 'onceSent')), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('IM BROWSER REDET EINE SPRACHNACHRICHT VOM ANHOEREN', (tester) async {
-      imBrowserFuerTests = true;
-      final st = await starteApp(tester, groesse: _mittel, sprache: 'de');
-      await oeffneDemoChat(tester);
-      const name = 'Sprachnachricht-20261222-101500.m4a';
-      for (final (kennung, einmal, text) in [
-        ('t1', false, 'n_lesbar.anhoerenNurInDerApp'),
-        ('t2', true, 'n_anhang.einmalNurAndroid'),
-      ]) {
-        await kommt(tester, st, AnhangZustand.angekuendigt,
-            name: name, einmal: einmal, kennung: kennung);
-        expect(tester.widget<Text>(s('nur-in-der-app-$kennung')).data, txt('de', text));
-      }
       expect(tester.takeException(), isNull);
     });
 

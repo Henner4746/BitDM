@@ -178,6 +178,11 @@ mixin VerlaufLaden on ChangeNotifier {
     return _finde(verlaeufe[m.chatId], ziel) ?? _finde(_nachgeholt[m.chatId], ziel);
   }
 
+  /// [m], wie sie jetzt dasteht. Wer sie sich vorhin gemerkt hat (Antwortleiste, offenes
+  /// Menue), hat den Stand von vorhin.
+  Message jetzt(Message m) => [...?_nachgeholt[m.chatId], ...?verlaeufe[m.chatId]]
+      .lastWhere((x) => x.id == m.id && x.senderId == m.senderId, orElse: () => m);
+
   static Message? _finde(List<Message>? liste, String id) {
     for (final m in liste ?? const <Message>[]) {
       if (m.id == id) return m;
@@ -206,7 +211,7 @@ mixin VerlaufLaden on ChangeNotifier {
   /// zuerst — auch wenn sie laengst vor dem geladenen Teil stehen.
   List<Message> angeheftete(String chatId) => [
         for (final m in [...?_nachgeholt[chatId], ...?verlaeufe[chatId]])
-          if (m.angeheftetAm != null) m,
+          if (m.angeheftetAm != null && !m.widerrufen) m,
       ]..sort((a, b) => b.angeheftetAm!.compareTo(a.angeheftetAm!));
 
   // ═════════════════════════════════════════════ Die Linie "Neue Nachrichten"
@@ -217,23 +222,34 @@ mixin VerlaufLaden on ChangeNotifier {
   final Map<String, String> neuAb = {};
 
   /// Zu rufen, sobald der Verlauf geladen ist und BEVOR der Zaehler auf null
-  /// geht.
-  void merkeNeuAb(String id) {
+  /// geht. Rueckgabe: ob es eine neue Linie gibt.
+  bool merkeNeuAb(String id) {
     zurueckUm = null;
     var rest = ungelesen[id] ?? 0;
     if (rest == 0) {
       // Dieselbe Unterhaltung noch einmal geoeffnet: die Linie bleibt.
       if (id != offeneUnterhaltung) neuAb.remove(id);
-      return;
+      return false;
     }
     neuAb.remove(id);
     for (final m in (verlaeufe[id] ?? const <Message>[]).reversed) {
       if (m.isMine || --rest > 0) continue;
       neuAb[id] = m.id;
-      return;
+      return true;
     }
     // Mehr Ungelesenes, als geladen ist: lieber keine Linie als eine falsche.
+    return false;
   }
+
+  /// Der Chat geht an der ersten neuen Nachricht auf, nicht dahinter. Bis
+  /// 25.12.2026 stand man bei vielen neuen ganz unten, sah von der Linie nichts
+  /// und uebersah den Anfang (Funktionstest, B-010).
+  void springeZumNeuen(String id) => sprung = (
+        chatId: id,
+        nachrichtId: neuAb[id]!,
+        nr: ++_sprungNr,
+        zumNeuen: true,
+      );
 
   /// Zu rufen, BEVOR [m] als ungelesen gezaehlt wird: die erste, die kommt,
   /// waehrend niemand hinsieht, bekommt die Linie.
@@ -272,7 +288,8 @@ mixin VerlaufLaden on ChangeNotifier {
 
   /// Wohin die offene Unterhaltung springen soll. Die Liste nimmt es an sich
   /// und meldet es mit [sprungGenommen].
-  ({String chatId, String nachrichtId, int nr})? sprung;
+  /// [zumNeuen]: an den oberen Rand und ohne Leuchten.
+  ({String chatId, String nachrichtId, int nr, bool zumNeuen})? sprung;
   int _sprungNr = 0;
 
   void sprungGenommen(int nr) {
@@ -301,7 +318,8 @@ mixin VerlaufLaden on ChangeNotifier {
 
   /// Meldet den Sprung an, sobald die Nachricht geladen ist.
   void springeZu(String chatId, String nachrichtId) {
-    sprung = (chatId: chatId, nachrichtId: nachrichtId, nr: ++_sprungNr);
+    sprung = (
+        chatId: chatId, nachrichtId: nachrichtId, nr: ++_sprungNr, zumNeuen: false);
     notifyListeners();
   }
 }

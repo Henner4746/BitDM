@@ -43,6 +43,7 @@ extension _SprachBlase on _HomeState {
   /// Eine Sprachnachricht, die hier ist und zu der es einen Spieler gibt.
   Widget sprachSpielerZeile(String cid, AnhangEintrag a) {
     final schluessel = (cid, a.messageId);
+    if (_apple != null) return _appleSprache(cid, a);
     return ListenableBuilder(
       listenable: st.spieler,
       builder: (_, _) {
@@ -62,7 +63,7 @@ extension _SprachBlase on _HomeState {
                   width: 38,
                   height: 38,
                   alignment: Alignment.center,
-                  decoration: BoxDecoration(
+                  decoration: _deko(
                       shape: BoxShape.circle,
                       color: p.tint,
                       border: Border.all(color: p.tintLine)),
@@ -96,7 +97,7 @@ extension _SprachBlase on _HomeState {
                           [
                             if (dran) dauerText(s.stand),
                             if (ganz != null) dauerText(ganz),
-                          ].join(' / ').ifLeer(groesseText(a.groesse)),
+                          ].join(' / ').ifLeer(groesseText(a.groesse, lang)),
                           key: ValueKey('sprache-zeit-${a.messageId}'),
                           // NUR DIE LAENGE, nicht der laufende Stand: der
                           // zaehlte sonst in die eigene Nachricht hinein.
@@ -117,7 +118,7 @@ extension _SprachBlase on _HomeState {
                   child: Container(
                     key: ValueKey('sprache-tempo-${a.messageId}'),
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
-                    decoration: BoxDecoration(
+                    decoration: _deko(
                         borderRadius: BorderRadius.circular(6),
                         border: Border.all(color: s.tempo == 1 ? p.line : p.tintLine)),
                     child: Text(_tempoText(s.tempo),
@@ -136,7 +137,9 @@ extension _SprachBlase on _HomeState {
   }
 
   /// Dasselbe, wo es keinen eigenen Spieler gibt (PC): Abspielen reicht die
-  /// Nachricht an das Programm des Systems weiter, und das steht auch da.
+  /// Nachricht an das Programm des Systems weiter, und das steht auch da. IM
+  /// BROWSER BLEIBT NUR SPEICHERN, ueber dasselbe Blatt wie bei jeder Datei: das
+  /// sagt vorher, dass die Kopie nicht verschluesselt ist.
   Widget sprachOhneSpieler(String cid, AnhangEintrag a) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -146,19 +149,25 @@ extension _SprachBlase on _HomeState {
             builder: (_, f) => anhangKopf(t('voice'), a.groesse,
                 statt: [
                   if (f.data case final d?) dauerText(d),
-                  groesseText(a.groesse),
+                  groesseText(a.groesse, lang),
                 ].join(' · '),
                 ansage: [
                   if (f.data case final d?) _dauerAnsage(d),
-                  groesseText(a.groesse),
+                  groesseText(a.groesse, lang),
                 ].join(', ')),
           ),
           const SizedBox(height: Masse.nah),
-          anhangKnopf(t('voicePlay'), () => oeffneAnhang(a), betont: true),
+          st.dateien.oeffnetFremdes
+              ? anhangKnopf(t('voicePlay'), () => oeffneAnhang(a), betont: true)
+              : anhangKnopf(t('n_anhang.speichern'), () => unawaited(anhangWeitergeben(a)),
+                  betont: true),
           const SizedBox(height: 2),
           SizedBox(
             width: 220,
-            child: Text(t('n_anhang.andererSpieler'),
+            child: Text(
+                t(st.dateien.oeffnetFremdes
+                    ? 'n_anhang.andererSpieler'
+                    : 'n_webtabs.sprachSpeichern'),
                 style: mono(size: 9.5, color: p.dim, height: 1.45)),
           ),
         ],
@@ -180,17 +189,17 @@ extension _SprachBlase on _HomeState {
         Semantics(
           button: true,
           label: t('voiceDiscard'),
-          child: GestureDetector(
+          child: _druckbar(
             key: const ValueKey('aufnahme-verwerfen'),
-            onTap: _verwirfAufnahme,
-            child: Container(
+            tun: _verwirfAufnahme,
+            bau: (fokus) => Container(
               width: Masse.eingabeHoehe, height: Masse.eingabeHoehe, alignment: Alignment.center,
-              decoration: BoxDecoration(
+              decoration: _deko(
                   color: p.surf2,
                   borderRadius: BorderRadius.circular(Masse.eingabeRund),
-                  border: Border.all(color: p.line)),
+                  border: Border.all(color: fokus ? p.accHover : p.line)),
               child: ExcludeSemantics(
-                  child: Text('×', style: TextStyle(color: p.muted, fontSize: 20, height: 1))),
+                  child: _symbol('×', 'xmark', TextStyle(color: p.muted, fontSize: 20, height: 1))),
             ),
           ),
         ),
@@ -198,16 +207,17 @@ extension _SprachBlase on _HomeState {
         Semantics(
           button: true,
           toggled: _spracheEinmal,
+          enabled: true,
           label: t('onceToggle'),
-          child: GestureDetector(
+          child: _druckbar(
             key: const ValueKey('sprache-einmal'),
-            onTap: () => setState(() => _spracheEinmal = !_spracheEinmal),
-            child: Container(
+            tun: () => setState(() => _spracheEinmal = !_spracheEinmal),
+            bau: (fokus) => Container(
               width: Masse.eingabeHoehe, height: Masse.eingabeHoehe, alignment: Alignment.center,
-              decoration: BoxDecoration(
+              decoration: _deko(
                   color: _spracheEinmal ? p.tint : p.surf2,
                   borderRadius: BorderRadius.circular(Masse.eingabeRund),
-                  border: Border.all(color: _spracheEinmal ? p.tintLine : p.line)),
+                  border: Border.all(color: fokus ? p.accHover : _spracheEinmal ? p.tintLine : p.line)),
               child: ExcludeSemantics(
                   child: Text('1×',
                       style: mono(
@@ -223,7 +233,7 @@ extension _SprachBlase on _HomeState {
             height: Masse.eingabeHoehe,
             alignment: Alignment.centerLeft,
             padding: const EdgeInsets.symmetric(horizontal: 10),
-            decoration: BoxDecoration(
+            decoration: _deko(
                 color: p.surf2,
                 borderRadius: BorderRadius.circular(Masse.eingabeRund),
                 border: Border.all(color: p.tintLine)),
@@ -234,7 +244,7 @@ extension _SprachBlase on _HomeState {
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Container(
                     width: 9, height: 9,
-                    decoration: BoxDecoration(color: p.accent, shape: BoxShape.circle)),
+                    decoration: _deko(color: p.accent, shape: BoxShape.circle)),
                 const SizedBox(width: 8),
                 Text(_aufnahmeDauer(),
                     semanticsLabel: '${t('n_anhang.nimmtAuf')} ${_aufnahmeDauer()}',
@@ -248,11 +258,11 @@ extension _SprachBlase on _HomeState {
           button: true,
           label: t('voiceSend'),
           // Steht genau da, wo eben noch die Aufnahme war.
-          child: _NichtSofort(
+          child: _Bedienbar(imFenster: _imFenster, onTap: () => _schickeAufnahme(cid), bau: (_, fokus) => _NichtSofort(
             key: const ValueKey('mikro-laeuft'),
             onTap: () => _schickeAufnahme(cid),
-            child: _sendeFlaeche(bereit: true),
-          ),
+            child: _sendeFlaeche(bereit: true, fokus: fokus),
+          )),
         ),
       ];
 }

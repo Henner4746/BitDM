@@ -31,9 +31,12 @@ extension _AnhangMehr on _HomeState {
       'anhangTeils' => _nichtGesendetText(),
       'anhangLeer' => t('n_anhang.leer'),
       'anhangDatei' => t('n_anhang.dateiFehler'),
+      'speicherVoll' => t('n_browser.speicherVollNicht'),
       'anhangKeinPlatz' => t('n_anhang.keinPlatz'),
+      'anhangKlemmt' => t('n_webtabs.anhangKlemmt'),
       'speichernFehler' => t('n_anhang.speichernFehler'),
       'teilenFehler' => t('n_anhang.teilenFehler'),
+      'teilenNochmal' => t('n_webtabs.teilenNochmal'),
       'sprachFehler' => t('n_anhang.sprachFehler'),
       _ => null,
     };
@@ -104,9 +107,9 @@ extension _AnhangMehr on _HomeState {
     return Container(
       key: ObjectKey(v),
       width: double.infinity,
-      margin: const EdgeInsets.fromLTRB(17, 0, 17, 8),
+      margin: _leistenRand(),
       padding: const EdgeInsets.all(11),
-      decoration: BoxDecoration(
+      decoration: _leistenDeko(
           color: p.surf2,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(color: p.line)),
@@ -132,25 +135,39 @@ extension _AnhangMehr on _HomeState {
                     : t('n_anhang.dateiHinweis'),
             style: mono(size: 10.5, color: p.dim, height: 1.45)),
         const SizedBox(height: 8),
-        Row(children: [
-          // Wartet sie nur auf eine andere, geht sie von selbst.
-          if (!v.wartet) ...[
-            Expanded(
-              child: outlineBtn(t('n_anhang.offenSenden'), () {
-                _zeigeVersand();
-                unawaited(st.versende(v));
-              }, padding: const EdgeInsets.all(8)),
-            ),
-            const SizedBox(width: 8),
-          ],
-          Expanded(
-            child: outlineBtn(t('n_anhang.offenVerwerfen'),
-                () => unawaited(st.verwirfVersand(v)),
-                accent: false, padding: const EdgeInsets.all(8)),
-          ),
-        ]),
+        _offeneKnoepfe(v),
       ]),
     );
+  }
+
+  Widget _offeneKnoepfe(OffenerVersand v) {
+    void sende() {
+      _zeigeVersand();
+      unawaited(st.versende(v));
+    }
+
+    void verwirf() => unawaited(st.verwirfVersand(v));
+    if (_apple != null) {
+      final weg = _appleKapsel(t('n_anhang.offenVerwerfen'), verwirf, breit: true, klein: true);
+      return v.wartet
+          ? weg
+          : _knopfPaar(
+              _appleKapsel(t('n_anhang.offenSenden'), sende, haupt: true, breit: true, klein: true),
+              weg);
+    }
+    return Row(children: [
+      // Wartet sie nur auf eine andere, geht sie von selbst.
+      if (!v.wartet) ...[
+        Expanded(
+          child: outlineBtn(t('n_anhang.offenSenden'), sende, padding: const EdgeInsets.all(8)),
+        ),
+        const SizedBox(width: 8),
+      ],
+      Expanded(
+        child: outlineBtn(t('n_anhang.offenVerwerfen'), verwirf,
+            accent: false, padding: const EdgeInsets.all(8)),
+      ),
+    ]);
   }
 
   /// Gleich geht etwas hinaus: die Karte "Wird geschickt" soll zu sehen sein.
@@ -167,7 +184,7 @@ extension _AnhangMehr on _HomeState {
   /// Der Anhang zu [m], wenn er sich speichern laesst: er ist hier und keine
   /// Einmal-Ansicht.
   AnhangEintrag? speicherbarerAnhang(String cid, Message m) {
-    if (kIsWeb || m.widerrufen) return null;
+    if (m.widerrufen) return null;
     final a = st.anhangZu(cid, m.id);
     return a != null && !a.einmal && a.zustand == AnhangZustand.da && a.pfad != null
         ? a
@@ -183,7 +200,7 @@ extension _AnhangMehr on _HomeState {
   /// [imVollbild]: die Unterhaltung ist verdeckt, eine Fehlermeldung dort
   /// saehe niemand. Dann kommt sie als Hinweis am unteren Rand.
   Future<void> anhangWeitergeben(AnhangEintrag a, {bool imVollbild = false}) async {
-    final was = await showModalBottomSheet<String>(
+    final was = await zeigeBlatt<String>(
       context: context,
       backgroundColor: p.surf,
       isScrollControlled: true,
@@ -246,25 +263,29 @@ extension _AnhangMehr on _HomeState {
   }
 
   /// Wie [_hinweis], aber lang genug fuer einen Pfad.
-  void _hinweisLang(String text) {
-    if (!mounted) return;
-    ScaffoldMessenger.maybeOf(context)
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(
-          SnackBar(content: Text(text), duration: const Duration(seconds: 6)));
-  }
+  void _hinweisLang(String text) => _hinweis(text, dauer: const Duration(seconds: 6));
 
   // ═══════════════════════════════════════════════ Von selbst holen
 
   /// "Fotos von selbst holen: Nie / Nur WLAN / Immer" in den Einstellungen.
   Widget bilderHolenKarte() => settingCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          settingHead(t('n_anhang.holenTitel'), t('n_anhang.holenHinweis')),
+          // "Nur in der Naehe" gibt es nur auf Android.
+          settingHead(t('n_anhang.holenTitel'),
+              t(_nurAufAndroid ? 'n_anhang.holenHinweis' : 'n_einst.holenSub')),
           const SizedBox(height: 8),
           segmented(
-            const ['nie', 'wlan', 'immer'],
-            [t('n_anhang.holenNie'), t('n_anhang.holenWlan'), t('n_anhang.holenImmer')],
-            st.einstellungen.bilderHolen,
+            // OB ES EIN WLAN IST, SAGT DER BROWSER NICHT. "Nur WLAN" hiesse dort
+            // nie, also steht es auch so da.
+            ['nie', if (!imBrowser) 'wlan', 'immer'],
+            [
+              t('n_anhang.holenNie'),
+              if (!imBrowser) t('n_anhang.holenWlan'),
+              t('n_anhang.holenImmer'),
+            ],
+            imBrowser && st.einstellungen.bilderHolen == 'wlan'
+                ? 'nie'
+                : st.einstellungen.bilderHolen,
             (v) async {
               await st.setzeEinstellungen(st.einstellungen.copyWith(bilderHolen: v));
               // Bei zwei Spalten steht die Unterhaltung daneben offen.

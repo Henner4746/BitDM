@@ -1025,6 +1025,19 @@ class AppPreferences {
   /// ein, wenn man es will, nicht ungefragt.
   final bool naheAn;
 
+  /// "Fuer andere weiterreichen": dieses Handy traegt Pakete von Fremden mit
+  /// und gibt sie weiter, und seine eigenen Nachrichten duerfen ueber Fremde
+  /// gehen (docs/WEITERREICHEN.md). Wirkt nur zusammen mit [naheAn].
+  ///
+  /// STANDARD AUS. Es kostet Akku und Speicher fuer andere; das entscheidet,
+  /// wem das Handy gehoert.
+  final bool weiterreichen;
+
+  /// Ob die Frage zu [weiterreichen] beantwortet ist. Sie kommt genau einmal
+  /// (home/nahbereich.dart); wer den Schalter selbst umlegt, hat sie auch
+  /// beantwortet.
+  final bool weiterGefragt;
+
   /// Bei einer neuen Nachricht ans Ende der Unterhaltung springen.
   ///
   /// STANDARD AN, anders als die beiden Schalter darueber. Die sind aus, weil
@@ -1066,6 +1079,11 @@ class AppPreferences {
   /// es bei jedem Start nicht erneut piept.
   final String? fassungGemeldet;
 
+  /// VON SELBST AKTUALISIEREN: am Rechner laedt BitDM eine neue Fassung, ohne
+  /// zu fragen, und bietet dann den Neustart an (core/update/). Ab Werk an.
+  /// Eingerichtet wird nie von selbst, und ueber Tor auch nicht geladen.
+  final bool updateVonSelbst;
+
   /// DIE ZWOELF WOERTER SIND NOCH NICHT GEPRUEFT. Gesetzt gleich beim Anlegen,
   /// geloescht mit der bestandenen Kontrolle (lib/core/woerter_probe.dart).
   /// Steht es beim naechsten Start noch da — "Spaeter", oder die App wurde auf
@@ -1093,6 +1111,18 @@ class AppPreferences {
 
   /// "Hoher Kontrast": kraeftigere Schrift und Linien, kein Grau auf Grau.
   final bool hoherKontrast;
+
+  /// Nur am Mac: Fenster zu heisst nicht beendet. BitDM bleibt als Zeichen in
+  /// der Menueleiste und empfaengt weiter ([Fenster.menueleiste]).
+  final bool menueleiste;
+
+  /// Welche Fassung vom Thema "Glas" dieses Geraet schafft (GlasStufe in
+  /// oberflaeche/glas_guete.dart), oder leer: die schoenste. Gemessen, nicht gewaehlt.
+  final String glasStufe;
+
+  /// Nur im Browser: Meldungen auch bei geschlossener App, ueber den Push-Dienst
+  /// des Browsers (core/web_push.dart). AB WERK AUS.
+  final bool webPush;
 
   /// Die gewaehlte Sprache ('en', 'de') oder null = die des Systems.
   final String? sprache;
@@ -1163,6 +1193,9 @@ class AppPreferences {
     this.themaWandern = 0,
     this.schriftGroesse = 'normal',
     this.hoherKontrast = false,
+    this.menueleiste = true,
+    this.glasStufe = '',
+    this.webPush = false,
     this.sprache,
     this.entschluesseln = true,
     this.tor = false,
@@ -1177,12 +1210,15 @@ class AppPreferences {
     this.blockScreenshots = true,
     this.nurNahbereich = false,
     this.naheAn = false,
+    this.weiterreichen = false,
+    this.weiterGefragt = false,
     this.autoScroll = true,
     this.bilderHolen = 'wlan',
     this.tippAnzeige = false,
     this.panikFach,
     this.fassungSpaeter,
     this.fassungGemeldet,
+    this.updateVonSelbst = true,
     this.woerterPruefen = false,
     this.sicherungAngebot = false,
     this.sicherungErinnern = true,
@@ -1195,6 +1231,9 @@ class AppPreferences {
     int? themaWandern,
     String? schriftGroesse,
     bool? hoherKontrast,
+    bool? menueleiste,
+    String? glasStufe,
+    bool? webPush,
     String? sprache,
     bool? entschluesseln,
     bool? tor,
@@ -1210,6 +1249,8 @@ class AppPreferences {
     bool? blockScreenshots,
     bool? nurNahbereich,
     bool? naheAn,
+    bool? weiterreichen,
+    bool? weiterGefragt,
     bool? autoScroll,
     String? bilderHolen,
     bool? tippAnzeige,
@@ -1217,6 +1258,7 @@ class AppPreferences {
     bool loeschePanikFach = false,
     String? fassungSpaeter,
     String? fassungGemeldet,
+    bool? updateVonSelbst,
     bool? woerterPruefen,
     bool? sicherungAngebot,
     bool? sicherungErinnern,
@@ -1228,6 +1270,9 @@ class AppPreferences {
         themaWandern: themaWandern ?? this.themaWandern,
         schriftGroesse: schriftGroesse ?? this.schriftGroesse,
         hoherKontrast: hoherKontrast ?? this.hoherKontrast,
+        menueleiste: menueleiste ?? this.menueleiste,
+        glasStufe: glasStufe ?? this.glasStufe,
+        webPush: webPush ?? this.webPush,
         sprache: sprache ?? this.sprache,
         entschluesseln: entschluesseln ?? this.entschluesseln,
         tor: tor ?? this.tor,
@@ -1243,12 +1288,15 @@ class AppPreferences {
         blockScreenshots: blockScreenshots ?? this.blockScreenshots,
         nurNahbereich: nurNahbereich ?? this.nurNahbereich,
         naheAn: naheAn ?? this.naheAn,
+        weiterreichen: weiterreichen ?? this.weiterreichen,
+        weiterGefragt: weiterGefragt ?? this.weiterGefragt,
         autoScroll: autoScroll ?? this.autoScroll,
         bilderHolen: bilderHolen ?? this.bilderHolen,
         tippAnzeige: tippAnzeige ?? this.tippAnzeige,
         panikFach: loeschePanikFach ? null : (panikFach ?? this.panikFach),
         fassungSpaeter: fassungSpaeter ?? this.fassungSpaeter,
         fassungGemeldet: fassungGemeldet ?? this.fassungGemeldet,
+        updateVonSelbst: updateVonSelbst ?? this.updateVonSelbst,
         woerterPruefen: woerterPruefen ?? this.woerterPruefen,
         sicherungAngebot: sicherungAngebot ?? this.sicherungAngebot,
         sicherungErinnern: sicherungErinnern ?? this.sicherungErinnern,

@@ -13,7 +13,11 @@ extension _Leitungsansicht on _HomeState {
   ///
   /// IMMER DERSELBE KASTEN, auch leer: kaeme und ginge er, hielte Flutter die
   /// Zeilen darunter fuer andere und baute das Eingabefeld neu (siehe dort).
-  Widget keineVerbindungZeile(String cid) => _NetzZeile(
+  Widget keineVerbindungZeile(String cid) {
+    // JETZT UND NICHT ERST IN [bau]: der laeuft spaeter, und dann gilt die Farbe fuer Schrift auf
+    // Glas nicht mehr ([_mitPalette]).
+    final farbe = _aufLeiste ? p.muted : null;
+    return _NetzZeile(
         key: const ValueKey('netz-zeile'),
         // Bei "nur in der Naehe" steht schon oben, dass nichts hinausgeht, und
         // die Notizen gehen nirgendwo hin.
@@ -23,12 +27,16 @@ extension _Leitungsansicht on _HomeState {
         bau: () => Semantics(
           liveRegion: true,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(17, 2, 17, 8),
+            // Auf der eigenen Tafel in der Mitte, sonst dicht ueber der Schreibzeile.
+            padding: farbe == null
+                ? const EdgeInsets.fromLTRB(17, 2, 17, 8)
+                : const EdgeInsets.symmetric(horizontal: 17, vertical: 9),
             child: Text(t('n_leitung.keineVerbindung'),
-                style: mono(size: 11.5, color: p.muted, height: 1.4)),
+                style: mono(size: 11.5, color: farbe ?? p.muted, height: 1.4)),
           ),
         ),
       );
+  }
 
   // ---- IN DER LISTE ----
 
@@ -55,6 +63,7 @@ extension _Leitungsansicht on _HomeState {
         bau: (ueber, fokus) => Semantics(
           container: true,
           button: true,
+          enabled: true,
           child: GestureDetector(
             key: const ValueKey('verbindungsstand'),
             behavior: HitTestBehavior.opaque,
@@ -73,7 +82,7 @@ extension _Leitungsansicht on _HomeState {
 
   /// Das Blatt hinter dem Verbindungsstand: was los ist, und "Neu verbinden".
   Future<void> _verbindungsBlatt() async {
-    final pruefen = await showModalBottomSheet<bool>(
+    final pruefen = await zeigeBlatt<bool>(
       context: context,
       backgroundColor: p.surf,
       isScrollControlled: true,

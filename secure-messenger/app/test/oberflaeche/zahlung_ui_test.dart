@@ -286,6 +286,30 @@ void main() {
     expect(geoeffnet, [Uri.parse('lightning:$rechnung')]);
     await ende(tester);
   });
+
+  testWidgets('LIGHTNING: laeuft die Rechnung im offenen Chat ab, sagt die Karte es von selbst',
+      (tester) async {
+    final cid = await inDieUnterhaltung(tester);
+    final anfrage = Zahlungsanfrage.pruefe(Waehrung.lightning, testRechnung(frist: 5)).anfrage!;
+    final m = kern.simuliereZahlungsanfrage(cid, anfrage);
+    await warte(tester, 600);
+    final karte = find.byKey(ValueKey('zahlung-${m.id}'));
+    double deckkraft() => tester
+        .widget<Opacity>(find.ancestor(
+            of: find.byKey(ValueKey('zahlung-qr-${m.id}')), matching: find.byType(Opacity)).first)
+        .opacity;
+    expect(find.descendant(of: karte, matching: textEgalWie('Valid until')), findsOneWidget);
+    expect(deckkraft(), 1);
+
+    final rest = anfrage.rechnung!.ablauf.difference(DateTime.now());
+    await tester.runAsync(
+        () => Future<void>.delayed(rest + const Duration(milliseconds: 200)));
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pump();
+    expect(find.descendant(of: karte, matching: find.text('Invoice expired')), findsOneWidget);
+    expect(deckkraft(), lessThan(1), reason: 'der QR-Code sah noch gueltig aus');
+    await ende(tester);
+  });
 }
 
 /// Die Kurzform, die die Karte nach "From" zeigt.

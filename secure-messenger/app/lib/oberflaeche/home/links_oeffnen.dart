@@ -45,7 +45,7 @@ extension _LinksOeffnen on _HomeState {
     Widget warnung(String s) => Container(
           margin: const EdgeInsets.only(bottom: 14),
           padding: const EdgeInsets.fromLTRB(11, 8, 11, 8),
-          decoration: BoxDecoration(
+          decoration: _deko(
               color: p.tint,
               borderRadius: BorderRadius.circular(6),
               border: Border.all(color: p.tintLine)),
@@ -53,7 +53,7 @@ extension _LinksOeffnen on _HomeState {
         );
     final wahl = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => Rueckfrage(
         key: const ValueKey('link-frage'),
         backgroundColor: p.surf,
         scrollable: true,
@@ -95,7 +95,7 @@ extension _LinksOeffnen on _HomeState {
       await Clipboard.setData(ClipboardData(text: z.uri.toString()));
       _hinweis(t('n_verlauf.linkKopiert'));
     } else if (!await Webseite.oeffne(z.uri)) {
-      _hinweis(t('n_verlauf.linkFehler'));
+      _hinweis(t('n_verlauf.linkFehler'), dauer: const Duration(seconds: 4));
     }
   }
 }

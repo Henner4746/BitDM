@@ -170,6 +170,8 @@ footer a{color:var(--muted)}
   *,*::before,*::after{animation-duration:.01ms!important; transition-duration:.01ms!important}
 }
 </style>
+<!-- Ohne JavaScript kann der Sprachumschalter nichts tun. -->
+<noscript><style>.toggle{display:none!important}</style></noscript>
 </head>
 
 <body>
@@ -198,9 +200,9 @@ footer a{color:var(--muted)}
     <h1><span class="de">Datenschutz &amp; Impressum</span><span class="en">Privacy &amp; imprint</span></h1>
     <p class="stamp">
       <span class="de">Gilt für die App <strong>BitDM</strong> (<code>com.bitdm.bitdm</code>)
-        und für diese Website. Stand: 22. Dezember 2026.</span>
+        und für diese Website. Stand: 26. Dezember 2026.</span>
       <span class="en">Applies to the <strong>BitDM</strong> app
-        (<code>com.bitdm.bitdm</code>) and to this website. Last updated: 22 December 2026.</span>
+        (<code>com.bitdm.bitdm</code>) and to this website. Last updated: 26 December 2026.</span>
     </p>
   </header>
 
@@ -380,14 +382,22 @@ footer a{color:var(--muted)}
         <dd><span class="de">Anhänge gehen <strong>nicht</strong> über den Relay, sondern liegen auf einem eigenen Rechner (dateien.bitdm.net), verschlüsselt, in Stücken von höchstens 32 MiB, ohne Dateinamen und ohne Angabe, zu wem sie gehören. Der Schlüssel kommt dort nie vorbei. Sie bleiben 14 Tage liegen, auch wenn sie schon abgeholt sind, denn deine anderen Geräte und die übrigen Mitglieder einer Gruppe brauchen sie noch. Der Relay merkt sich rund einen Tag lang, wie viel deine ID je Stunde abgelegt hat, damit niemand den Speicher füllt.</span>
             <span class="en">Attachments do <strong>not</strong> go through the relay; they rest on a separate machine (dateien.bitdm.net), encrypted, in pieces of at most 32 MiB, without file names and without any indication of whom they belong to. The key never passes through there. They stay for 14 days even after they've been fetched, because your other devices and the other members of a group still need them. For about a day the relay remembers how much your ID stored per hour, so nobody can fill up the storage.</span></dd>
       </div>
+      <!-- Belege: app/lib/core/update/ (update_laden.dart: was in der Anfrage steht; update_ablauf.dart:
+           wann) und deploy/README.md, "Neue Fassungen". -->
+      <div class="plate-row">
+        <dt><span class="de">Updates</span><span class="en">Updates</span></dt>
+        <dd><span class="de">Der Relay nennt der App bei der Anmeldung die neueste Fassung, die App fragt dafür nirgends nach. Ab Version 3.0.0 kann BitDM eine neue Fassung selbst laden, von demselben Server wie Anhänge: am PC von selbst, abschaltbar unter „Über BitDM“, auf Android und dem Mac erst, wenn du auf „Laden“ tippst. Dieser Server sieht dabei deine IP-Adresse, welche Fassung es ist und für welches System, sonst nichts: keine ID, keinen Gerätenamen, nicht deine bisherige Fassung. Hast du „Über Tor verbinden“ an, lädt BitDM nur auf deinen Tipp und nur durch Tor, bei „Nur in der Nähe“ gar nicht. Schaltest du eines davon ein, während geladen wird, bricht BitDM das Laden ab. Kam BitDM aus F-Droid, lädt es nichts selbst. Auf Android braucht BitDM zum Installieren deine Erlaubnis „Unbekannte Apps installieren“, und Android fragt jedes Mal nach.</span>
+            <span class="en">When the app connects, the relay names the latest version; the app doesn't ask anywhere else. From version 3.0.0 on, BitDM can download a new version itself, from the same server as attachments: on a PC automatically, which you can turn off under “About BitDM”, on Android and the Mac only when you tap “Download”. That server then sees your IP address, which version it is and for which system, and nothing else: no ID, no device name, not the version you have now. If you connect over Tor, BitDM only downloads when you tap, and only through Tor; with “Nearby only” it doesn't download at all. If you turn on either one during a download, BitDM stops it. If BitDM came from F-Droid, it downloads nothing itself. On Android, BitDM needs your permission to “install unknown apps”, and Android asks you every time.</span></dd>
+      </div>
       <!-- Belege: deploy/install-relay.sh (access_log off, --no-access-log,
-           error_log auf Stufe crit, logrotate weekly rotate 4). Die Zeile zum
-           Anhang-Server steht hier weiter wie bisher; seine nginx-Datei liegt
-           nicht im Repo. -->
+           error_log auf Stufe crit, logrotate weekly rotate 4). Anhang-Server:
+           deploy/README.md, Abschnitt "Zwischenlager", beide server-Bloecke mit
+           access_log off und error_log auf crit; logrotate dort daily rotate 14
+           (am 26.12.2026 auf dem Server nachgesehen). -->
       <div class="plate-row">
         <dt><span class="de">IP-Adresse</span><span class="en">IP address</span></dt>
-        <dd><span class="de">Solange du verbunden bist, sieht der Relay deine IP-Adresse. Er zählt damit Anfragen, um Überlastung abzuwehren, und führt <strong>kein Zugriffsprotokoll</strong>. Nur bei schweren Störungen kann der Webserver davor eine Fehlerzeile mit IP-Adresse schreiben; sie ist nach höchstens fünf Wochen gelöscht. Der Server für Anhänge protokolliert gekürzte IP-Adresse und Zeitpunkt, 7 Tage, zur Störungssuche.</span>
-            <span class="en">While you're connected, the relay sees your IP address. It uses it to count requests and fend off overload, and keeps <strong>no access log</strong>. Only during severe faults can the web server in front of it write an error line containing an IP address; it's gone after five weeks at most. The attachment server logs a truncated IP address and the time, for 7 days, for troubleshooting.</span></dd>
+        <dd><span class="de">Solange du verbunden bist, sieht der Relay deine IP-Adresse. Er zählt damit Anfragen, um Überlastung abzuwehren, und führt <strong>kein Zugriffsprotokoll</strong>. Nur bei schweren Störungen kann der Webserver davor eine Fehlerzeile mit IP-Adresse schreiben; sie ist nach höchstens fünf Wochen gelöscht. Für den Server für Anhänge und Updates gilt dasselbe: kein Zugriffsprotokoll, und nur bei schweren Störungen eine Fehlerzeile mit IP-Adresse. Dort ist sie nach gut zwei Wochen gelöscht.</span>
+            <span class="en">While you're connected, the relay sees your IP address. It uses it to count requests and fend off overload, and keeps <strong>no access log</strong>. Only during severe faults can the web server in front of it write an error line containing an IP address; it's gone after five weeks at most. The same goes for the server for attachments and updates: no access log, and only during severe faults an error line containing an IP address. There it's gone after a little over two weeks.</span></dd>
       </div>
     </dl>
     <p class="de"><strong>Ehrlich gesagt:</strong> Das alles sind
@@ -407,11 +417,15 @@ footer a{color:var(--muted)}
       (f) (operational security).</p>
   </section>
 
-  <section>
-    <h2><span class="de">Push (freiwillig, nur Android)</span><span class="en">Push (optional, Android only)</span></h2>
-    <!-- app/lib/core/push.dart, server/relay_server.py (Anstossen: leerer POST,
-         nur push.bitdm.net). Kein Firebase. -->
-    <p class="de">Ab Werk benutzt BitDM kein Push. Du kannst es einschalten, wenn
+  <section id="push">
+    <h2><span class="de">Push (freiwillig)</span><span class="en">Push (optional)</span></h2>
+    <!-- Android: app/lib/core/push.dart, server/relay_server.py (Anstossen: leerer
+         POST, nur push.bitdm.net). Kein Firebase.
+         Browser: app/lib/core/web_push.dart, server/push_bote.py;
+         Begruendungen und was die Dienste sehen: docs/WEB-PUSH.md. -->
+    <p class="de">Ab Werk benutzt BitDM kein Push.</p>
+    <p class="en">BitDM doesn't use push out of the box.</p>
+    <p class="de"><strong>Auf Android</strong> kannst du es einschalten, wenn
       du ohnehin die App ntfy benutzt. Dann bekommt der Relay eine zufällige
       Push-Adresse auf unserem Server <code>push.bitdm.net</code> und schickt
       dorthin ein <strong>leeres</strong> Zeichen, sobald eine Nachricht für dich
@@ -419,13 +433,35 @@ footer a{color:var(--muted)}
       Zeitpunkt und Häufigkeit und die IP-Adresse, mit der sich die ntfy-App
       verbindet. Google ist daran nicht beteiligt. Schaltest du Push ab, löscht
       der Relay die Adresse.</p>
-    <p class="en">BitDM doesn't use push out of the box. You can switch it on if
+    <p class="en"><strong>On Android</strong> you can switch it on if
       you use the ntfy app anyway. The relay then gets a random push address on
       our server <code>push.bitdm.net</code> and sends an <strong>empty</strong>
       signal there as soon as a message is waiting for you: no sender, no
       content, no count. So the push server sees when and how often, and the IP
       address the ntfy app connects from. Google isn't involved. When you switch
       push off, the relay deletes the address.</p>
+    <p class="de"><strong>Im Browser</strong> geht es nur über den Push-Dienst
+      deines Browsers. Schaltest du „Melden, wenn BitDM geschlossen ist“ ein,
+      bekommt der Relay dort eine Adresse: bei Apple, Google oder Mozilla. Wartet
+      eine Nachricht, schickt unser Server dorthin einen <strong>leeren</strong>
+      Anstoß, ohne Absender, Inhalt und Anzahl. Der Dienst sieht deine IP-Adresse
+      und dass und wann dein Gerät angestoßen wird, und kann das meist deinem
+      Konto dort zuordnen. Schaltest du es ab, löscht der Relay die Adresse,
+      sobald du verbunden bist, und mit dem Panik-Modus in den Einstellungen
+      sofort. Nach dem Panik-Passwort löscht er sie beim nächsten Anstoß,
+      spätestens nach 30 Tagen. Grundlage: deine Einwilligung (Art. 6 Abs. 1
+      lit. a DSGVO), die du mit dem Schalter jederzeit zurücknimmst.</p>
+    <p class="en"><strong>In the browser</strong> it only works through your
+      browser's push service. If you switch on “Notify me while BitDM is closed”,
+      the relay gets an address there: at Apple, Google or Mozilla. When a message
+      is waiting, our server sends an <strong>empty</strong> nudge there, with no
+      sender, content or count. The service sees your IP address and that and when
+      your device is nudged, and can usually link that to your account there. If
+      you switch it off, the relay deletes the address as soon as you are
+      connected, and with panic mode in the settings right away. After the panic
+      password it does so with the next nudge, at the latest after 30 days. Basis:
+      your consent (Art. 6(1)(a) GDPR), which you can withdraw at any time with
+      the same switch.</p>
   </section>
 
   <section>
@@ -470,7 +506,7 @@ footer a{color:var(--muted)}
          (sqlite_zugang_web.dart, verwaisteDatenbankMoeglich) und geht mit den
          zwoelf Woertern wieder auf. -->
     <p class="de">BitDM im Browser (<code>bitdm.net/app</code>) speichert deine
-      Nachrichten verschlüsselt im Browser auf deinem Gerät. Mit einem
+      Nachrichten, Fotos und Dateien verschlüsselt im Browser auf deinem Gerät. Mit einem
       App-Passwort kommst du nach dem Neuladen wieder hinein. Ohne App-Passwort
       gibt es den Schlüssel nur, solange der Tab offen ist: Danach liegen die
       Daten weiter verschlüsselt im Browser, und nur deine zwölf Wörter öffnen
@@ -478,16 +514,18 @@ footer a{color:var(--muted)}
       erstellst, den Panik-Modus auslöst oder die Websitedaten von bitdm.net
       löschst. Safari kann sie nach einer Woche ohne Besuch von selbst löschen.
       Die Dateien der App kommen von dieser Website, also über Cloudflare. Deine
-      Nachrichten gehen direkt zum Relay, nicht über Cloudflare.</p>
+      Nachrichten gehen direkt zum Relay und deine Dateien direkt zu
+      dateien.bitdm.net, nicht über Cloudflare.</p>
     <p class="en">BitDM in the browser (<code>bitdm.net/app</code>) stores your
-      messages encrypted in the browser on your device. With an app password you
+      messages, photos and files encrypted in the browser on your device. With an app password you
       get back in after a reload. Without one, the key exists only while the tab
       is open: after that the data stays in the browser, still encrypted, and
       only your twelve words open it again. It's deleted when you create a
       new identity there, trigger panic mode or delete the site data of
       bitdm.net. Safari may delete it by itself after a week without a visit.
       The app's files come from this website, so through Cloudflare. Your messages go straight
-      to the relay, not through Cloudflare.</p>
+      to the relay and your files straight to dateien.bitdm.net, not through
+      Cloudflare.</p>
   </section>
 
   <section>
@@ -523,13 +561,13 @@ footer a{color:var(--muted)}
     <h2><span class="de">Weitergabe an Dritte</span><span class="en">Sharing with third parties</span></h2>
     <p class="de">Es gibt keine Analysedienste, keine Werbenetzwerke, keinen
       Absturzbericht-Dienst und keinen Verkauf von Daten. Die App enthält keine
-      Werbe-SDKs. Ein Dienstleister ist dennoch beteiligt, und eine freiwillige
-      Funktion der App fragt einen fremden Server. Beides nennen wir hier, statt
+      Werbe-SDKs. Ein Dienstleister ist dennoch beteiligt, und zwei freiwillige
+      Funktionen wenden sich an fremde Server. Das nennen wir hier, statt
       es zu verschweigen:</p>
     <p class="en">There are no analytics services, no ad networks, no
       crash-reporting service and no sale of data. The app contains no
-      advertising SDKs. One service provider is nevertheless involved, and one
-      optional feature of the app asks an outside server. We name both here
+      advertising SDKs. One service provider is nevertheless involved, and two
+      optional features turn to outside servers. We name them here
       instead of leaving them out:</p>
 
     <dl class="plate">
@@ -573,6 +611,23 @@ footer a{color:var(--muted)}
             the wallet asks no server. We don't run it and see nothing of these
             requests.
             <a href="https://mempool.space/privacy-policy" rel="noopener">mempool.space privacy policy</a></span></dd>
+      </div>
+      <div class="plate-row">
+        <dt><span class="de">Push im Browser (freiwillig)</span><span class="en">Push in the browser (optional)</span></dt>
+        <dd><span class="de"><strong>Nur wenn du sie in BitDM im Browser einschaltest.</strong>
+            Je nach Browser Apple (Safari, jedes iPhone), Google (Chrome und
+            verwandte Browser) oder Mozilla (Firefox), alle in den USA. Was sie sehen, steht
+            oben unter <a href="#push">Push</a>.
+            Datenschutzerklärungen: <a href="https://www.apple.com/legal/privacy/" rel="noopener">Apple</a>,
+            <a href="https://policies.google.com/privacy" rel="noopener">Google</a>,
+            <a href="https://www.mozilla.org/privacy/firefox/" rel="noopener">Mozilla</a></span>
+          <span class="en"><strong>Only if you switch it on in BitDM in the browser.</strong>
+            Depending on your browser: Apple (Safari, every iPhone), Google
+            (Chrome and related browsers) or Mozilla (Firefox), all in the USA. What they see is
+            described above under <a href="#push">Push</a>.
+            Privacy policies: <a href="https://www.apple.com/legal/privacy/" rel="noopener">Apple</a>,
+            <a href="https://policies.google.com/privacy" rel="noopener">Google</a>,
+            <a href="https://www.mozilla.org/privacy/firefox/" rel="noopener">Mozilla</a></span></dd>
       </div>
       <div class="plate-row">
         <dt><span class="de">Relay-Server</span><span class="en">Relay server</span></dt>

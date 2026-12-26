@@ -707,15 +707,26 @@ def relay(tmp_path, monkeypatch):
     import relay_server as rs
 
     conn = rs.init_db(tmp_path / "relay.db")
+    # SQLite fuer Windows legt bei vielen Zufallsindex-Eintraegen und den
+    # queue_stand-Ausloesern eine Temp-Datei an und meldete dabei in dieser
+    # langen pytest-Pfadform SQLITE_CANTOPEN. Die Tests brauchen nur wenige
+    # Zeilen; im Speicher ist das deterministisch. Der Linux-Betrieb nutzt
+    # weiterhin die Vorgabe.
+    conn.execute("PRAGMA temp_store=MEMORY")
     monkeypatch.setattr(rs, "DB_PATH", tmp_path / "relay.db")
     monkeypatch.setattr(rs, "db", conn, raising=False)
     monkeypatch.setattr(rs, "_buckets", {})
     monkeypatch.setattr(rs, "_nonces", {})
     monkeypatch.setattr(rs, "_nonce_zahl", 0)
     monkeypatch.setattr(rs, "_ws_im_vorraum", 0)
+    monkeypatch.setattr(rs, "_ws_vorraum_je", {}, raising=False)
+    # Die Tests der alten globalen Deckel sollen deren Grenze exakt messen.
+    # Der Live-Anteil (Produktion: 0,25) wird nur im eigenen Test gesetzt.
+    monkeypatch.setattr(rs, "QUEUE_LIVE_ANTEIL", 0.0, raising=False)
     monkeypatch.setattr(rs, "connections", {})
     monkeypatch.setattr(rs, "nachweisfaehig", {})
     monkeypatch.setattr(rs, "holt_nach", set())
+    monkeypatch.setattr(rs, "_gesperrt_zaehler", {}, raising=False)
     # Der Kyber-Stand gehoert zur frischen Datenbank wie der der Warteschlange
     # — sonst erbte ein Test das Dach (KYBER_OTK_MAX_GESAMT) des vorigen.
     monkeypatch.setattr(rs, "_kyber_zeilen", 0)
@@ -784,8 +795,10 @@ def _puffere(rs, empfaenger, absender, n=1, geraet=1, von_geraet=1):
     with rs.db:
         rs.db.executemany(
             "INSERT INTO queue (recipient, recipient_device, sender,"
-            " sender_device, ciphertext, ts) VALUES (?,?,?,?,?,?)",
-            [(empfaenger, geraet, absender, von_geraet, b"<blob>", time.time())
+            " sender_device, ciphertext, ts, q) VALUES (?,?,?,?,?,?,?)",
+            [(empfaenger, geraet, absender, von_geraet, b"<blob>",
+              time.time(), 1 + int.from_bytes(os.urandom(8), "little")
+              % (2**63 - 1))
              for _ in range(n)],
         )
 
@@ -1100,6 +1113,11 @@ class _StummerSocket:
         # der Angriff, den nonce||uint32be(device_id) abwehren soll.
         self._signiert = geraet if signiert_geraet is None else signiert_geraet
         self._priv = priv
+        # Auch die Herkunft braucht der Vorraum
+        # (WS_VORRAUM_JE_HERKUNFT). Ein echter Starlette-WebSocket traegt
+        # beides; diese Attrappe bisher nicht.
+        self.headers = {}
+        self.client = type("_TestAdresse", (), {"host": "127.0.0.1"})()
         self._antworten = list(antworten or [])
         self._reisst_bei = reisst_bei
         # Kuendigt der Server-Gegenseite an, dass diese Verbindung den
@@ -1628,9 +1646,9 @@ def test_anstoss_im_hintergrund_bleibt_festgehalten_bis_er_fertig_ist(relay, mon
 
 
 def _warteschlange(rs, empfaenger):
-    """Die Kennungen, die fuer diese Adresse noch offen sind."""
+    """Die nach aussen sichtbaren Kennungen, die fuer diese Adresse offen sind."""
     return [r[0] for r in rs.db.execute(
-        "SELECT id FROM queue WHERE recipient=? ORDER BY id", (empfaenger,))]
+        "SELECT q FROM queue WHERE recipient=? ORDER BY id", (empfaenger,))]
 
 
 def test_ohne_flag_wird_weiterhin_sofort_geloescht(relay):
@@ -1805,9 +1823,11 @@ def test_true_ist_keine_kennung(relay):
     _lege_an(rs, bob, n_otk=30)
     _puffere(rs, bob["user_id"], bob["user_id"], n=1)
     offen = _warteschlange(rs, bob["user_id"])
-    assert offen == [1], "dieser Test haengt daran, dass die erste Kennung 1 ist"
+    assert len(offen) == 1
 
-    _sitzung(rs, bob, [{"type": "empfangen", "ids": [True]}], nachweis=True)
+    # True ist zwar == 1, aber keine gueltige Kennung. Auch eine zufaellige
+    # Kennung darf durch bool nicht getroffen werden.
+    assert rs.nimm_nachweis([True], bob["user_id"], 1) == 0
     assert _warteschlange(rs, bob["user_id"]) == offen
 
 
@@ -1869,7 +1889,7 @@ if __name__ == "__main__":
 
 
 def test_zu_viele_einmalschluessel_werden_abgewiesen():
-    """Ein Bundle mit mehr als OTK_MAX_JE_BUENDEL kommt gar nicht erst an.
+    """Ein Bundle mit mehr als OTK_ANNAHME_MAX kommt gar nicht erst an.
 
     Vorher hatte `one_time_prekeys` kein Laengenlimit. nginx laesst 256 KiB
     Rumpf durch, das sind rund 2900 Einmalschluessel — gemessen 837 KiB
@@ -1880,7 +1900,7 @@ def test_zu_viele_einmalschluessel_werden_abgewiesen():
     import relay_server as rs_mod
 
     zu_viele = [{"key_id": i, "public_key": b64(os.urandom(32))}
-                for i in range(rs_mod.OTK_MAX_JE_BUENDEL + 1)]
+                for i in range(rs_mod.OTK_ANNAHME_MAX + 1)]
     with pytest.raises(pydantic.ValidationError):
         PreKeyBundle(
             user_id="x" * 56, identity_key=b64(os.urandom(32)),
@@ -1892,7 +1912,7 @@ def test_zu_viele_einmalschluessel_werden_abgewiesen():
 
     # Die Gegenprobe: genau die Grenze geht noch durch. Ohne sie waere der
     # Test auch mit einem Limit von 0 gruen.
-    gerade_noch = zu_viele[:rs_mod.OTK_MAX_JE_BUENDEL]
+    gerade_noch = zu_viele[:rs_mod.OTK_ANNAHME_MAX]
     PreKeyBundle(
         user_id="x" * 56, identity_key=b64(os.urandom(32)),
         registration_id=1, signed_prekey_id=1,
@@ -1919,7 +1939,7 @@ def test_der_empfangen_rahmen_wird_vor_dem_aufbauen_abgeschnitten(relay):
     _lege_an(rs, alice)
     _puffere(rs, alice["user_id"], "wer", n=2)
     echte = [r[0] for r in rs.db.execute(
-        "SELECT id FROM queue WHERE recipient=?", (alice["user_id"],))]
+        "SELECT q FROM queue WHERE recipient=?", (alice["user_id"],))]
     assert len(echte) == 2
 
     # Erst NACHWEIS_MAX Kennungen Muell, DANN die echten. Wird vorher
@@ -2712,7 +2732,7 @@ def test_riesige_kennungen_im_rahmen_reissen_die_verbindung_nicht(relay):
     _lege_an(rs, anna, geraet=1, n_otk=30)
     _lege_an(rs, bob, geraet=1, n_otk=30)
     _puffere(rs, anna["user_id"], bob["user_id"], n=2, geraet=1)
-    offen = [r[0] for r in rs.db.execute("SELECT id FROM queue ORDER BY id")]
+    offen = [r[0] for r in rs.db.execute("SELECT q FROM queue ORDER BY id")]
 
     entwischt, raus = None, []
     try:
@@ -2731,7 +2751,7 @@ def test_riesige_kennungen_im_rahmen_reissen_die_verbindung_nicht(relay):
         == [("m1", "Zielgeraet unbekannt")]
     assert [m["id"] for m in raus if m.get("type") == "ack"] == ["m2"]
     assert [r[0] for r in rs.db.execute(
-        "SELECT id FROM queue WHERE recipient=? ORDER BY id",
+        "SELECT q FROM queue WHERE recipient=? ORDER BY id",
         (anna["user_id"],))] == offen, "eigene Post am Nachweis verloren"
 
 
@@ -2774,7 +2794,7 @@ def test_fremdes_geraet_derselben_adresse_leert_die_schlange_nicht(relay):
     _lege_an(rs, henrik, geraet=2, n_otk=30)
     _puffere(rs, henrik["user_id"], "b" * 56, n=4, geraet=2)
     fuer_zwei = [r[0] for r in rs.db.execute(
-        "SELECT id FROM queue WHERE recipient_device=2 ORDER BY id")]
+        "SELECT q FROM queue WHERE recipient_device=2 ORDER BY id")]
     assert len(fuer_zwei) == 4
 
     # Geraet 1 bestaetigt die Kennungen von Geraet 2 — mit derselben Adresse
@@ -2783,7 +2803,7 @@ def test_fremdes_geraet_derselben_adresse_leert_die_schlange_nicht(relay):
              geraet=1, nachweis=True)
 
     assert [r[0] for r in rs.db.execute(
-        "SELECT id FROM queue WHERE recipient_device=2 ORDER BY id")] == fuer_zwei, \
+        "SELECT q FROM queue WHERE recipient_device=2 ORDER BY id")] == fuer_zwei, \
         "Geraet 1 hat die Post von Geraet 2 geloescht"
 
     # Und Geraet 2 bekommt sie trotzdem, samt seiner eigenen Bestaetigung.
@@ -3494,6 +3514,7 @@ def test_was_beim_abholen_ankommt_stellt_sich_hinten_an(relay):
     _lege_an(rs, anna, geraet=2, n_otk=30)
     n = 2 * rs.NACHSTELL_HAEPPCHEN + 10
     _puffere(rs, anna["user_id"], anna["user_id"], n=n, geraet=2)
+    vorher = _warteschlange(rs, anna["user_id"])
 
     handy = _StummerSocket(
         anna["user_id"], anna["priv"], nachweis=True, geraet=1, antworten=[
@@ -3516,7 +3537,8 @@ def test_was_beim_abholen_ankommt_stellt_sich_hinten_an(relay):
         "n0", "n1", "n2"]
     bekommen = [m for m in tablet.gesendet if m.get("type") == "message"]
     kennungen = [m["q"] for m in bekommen]
-    assert kennungen == sorted(set(kennungen)), "eine kam vor einer aelteren"
+    assert kennungen[:n] == vorher, "der Rueckstand kam nicht in seiner Reihenfolge"
+    assert len(set(kennungen)) == len(kennungen), "eine Kennung kam doppelt"
     assert [m["ciphertext"] for m in bekommen[n:]] == [
         b64(b"neu%d" % i) for i in range(3)]
     assert _wartet(rs) == 0
@@ -4288,6 +4310,31 @@ def test_eine_volle_anmeldung_mit_kyber_wird_gespeichert(relay):
     assert rs._kyber_zeilen == rs.KYBER_OTK_MAX_JE_BUENDEL
 
 
+def test_ein_zu_grosses_buendel_einer_alten_app_wird_gekuerzt(relay):
+    """400 EC- und 100 Kyber-Einmalschluessel, wie die Apps 2.0.0 bis 2.3.1 sie
+    nach einer verlorenen Anmeldung schicken. Behalten werden die neuesten.
+    """
+    rs = relay
+    henrik = make_user(n_otk=rs.OTK_ANNAHME_MAX)
+    teil = _kyber(henrik, n=rs.KYBER_OTK_ANNAHME_MAX)
+    # Was wegfaellt, kostet auch keine Pruefung: dieser hier ist falsch signiert.
+    teil["one_time_kyber_prekeys"][0]["signature"] = b64(os.urandom(64))
+
+    r = _melde_an(rs, henrik, **teil)
+
+    assert r == {"ok": True, "one_time_prekeys": rs.OTK_MAX_JE_BUENDEL,
+                 "one_time_kyber_prekeys": rs.KYBER_OTK_MAX_JE_BUENDEL}
+    _, einmal = _kyber_stand(rs, henrik["user_id"])
+    kennungen = [k["key_id"] for k in teil["one_time_kyber_prekeys"]]
+    assert [z[1] for z in einmal] == sorted(kennungen)[-rs.KYBER_OTK_MAX_JE_BUENDEL:]
+    alle = sorted(k["key_id"] for k in henrik["bundle"]["one_time_prekeys"])
+    da = [z[0] for z in rs.db.execute(
+        "SELECT key_id FROM one_time_prekeys WHERE user_id=? ORDER BY key_id",
+        (henrik["user_id"],))]
+    assert da == alle[-rs.OTK_MAX_JE_BUENDEL:]
+    assert rs._kyber_zeilen == rs.KYBER_OTK_MAX_JE_BUENDEL
+
+
 def _setze_letzten(user, teil, schluessel):
     """Einen anderen Last-Resort-Schluessel einsetzen, korrekt signiert."""
     teil["kyber_prekey"] = b64(schluessel)
@@ -4427,7 +4474,7 @@ def test_zu_viele_kyber_einmalschluessel_und_falsche_kennungen_scheitern_am_mode
                  kyber_prekey_id=1, kyber_prekey="Kk==",
                  kyber_prekey_sig="S3NpZw==")
     einmal = [{"key_id": i, "public_key": "Kk==", "signature": "Cd=="}
-              for i in range(rs_mod.KYBER_OTK_MAX_JE_BUENDEL + 1)]
+              for i in range(rs_mod.KYBER_OTK_ANNAHME_MAX + 1)]
     with pytest.raises(pydantic.ValidationError):
         PreKeyBundle(**basis, one_time_kyber_prekeys=einmal)
     # Gegenprobe: genau die Grenze geht noch durch.
@@ -4453,6 +4500,22 @@ def test_ein_volles_buendel_passt_durch_nginx():
     abgeschrieben — wer sie dort senkt, sieht es hier.
     """
     import relay_server as rs_mod
+    rumpf = _groesster_rumpf(rs_mod.OTK_MAX_JE_BUENDEL, rs_mod.KYBER_OTK_MAX_JE_BUENDEL)
+    # Gemessen 131 089 Byte. Die Haelfte von 256 KiB (plus ein wenig) laesst
+    # Luft fuer kuenftige Felder; wer den Deckel hebt, soll hier anhalten und
+    # nachrechnen, statt bis kurz vor die nginx-Grenze zu gehen.
+    assert rumpf <= _nginx_grenze() // 2 + 4096, rumpf
+
+
+def test_das_groesste_alte_buendel_passt_durch_nginx():
+    """Was der Relay annimmt (OTK_ANNAHME_MAX), muss auch bei ihm ankommen.
+    Gemessen 259 139 von 262 144 Byte."""
+    import relay_server as rs_mod
+    rumpf = _groesster_rumpf(rs_mod.OTK_ANNAHME_MAX, rs_mod.KYBER_OTK_ANNAHME_MAX)
+    assert rumpf <= _nginx_grenze(), rumpf
+
+
+def _nginx_grenze() -> int:
     deploy = Path(__file__).resolve().parent.parent / "deploy"
     grenzen = []
     for datei in (deploy / "install-relay.sh", deploy / "onion" / "relay-onion.nginx"):
@@ -4460,7 +4523,11 @@ def test_ein_volles_buendel_passt_durch_nginx():
         grenzen += [int(k) * 1024 for k in
                     re.findall(r"client_max_body_size\s+(\d+)k;", text)]
     assert grenzen, "client_max_body_size nicht gefunden"
+    return min(grenzen)
 
+
+def _groesster_rumpf(n_ec: int, n_kyber: int) -> int:
+    """So viele Byte schickt die App mit so vielen Einmalschluesseln hoechstens."""
     gross = 2**31 - 1
     ec = b64(b"\x05" + os.urandom(32))
     kyber = b64(_kyber_schluessel())
@@ -4470,17 +4537,15 @@ def test_ein_volles_buendel_passt_durch_nginx():
         "device_id": gross, "registration_id": gross,
         "signed_prekey_id": gross, "signed_prekey": ec, "signed_prekey_sig": sig,
         "one_time_prekeys": [{"key_id": gross - i, "public_key": ec}
-                             for i in range(rs_mod.OTK_MAX_JE_BUENDEL)],
+                             for i in range(n_ec)],
         "kyber_prekey_id": gross, "kyber_prekey": kyber, "kyber_prekey_sig": sig,
         "one_time_kyber_prekeys": [
             {"key_id": gross - 1 - i, "public_key": kyber, "signature": sig}
-            for i in range(rs_mod.KYBER_OTK_MAX_JE_BUENDEL)],
+            for i in range(n_kyber)],
     }
-    rumpf = json.dumps({"bundle": bundle, "signature": sig}, separators=(",", ":"))
-    # Gemessen 130 849 Byte. Die Haelfte von 256 KiB (plus ein wenig) laesst
-    # Luft fuer kuenftige Felder; wer den Deckel hebt, soll hier anhalten und
-    # nachrechnen, statt bis kurz vor die nginx-Grenze zu gehen.
-    assert len(rumpf) <= min(grenzen) // 2 + 4096, (len(rumpf), min(grenzen))
+    return len(json.dumps(
+        {"bundle": bundle, "signature": sig, "relay": "relay.bitdm.net",
+         "geraete_signatur": sig, "spk_geraete_sig": sig}, separators=(",", ":")))
 
 
 # ------------------------------------------------ /prekey
@@ -4964,9 +5029,11 @@ def _geraet():
 
 
 def _liste(user, epoche, geraete, unterzeichner, *, signer_ik=None,
-           signer_gs=None, zeit=1760700000):
+           signer_gs=None, zeit=None):
     """Baut und unterschreibt eine Fassung. geraete: {device_id: geraet}."""
     import relay_server as rs
+    if zeit is None:
+        zeit = int(time.time())
     roh = rs.kanonisch({
         "adresse": user["user_id"], "epoche": epoche,
         "geraete": [[k, b64(g["pub"]), ""] for k, g in sorted(geraete.items())],
@@ -5009,8 +5076,10 @@ def _melde_an_mit(rs, user, geraet, gs, **aenderungen):
         bundle=bundle, signature=b64(sig), geraete_signatur=gsig), _Anfrage())
 
 
-def _beitritt(user, geraet_id, gs, *, signer_ik=None, zeit=1760700000):
+def _beitritt(user, geraet_id, gs, *, signer_ik=None, zeit=None):
     import relay_server as rs
+    if zeit is None:
+        zeit = int(time.time())
     roh = rs.kanonisch({
         "adresse": user["user_id"], "device_id": geraet_id, "info": "",
         # Der HMAC mit dem Code des bestaetigenden Geraets. Den prueft nur das
@@ -5055,7 +5124,7 @@ class _Leitung:
 
 
 def test_die_erste_liste_enthaelt_nur_das_anlegende_geraet(relay):
-    """Anlage geht nur mit sich allein.
+    """Fassung 1 geht nur mit sich allein.
 
     Mehr Geraete gleich bei der Anlage gingen nur mit dem
     Identitaetsschluessel — genau dem, den jedes Geraet hat. Weitere kommen
@@ -5065,10 +5134,97 @@ def test_die_erste_liste_enthaelt_nur_das_anlegende_geraet(relay):
     henrik = make_user()
     a, b = _geraet(), _geraet()
     assert _status(lambda: _setze(rs, _liste(henrik, 1, {1: a, 7: b}, 1))) == 403
-    assert _status(lambda: _setze(rs, _liste(henrik, 2, {1: a}, 1))) == 409
     assert _setze(rs, _liste(henrik, 1, {1: a}, 1)) == {"ok": True, "epoche": 1}
     # Wer als zweiter anlegen will, verliert — und muss beitreten.
     assert _status(lambda: _setze(rs, _liste(henrik, 1, {7: b}, 7))) == 409
+
+
+def test_ohne_liste_geht_auch_eine_spaetere_fassung(relay):
+    """Ein Relay, der die Liste verloren hat, bekommt sie wieder (§8.3).
+
+    Die App geht nie hinter eine gesehene Epoche zurueck, Kontakte auch nicht.
+    Naehme er nur Fassung 1, blieben Hinzufuegen und Abmelden dort fuer immer
+    bei 409.
+    """
+    rs = relay
+    henrik = make_user()
+    a, b = _geraet(), _geraet()
+    # Geraet 9 war angemeldet, steht aber nicht in der Fassung; Geraet 7 schon.
+    for g in (7, 9):
+        _melde_an(rs, henrik, g)
+    fuenf = _liste(henrik, 5, {1: a, 7: b}, 7)
+    assert _setze(rs, fuenf) == {"ok": True, "epoche": 5}
+    assert rs.hole_geraeteliste(henrik["user_id"], _Anfrage())["liste"] == fuenf.liste
+    assert _geraete(rs, henrik["user_id"]) == [7]
+    assert _melde_an_mit(rs, henrik, 1, a)["ok"] is True
+    # AB JETZT IST SIE BEKANNT: genau +1, kein Sprung, keine aeltere.
+    for falsch in (1, 4, 5, 7, 4096):
+        assert _status(lambda e=falsch: _setze(
+            rs, _liste(henrik, e, {1: a}, 1, zeit=1))) == 409
+    assert _setze(rs, _liste(henrik, 6, {1: a}, 1))["epoche"] == 6
+
+
+def test_die_anlage_prueft_auch_eine_spaetere_fassung_ganz(relay):
+    rs = relay
+    henrik, mallory = make_user(), make_user()
+    a, b = _geraet(), _geraet()
+
+    def status(*args, **kw):
+        return _status(lambda: _setze(rs, _liste(henrik, *args, **kw)))
+
+    assert status(5, {1: a, 7: b}, 1, signer_ik=mallory["priv"]) == 403
+    assert status(5, {1: a, 7: b}, 1, signer_gs=b) == 403
+    # Der Unterzeichner steht nicht darin (Selbstabmeldung): ohne die Fassung
+    # davor gibt es keinen Schluessel, gegen den sig_geraet gelten koennte.
+    assert status(5, {1: a}, 7, signer_gs=b) == 403
+    assert status(rs.EPOCHE_ANLAGE_MAX + 1, {1: a}, 1) == 409
+    assert status(rs.EPOCHE_MAX, {1: a}, 1) == 409
+    assert rs.gespeicherte_liste(henrik["user_id"]) is None
+    assert rs.EPOCHE_ANLAGE_MAX == 4096
+    assert status(rs.EPOCHE_ANLAGE_MAX, {1: a}, 1) == 200
+    # Darueber hinaus geht es wie immer in Einzelschritten.
+    assert status(rs.EPOCHE_ANLAGE_MAX + 1, {1: a}, 1) == 200
+
+
+def test_die_liste_bleibt_der_merker_wenn_alle_geraete_weg_sind(relay, monkeypatch):
+    """"Alles loeschen" raeumt das Geraet ab, nicht die Liste: solange sie da
+    ist, gilt genau +1, auch ohne ein einziges Geraet."""
+    rs = relay
+    henrik = make_user()
+    a, b = _geraet(), _geraet()
+    _setze(rs, _liste(henrik, 1, {1: a}, 1))
+    _melde_an_mit(rs, henrik, 1, a)
+    _setze(rs, _liste(henrik, 2, {1: a}, 1))
+    sock = _StummerSocket(henrik["user_id"], henrik["priv"],
+                          geraete_priv=a["priv"], antworten=[{"type": "abmelden"}])
+    asyncio.run(rs.ws_endpoint(sock))
+    assert _geraete(rs, henrik["user_id"]) == []
+    start = time.time()
+
+    def nach(tagen):
+        monkeypatch.setattr(rs.time, "time", lambda: start + tagen * 24 * 3600)
+        rs.raeume_verwaiste_listen()
+
+    nach(0)
+    nach(300)
+    for falsch in (1, 2, 9):
+        assert _status(lambda e=falsch: _setze(
+            rs, _liste(henrik, e, {7: b}, 7))) == 409
+    # Nach ihrer Frist kennt der Relay nichts mehr, und die Fassung des
+    # Zurueckkehrenden gilt.
+    nach(366)
+    assert rs.gespeicherte_liste(henrik["user_id"]) is None
+    assert _setze(rs, _liste(henrik, 3, {7: b}, 7))["epoche"] == 3
+
+
+def test_eine_app_bis_2_3_1_legt_weiter_mit_fassung_1_an(relay):
+    """Sie reicht nach einem Verlust nichts Spaeteres ein, sondern faengt neu
+    an; ihr Zuruecksetzen kommt dagegen mit der gemerkten Epoche + 1."""
+    rs = relay
+    henrik, anna = make_user(), make_user()
+    a = _geraet()
+    assert _setze(rs, _liste(henrik, 1, {1: a}, 1))["epoche"] == 1
+    assert _setze(rs, _liste(anna, 4, {1: a}, 1))["epoche"] == 4
 
 
 def test_mit_liste_reicht_der_identitaetsschluessel_nicht_mehr(relay):

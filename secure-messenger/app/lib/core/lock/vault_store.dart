@@ -115,15 +115,18 @@ class NachweisNoetigException implements Exception {
 /// Tresor, EINMAL, hoechstens [VaultSecretStore.nachweisGueltigkeit] lang
 /// und nur bis zum naechsten Sperren.
 class FrischerNachweis {
-  FrischerNachweis._(this._aussteller, this._epoche, this._um);
+  FrischerNachweis._(this._aussteller, this._epoche, this._um, [this._passwortFach]);
 
   final VaultSecretStore _aussteller;
   final int _epoche;
   final int _um;
+
+  /// Das Passwort-Fach, mit dem er zustande kam. Null bei allem anderen.
+  final String? _passwortFach;
   bool _verbraucht = false;
 }
 
-class VaultSecretStore implements SecretStore {
+class VaultSecretStore implements SecretStore, AlsGanzesLoeschbar {
   /// Was ein PANIK-FACH statt einer Identitaet enthaelt.
   ///
   /// SECHZEHN BYTE, wie eine echte Entropie, damit das Fach nach aussen genau
@@ -192,6 +195,11 @@ class VaultSecretStore implements SecretStore {
   /// Beim Sperren vergessen — nach dem naechsten Entsperren zaehlen sie wie
   /// jedes andere. Siehe [taugtAlsNachweis].
   final Set<String> _neueFaecher = {};
+
+  /// Neue Passwort-Faecher, deren Nachweis ein anderes Passwort war: Kennung
+  /// des neuen, dann die des alten. Geht das alte als ersetzt weg, zaehlt das
+  /// neue ([entferne]).
+  final Map<String, String> _passwortFuer = {};
 
   /// Ob der Tresor in dieser Epoche mit einem Faktor geoeffnet wurde
   /// ([entsperreMit]) — und nicht, weil gerade erst der erste Faktor
@@ -321,24 +329,68 @@ class VaultSecretStore implements SecretStore {
 
   @override
   Future<void> delete() async {
-    _vergiss();
     // ERST die Faecher, dann die Basis: bei einem Abbruch dazwischen bleibt
     // eine unlesbare Fachdatei zurueck, keine lesbare Entropie.
-    try {
-      ablage.loesche();
-    } catch (_) {}
+    await loescheVorab();
+    await basis.delete();
+    await _aufraeumLauf;
+  }
+
+  /// Die Fachdatei und die Fachschluessel im Geraet, ohne auf den
+  /// Schluesselspeicher zu warten. Mit App-Sperre ist die Datenbank danach
+  /// Rauschen: ihr Schluessel lag nur hier.
+  @override
+  Future<void> loescheVorab() async {
+    _vergiss();
+    restGeblieben = !await _loescheAblage();
     _faecher = null;
     _geladen = true;
-    await basis.delete();
     // UND DIE FACHSCHLUESSEL IM GERAET. Ohne Faecher oeffnen sie nichts mehr
     // — aber sie verrieten, dass hier eine Sperre war. Nach dem
     // Panik-Passwort soll die App aussehen wie frisch installiert.
+    //
+    // OHNE ZU WARTEN: ihre Dateien gehen gleich, danach antwortet das Geraet,
+    // wann es will.
     final aufraeumen = geraeteAufraeumen ?? _standardAufraeumen(ablage);
     if (aufraeumen != null) {
+      // Loeschen darf an einem Rest nicht scheitern.
+      _aufraeumLauf = Future<void>.sync(aufraeumen).then((_) {}, onError: (_) {});
+    }
+  }
+
+  /// Das Aufraeumen aus [loescheVorab]. Wirft nie.
+  Future<void>? _aufraeumLauf;
+
+  @override
+  Future<void> loescheRest({required bool still}) async {
+    final b = basis;
+    await (b is AlsGanzesLoeschbar
+        ? (b as AlsGanzesLoeschbar).loescheRest(still: still)
+        : b.delete());
+    await _aufraeumLauf;
+  }
+
+  @override
+  bool get ganzUndStill {
+    final b = basis;
+    return b is AlsGanzesLoeschbar && (b as AlsGanzesLoeschbar).ganzUndStill;
+  }
+
+  /// Ob die Fachdatei das letzte [delete] ueberstanden hat. Kein Fehler, der
+  /// das Loeschen anhielte: der Rest ist weg, und die Ablage versucht es beim
+  /// naechsten Start weiter ([DateiFachAblage.existiert]).
+  bool restGeblieben = false;
+
+  /// Mehrere Versuche, zusammen eine halbe Sekunde: unter Windows schauen
+  /// Virenscanner und Suchindex kurz in jede Datei.
+  Future<bool> _loescheAblage() async {
+    for (var i = 1;; i++) {
       try {
-        await aufraeumen();
+        ablage.loesche();
+        return true;
       } catch (_) {
-        // Loeschen darf an einem Rest nicht scheitern.
+        if (i == 5) return false;
+        await Future<void>.delayed(Duration(milliseconds: 50 * i));
       }
     }
   }
@@ -468,7 +520,8 @@ class VaultSecretStore implements SecretStore {
         gleichInKonstanterZeit(oeffnung.geheimnis, offen);
     _ueberschreibe(oeffnung.geheimnis);
     if (!passt) throw const UnlockFailedException();
-    return FrischerNachweis._(this, _epoche, jetzt());
+    return FrischerNachweis._(this, _epoche, jetzt(),
+        slot.kind == UnlockFactorKind.passphrase ? slot.id : null);
   }
 
   /// Ob das Fach [slotId] gerade als Nachweis ([weiseNach]) taugt.
@@ -478,6 +531,11 @@ class VaultSecretStore implements SecretStore {
   /// an ihr vorbeikommt), haette danach einen Ausweis, den er selbst
   /// ausgestellt hat. Nach dem naechsten Sperren und Entsperren zaehlt das
   /// Fach wie jedes andere.
+  ///
+  /// EIN NEUES PASSWORT ANSTELLE DES ALTEN zaehlt sofort, wenn das alte dafuer
+  /// eben eingegeben wurde ([entferne]). Es entsteht dabei kein Ausweis, den es
+  /// nicht schon gab: wer das alte kannte, konnte sich damit ausweisen, und das
+  /// alte ist weg.
   ///
   /// NACH DEN ZWOELF WOERTERN zaehlt auch ein neues Fach sofort: wer sie
   /// vorgelegt hat, hat mehr vorgelegt als jeden Faktor, und das neue Fach
@@ -669,6 +727,7 @@ class VaultSecretStore implements SecretStore {
     _offen = null;
     _epoche++;
     _neueFaecher.clear();
+    _passwortFuer.clear();
     _mitFaktorGeoeffnet = false;
     _mitWoerternGeoeffnet = false;
   }
@@ -740,12 +799,34 @@ class VaultSecretStore implements SecretStore {
     }
     _offen ??= Uint8List.fromList(entropie);
     _neueFaecher.add(slot.id);
+    final altesPasswort = nachweis?._passwortFach;
+    if (!ersterFaktor &&
+        altesPasswort != null &&
+        slot.kind == UnlockFactorKind.passphrase) {
+      _passwortFuer[slot.id] = altesPasswort;
+    }
 
     if (alt == null || alt.isEmpty) {
       // Der Punkt ohne Rueckweg — ab jetzt gibt es die Entropie nur noch im
       // Fach. Nach dem Schreiben, damit ein Absturz dazwischen sie nicht
       // vernichtet.
-      await basis.delete();
+      try {
+        await basis.delete();
+      } catch (_) {
+        // SIE LIEGT NOCH IM SCHLUESSELSPEICHER, die Sperre waere also keine.
+        // Dann wieder ohne, und der naechste Versuch faengt von vorn an. Geht
+        // auch das nicht, bleiben beide, und die App ist gesperrt.
+        await _schreibeFertig(alt ?? const KeyVault(slots: []));
+        _vergiss();
+        if (faktor is KeystoreFactor) {
+          try {
+            await faktor.entferne(slot.id);
+          } catch (_) {
+            // Ein uebrig gebliebener Fachschluessel oeffnet ohne Fach nichts.
+          }
+        }
+        rethrow;
+      }
     }
     return slot;
   }
@@ -765,7 +846,8 @@ class VaultSecretStore implements SecretStore {
   ///
   /// [ersetzt]: es gibt schon ein neues Fach DERSELBEN Art. Der Schluessel im
   /// gesicherten Bereich bleibt dann stehen, denn das neue Fach haengt an
-  /// demselben (siehe [KeystoreFactor.entferne]).
+  /// demselben (siehe [KeystoreFactor.entferne]). Und war das alte Passwort der
+  /// Nachweis fuer das neue, zaehlt das neue ab jetzt ([taugtAlsNachweis]).
   Future<void> entferne(String slotId,
       {UnlockFactor? faktor,
       FrischerNachweis? nachweis,
@@ -805,6 +887,14 @@ class VaultSecretStore implements SecretStore {
           await _gleicheAttrappenAus(v.mitSlots(rest), entropie,
               stelle: stelle, erstelltAm: slot.createdAt),
           entropie);
+    }
+
+    if (ersetzt) {
+      _passwortFuer.removeWhere((neu, alt) {
+        if (alt != slotId) return false;
+        _neueFaecher.remove(neu);
+        return true;
+      });
     }
 
     if (faktor is KeystoreFactor) {
@@ -892,6 +982,24 @@ class VaultSecretStore implements SecretStore {
     }
     if (!v.isEmpty && !istOffen) throw const LockedException();
     await _schreibe(v.mitEmpfangsTakt(minuten));
+  }
+
+  /// Der gespeicherte Takt, neu von der Platte gelesen statt aus dem
+  /// Arbeitsspeicher. Null: es gibt keine lesbare Fachdatei.
+  ///
+  /// NUR OHNE FAECHER. Mit ihnen haengt die Einstellung an einer Pruefsumme, und
+  /// die sieht beim Entsperren nach; dann bleibt es beim bekannten Stand.
+  Future<int?> empfangsTaktNeuGelesen() async {
+    final bekannt = await _roh();
+    if (bekannt != null && !bekannt.isEmpty) return bekannt.empfangsTaktMinuten;
+    try {
+      if (!ablage.existiert()) return bekannt?.empfangsTaktMinuten;
+      final neu = KeyVault.fromJsonString(await ablage.lies());
+      if (neu.isEmpty) return (_faecher = neu).empfangsTaktMinuten;
+    } on Object {
+      // Unlesbar: dann gilt, was bekannt ist.
+    }
+    return bekannt?.empfangsTaktMinuten;
   }
 
   /// Benennt ein Fach um. Aendert nichts an seinem Inhalt — und, seit

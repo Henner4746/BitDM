@@ -17,6 +17,8 @@ const Map<String, Map<String, String>> texteGruppenHinweise = {
     'gruppen_hinweise.nichtMehrDabei': '{wer} is no longer in the group',
     'gruppen_hinweise.duNichtMehrDabei': 'You are no longer in the group',
     'gruppen_hinweise.umbenannt': 'Group renamed to "{name}"',
+    'gruppen_hinweise.zweiterVerwalter':
+        'Two people claim to be the admin of this group, one of them is {wer}',
   },
   'de': <String, String>{
     'gruppen_hinweise.hinzugefuegt': '{wer} wurde hinzugefügt',
@@ -28,5 +30,7 @@ const Map<String, Map<String, String>> texteGruppenHinweise = {
     'gruppen_hinweise.nichtMehrDabei': '{wer} ist nicht mehr in der Gruppe',
     'gruppen_hinweise.duNichtMehrDabei': 'Du bist nicht mehr in der Gruppe',
     'gruppen_hinweise.umbenannt': 'Gruppe umbenannt in „{name}“',
+    'gruppen_hinweise.zweiterVerwalter':
+        'Zwei Personen geben sich als Admin dieser Gruppe aus, eine davon ist {wer}',
   },
 };

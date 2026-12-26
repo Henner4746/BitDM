@@ -157,7 +157,14 @@ extension _Unterhaltung on _HomeState {
 
   Future<void> send() async {
     final d = draftCtl.text.trim();
-    if (d.isEmpty || chat == null) return;
+    if (chat == null) return;
+    if (d.isEmpty) {
+      // Eine leere Bearbeitung tat bisher nichts und sagte nichts.
+      if (_bearbeitungsZiel != null) {
+        _hinweis(t('n_verlauf.leerBearbeitet'), dauer: const Duration(seconds: 4));
+      }
+      return;
+    }
     await _schicke(d);
   }
 
@@ -221,7 +228,8 @@ extension _Unterhaltung on _HomeState {
   /// gelesen; blieben sie stehen, hielte man die naechste Nachricht fuer
   /// gescheitert.
   static const _schreibMeldungen = {
-    'nichtGesendet', 'nichtMehrMoeglich', 'nachrichtWeg', 'nichtNochmal', //
+    'nichtGesendet', 'nichtMehrMoeglich', 'nachrichtWeg', 'nichtNochmal',
+    'gruppeVoll', 'speicherVoll', //
   };
 
   /// Was die Schreibzeile selbst zu melden hat. Null: dann gilt
@@ -290,10 +298,12 @@ extension _Unterhaltung on _HomeState {
     }
     if (m.kind == MessageKind.zahlung) {
       final z = Zahlungsanfrage.lies(m.text);
-      return [t('payReq'), ?z?.waehrung.anzeigename, ?z?.betragText].join(' · ');
+      return [t('payReq'), ?z?.waehrung.anzeigename, zahl(z?.betragText ?? '')]
+          .where((x) => x.isNotEmpty).join(' · ');
     }
     if (m.kind == MessageKind.zahlungsbeleg) {
-      return [t('paySent'), ?Zahlungsbeleg.lies(m.text)?.betragText].join(' · ');
+      return [t('paySent'), zahl(Zahlungsbeleg.lies(m.text)?.betragText ?? '')]
+          .where((x) => x.isNotEmpty).join(' · ');
     }
     return Formatierung.schlicht(m.text);
   }
@@ -310,25 +320,36 @@ extension _Unterhaltung on _HomeState {
     final ziel = _bearbeitungsZiel ?? _antwortZiel;
     if (ziel == null) return const SizedBox.shrink();
     final bearbeitung = _bearbeitungsZiel != null;
+    final titel = [
+      gross(bearbeitung ? t('editing') : t('replyTo')),
+      // In einer Gruppe auch, wem (gruppen_mitglied.dart).
+      if (!bearbeitung) ?zitatVon(chat ?? '', ziel),
+    ].join(' · ');
+    // QUER MIT TASTATUR UND GROSSER SCHRIFT ist nur fuer eine Zeile Platz: zwei waeren beide
+    // halb zu sehen.
+    final knapp = _apple == null
+        ? _wenigHoehe
+        : _handEng && MediaQuery.textScalerOf(context).scale(10) > 11;
     return Container(
-      margin: const EdgeInsets.fromLTRB(17, 0, 17, 8),
-      padding: const EdgeInsets.fromLTRB(10, 6, 4, 6),
-      decoration: BoxDecoration(
+      margin: _leistenRand(),
+      padding: _apple == null
+          ? EdgeInsets.fromLTRB(10, knapp ? 0 : 6, 4, knapp ? 0 : 6)
+          : EdgeInsets.fromLTRB(15, knapp ? 0 : 6, 6, knapp ? 0 : 6),
+      decoration: _leistenDeko(
           color: p.surf2,
           borderRadius: BorderRadius.circular(8),
           border: Border(left: BorderSide(color: p.accent, width: 3))),
       child: Row(children: [
         Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text([
-              (bearbeitung ? t('editing') : t('replyTo')).toUpperCase(),
-              // In einer Gruppe auch, wem (gruppen_mitglied.dart).
-              if (!bearbeitung) ?zitatVon(chat ?? '', ziel),
-            ].join(' · '),
+          child: knapp
+              ? _inLeiste(1.5, EmojiText('$titel: ${auszug(ziel)}',
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(size: 12, color: p.ink)))
+              : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(titel,
                 maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: mono(size: 9.5, weight: FontWeight.w600, color: p.accLight, spacing: 1)),
             const SizedBox(height: 2),
-            Text(auszug(ziel), maxLines: 1, overflow: TextOverflow.ellipsis,
+            EmojiText(auszug(ziel), maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: mono(size: 12, color: p.muted)),
           ]),
         ),
@@ -336,15 +357,16 @@ extension _Unterhaltung on _HomeState {
           container: true,
           button: true,
           label: t('cancel'),
-          child: Masse.trefferflaeche(
+          child: _Bedienbar(imFenster: _imFenster, onTap: _verwirfBezug, bau: (ueber, fokus) => Masse.trefferflaeche(
             onTap: _verwirfBezug,
             child: Padding(
               padding: const EdgeInsets.all(8),
               // Der Name steht oben; das Zeichen wuerde als "mal" mitgelesen.
               child: ExcludeSemantics(
-                  child: Text('×', style: TextStyle(color: p.muted, fontSize: 16, height: 1))),
+                  child: _symbol('×', 'xmark',
+                      TextStyle(color: ueber || fokus ? p.accHover : p.muted, fontSize: 16, height: 1))),
             ),
-          ),
+          )),
         ),
       ]),
     );
@@ -354,6 +376,17 @@ extension _Unterhaltung on _HomeState {
   /// Text einer Bearbeitung geht mit — als Entwurf waere er eine neue
   /// Nachricht —, und was davor angefangen war, steht wieder da. Eine
   /// angefangene Antwort behaelt ihren Text.
+  /// Was in der Leiste steht, haengt an der Nachricht von vorhin. Ist sie seitdem
+  /// geloescht oder abgelaufen, gibt es nichts mehr, worauf man antwortet; ist sie
+  /// geaendert, steht der neue Text da.
+  void _bezugWieErJetztIst() {
+    if (_antwortZiel case final ziel?) {
+      final m = st.jetzt(ziel);
+      _antwortZiel = m.widerrufen || m.abgelaufen(DateTime.now().toUtc()) ? null : m;
+    }
+    if (_bearbeitungsZiel case final ziel?) _bearbeitungsZiel = st.jetzt(ziel);
+  }
+
   void _verwirfBezug() => setState(() {
         if (_bearbeitungsZiel != null) draftCtl.text = _entwuerfe[chat]?.text ?? '';
         _antwortZiel = null;
@@ -367,32 +400,34 @@ extension _Unterhaltung on _HomeState {
     final liste = st.angeheftete(cid);
     if (liste.isEmpty) return const SizedBox.shrink();
     final i = _angeheftetStelle % liste.length;
+    void weiter() {
+      setState(() => _angeheftetStelle++);
+      unawaited(st.oeffneChatBeiNachricht(cid, liste[i].id));
+    }
+
     return Semantics(
       button: true,
       label: t('pinnedTitle'),
-      child: GestureDetector(
+      child: _Bedienbar(imFenster: _imFenster, onTap: weiter, bau: (_, fokus) => GestureDetector(
         key: const ValueKey('angeheftet-leiste'),
-        onTap: () {
-          setState(() => _angeheftetStelle++);
-          unawaited(st.oeffneChatBeiNachricht(cid, liste[i].id));
-        },
+        onTap: weiter,
         child: Container(
           width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(17, 7, 17, 7),
-          decoration: BoxDecoration(
-              color: p.surf2, border: Border(bottom: BorderSide(color: p.lineSoft))),
+          padding: _apple == null ? const EdgeInsets.fromLTRB(17, 7, 17, 7) : const EdgeInsets.fromLTRB(12, 7, 12, 7),
+          decoration: _leistenDeko(
+              color: p.surf2, border: Border(bottom: BorderSide(color: fokus ? p.accHover : p.lineSoft))),
           child: Row(children: [
             marke(t('pinnedTag')),
             const SizedBox(width: 8),
             Expanded(
-              child: Text(auszug(liste[i]), maxLines: 1, overflow: TextOverflow.ellipsis,
+              child: EmojiText(auszug(liste[i]), maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: mono(size: 12, color: p.muted)),
             ),
             if (liste.length > 1)
               Text('${i + 1}/${liste.length}', style: mono(size: 10.5, color: p.dim)),
           ]),
         ),
-      ),
+      )),
     );
   }
 
@@ -428,28 +463,20 @@ extension _Unterhaltung on _HomeState {
   Widget _fristKnopf(String cid) {
     final frist = st.fristFuer(cid);
     final an = frist != null;
-    return Semantics(
-      // Ein eigener Knoten: sonst haengt die Vorleseschrift das Etikett an
-      // den Namen des Gegenuebers daneben.
-      container: true,
-      button: true,
-      label: '${t('selfDestruct')}: ${fristText(frist)}',
-      // Mit eigenem onTap: excludeSemantics nimmt auch das Antippen des
-      // GestureDetector darunter aus dem Baum der Vorleseschrift.
-      onTap: () => _waehleFrist(cid),
-      excludeSemantics: true,
-      child: _tippflaeche(
+    // Ausgeblendet wird nur das Zeichen darin: Antippen und Fokus gehoeren in denselben
+    // Knoten wie der Name ([_knopfAnsage]).
+    return _knopfAnsage('${t('selfDestruct')}: ${fristText(frist)}', true, _Bedienbar(imFenster: _imFenster, onTap: () => _waehleFrist(cid), bau: (ueber, fokus) => _tippflaeche(
         key: const ValueKey('frist-knopf'),
         onTap: () => _waehleFrist(cid),
-        child: Container(
+        child: ExcludeSemantics(child: Container(
           height: 30,
           constraints: const BoxConstraints(minWidth: 30),
           padding: EdgeInsets.symmetric(horizontal: an ? 8 : 0),
           alignment: Alignment.center,
-          decoration: BoxDecoration(
-              color: an ? p.tint : null,
+          decoration: _deko(
+              color: an ? p.tint : fokus ? p.wash : null,
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: an ? p.tintLine : p.line)),
+              border: Border.all(color: ueber || fokus ? p.accHover : an ? p.tintLine : p.line)),
           // Dasselbe Zeichen wie "wird gesendet" an einer Blase: es ist in
           // der Schrift der App gezeichnet und braucht keinen Emoji-Satz.
           // Der Kasten ist 30 hoch und steht neben dem Namen: doppelte Schrift
@@ -463,9 +490,22 @@ extension _Unterhaltung on _HomeState {
                   style: mono(size: 10.5, weight: FontWeight.w600, color: p.tintInk)),
             ],
           ])),
-        ),
-      ),
+        )),
+      )),
     );
+  }
+
+  /// Stellt die Frist um — fuer die Uhr, das Infoblatt, das Gruppenblatt und
+  /// "/timer". false: es ging nicht (etwa: den Chat gibt es nicht mehr), und
+  /// das steht dann da. Sonst saehe es aus, als waere sie gesetzt.
+  Future<bool> _stelleFristUm(String cid, Duration? frist) async {
+    try {
+      await st.setzeChatFrist(cid, frist);
+      return true;
+    } catch (_) {
+      _hinweis(t('chat_bedienung.frist_fehler'));
+      return false;
+    }
   }
 
   /// Die Auswahl hinter der Uhr: dieselben fuenf Werte wie im Schloss-Blatt
@@ -483,7 +523,7 @@ extension _Unterhaltung on _HomeState {
       '7d': t('d7'),
     };
     _tastaturBleibtZu();
-    showModalBottomSheet<void>(
+    zeigeBlatt<void>(
       context: context,
       backgroundColor: p.surf,
       isScrollControlled: true,
@@ -513,15 +553,8 @@ extension _Unterhaltung on _HomeState {
                       key: ValueKey('frist-$k'),
                       onTap: () async {
                         Navigator.pop(ctx);
-                        try {
-                          await st.setzeChatFrist(
-                              cid, k == 'std' ? null : (_fristen[k] ?? Duration.zero));
-                        } on MessengerException {
-                          // Etwa: den Chat gibt es inzwischen nicht mehr.
-                          // Nicht still schlucken — sonst sieht es aus, als
-                          // waere die Frist gesetzt.
-                          _hinweis(t('chat_bedienung.frist_fehler'));
-                        }
+                        await _stelleFristUm(
+                            cid, k == 'std' ? null : (_fristen[k] ?? Duration.zero));
                       },
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
@@ -533,7 +566,7 @@ extension _Unterhaltung on _HomeState {
                                     weight: k == jetzt ? FontWeight.w600 : FontWeight.w400,
                                     color: k == jetzt ? p.accLight : p.ink)),
                           ),
-                          if (k == jetzt) Text('✓', style: mono(size: 13.5, color: p.accLight)),
+                          if (k == jetzt) _symbol('✓', 'checkmark', mono(size: 13.5, color: p.accLight)),
                         ]),
                       ),
                     ),
@@ -545,10 +578,8 @@ extension _Unterhaltung on _HomeState {
     );
   }
 
-  // ---- CHAT ----
-  Widget chatScreen() {
-    emojiImBrowserLaden();
-    final cid = chat ?? c1;
+  /// Was ganz oben im Verlauf steht: wie diese Unterhaltung geschuetzt ist.
+  Widget _chatHinweise(String cid) {
     final hints = <String>[];
     // NICHT IM BROWSER: dort gibt es keinen Screenshot-Schutz (der Kanal
     // bitdm/fenster fehlt, und eine Webseite kann das Abfotografieren
@@ -566,11 +597,219 @@ extension _Unterhaltung on _HomeState {
     if (st.fristFuer(cid) != null) {
       hints.add(t("hintEph") + fristText(st.fristFuer(cid)));
     }
-    final list = st.verlaufVon(cid);
+    return Center(child: Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(hints.join(' · '), textAlign: TextAlign.center, style: mono(size: 10.5, color: p.dim, height: 1.5))));
+  }
+
+  Future<void> _erneuereSitzung(String wer) async {
+    if (st.erneuertGerade) return;
+    final ging = await st.erneuereVerschluesselung(wer);
+    _hinweis(t(ging ? 'n_zustellung.erneuert' : 'n_zustellung.erneuernGehtNicht'),
+        dauer: const Duration(seconds: 4));
+  }
+
+  /// Alles, was zwischen Verlauf und Schreibzeile stehen kann, von oben nach unten.
+  List<Widget> _chatLeisten(String cid) => [
+        // WAS NICHT RAUSGING, MUSS DASTEHEN. "zuLang" wurde bisher gesetzt und
+        // nirgends gezeigt: die Nachricht verschwand aus dem Eingabefeld und kam
+        // nie an, ohne dass irgendwo etwas stand.
+        befehlsLeiste(),
+        erwaehnungsLeiste(),
+        // Aus einer anderen App geteilte Bilder, die auf "Senden" warten
+        // (home/teilen.dart).
+        geteilteLeiste(cid),
+        // DER BROWSER SPEICHERT NICHTS MEHR, also geht auch nichts hinaus.
+        if (st.speicherKlemmt)
+          Padding(
+            key: const ValueKey('speicher-voll-chat'),
+            padding: _leistenRand(),
+            child: Semantics(
+                container: true,
+                liveRegion: true,
+                child: _hinweisKasten(t('n_browser.speicherVoll'))),
+          ),
+        // Was noch nicht hinaus ist (home/anhang_mehr.dart).
+        offeneVersandKarten(cid),
+        geplantLeiste(cid),
+        keineVerbindungZeile(cid),
+        // Gehoert zum Feld: ein Klick auf das Kreuz nimmt ihm nicht den Fokus.
+        TextFieldTapRegion(child: eingabeBezug()),
+        // DIE GEGENSTELLE HAT NUR EINE APP VOR 2.0.0. Ruhig, nicht als Fehler:
+        // hier ist nichts schiefgegangen, und nichts geht verloren — die
+        // Nachrichten warten im Nachversand. Ohne diesen Kasten standen sie
+        // stumm auf "wird gesendet", und niemand erfuhr, warum.
+        if (Gruppe.istGruppenId(cid)) wartendeHinweis(cid),
+        if (st.brauchtNeuereApp(cid))
+          Padding(
+            key: const ValueKey('hinweis-neuere-app'),
+            padding: _leistenRand(),
+            child: _hinweisKasten(t('peerNeedsUpdate'), warnend: false),
+          ),
+        // NICHTS ZU LESEN, in beide Richtungen (core/sitzung_gestoert.dart).
+        if (st.gestoertIn(cid) case final wer?)
+          Padding(
+            key: const ValueKey('sitzung-gestoert'),
+            padding: _leistenRand(),
+            child: webHinweis(
+                t('n_zustellung.gestoert').replaceFirst('{name}', kontaktTitel(wer)),
+                knopf: t(st.erneuertGerade
+                    ? 'n_zustellung.erneuertGerade'
+                    : 'n_zustellung.erneuern'),
+                beiKnopf: () => unawaited(_erneuereSitzung(wer))),
+          ),
+        // ZWEI FASSUNGEN DERSELBEN GERAETELISTE (docs/GERAETEABMELDUNG.md
+        // §12.3 Regel 5). Warnend: das erzeugt kein ehrlicher Server.
+        if (st.geraetelisteWiderspruch(cid))
+          Padding(
+            key: const ValueKey('hinweis-geraeteliste-widerspruch'),
+            padding: _leistenRand(),
+            child: _hinweisKasten(t('geraetelisteWiderspruch')),
+          ),
+        if (chatFehlerText() != null)
+          Container(
+            // MIT SCHLUESSEL. Ohne ihn hielt Flutter die Eingabezeile darunter
+            // fuer diesen Kasten, sobald er verschwand, und baute das Feld neu:
+            // der erste Buchstabe nach einer Meldung nahm den Fokus weg, und der
+            // Rest des Satzes ging ins Leere.
+            key: const ValueKey('chat-fehler'),
+            width: double.infinity,
+            margin: _leistenRand(),
+            padding: const EdgeInsets.all(10),
+            decoration: _leistenDeko(
+                color: p.tint,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: p.tintLine)),
+            // Eigens angesagt. Sonst ging der Satz im Vorlesebaum in dem der
+            // ganzen Seite auf.
+            child: Semantics(
+              container: true,
+              liveRegion: true,
+              child: Text(_schreibFehlerText() ?? chatFehlerText()!,
+                  style: mono(size: 11.5, color: p.tintInk, height: 1.5)),
+            ),
+          ),
+      ];
+
+  /// Das Schreibfeld selbst, ohne Kasten. MIT EINEM SCHLUESSEL FUER DIE GANZE APP:
+  /// "/theme" kann es mitten im Satz in eine andere Oberflaeche stellen, und die
+  /// Tastatur haengt an ihm.
+  Widget _schreibFeld(String cid) => KeyedSubtree(
+        key: _feldSchluessel,
+        child: CallbackShortcuts(
+          // AM RECHNER schickt die blanke Eingabe, UMSCHALT+EINGABE
+          // MACHT EINE NEUE ZEILE. Bis 22.11.2026 war das Feld einzeilig:
+          // ein Zeilenumbruch liess sich nicht tippen, eingefuegte
+          // Umbrueche verschwanden, und Umschalt+Eingabe schickte ab
+          // (QA-Bericht vom 18.11.2026).
+          bindings: {
+            const SingleActivator(LogicalKeyboardKey.enter, shift: true):
+                _neueZeile,
+            const SingleActivator(LogicalKeyboardKey.numpadEnter, shift: true):
+                _neueZeile,
+            ..._befehlsTasten(),
+          },
+          // EIN EIGENER KNOTEN FUER DIE VORLESEHILFE. Ohne ihn ging das
+          // Feld im schmalen Browser in dem der ganzen Seite auf und lag
+          // damit ueber dem ganzen Chat (Zweiertest vom 22.12.2026).
+          child: Feldname(t('message'), TextField(
+          autofillHints: ausfuellen,
+          key: const ValueKey('schreibfeld'),
+          controller: draftCtl,
+          focusNode: _entwurfFokus,
+          minLines: 1,
+          maxLines: _feldZeilen,
+          // AM HANDY MACHT DIE EINGABETASTE EINE NEUE ZEILE, wie bei
+          // WhatsApp und Signal; gesendet wird mit dem Knopf. Bis
+          // 22.12.2026 schickte sie ab, und eine neue Zeile liess sich
+          // dort gar nicht tippen (t04, Fund 12).
+          keyboardType: mehrzeilig(amRechner: _amRechner),
+          // INKOGNITO-TASTATUR, wie bei Signal und Threema — hier immer:
+          // die Tastatur soll aus verschluesselten Unterhaltungen keine
+          // Woerter lernen und sie spaeter anderswo vorschlagen. Das
+          // Woerterbuch der Tastatur ist eine Kopie, die niemand
+          // verschluesselt.
+          enableIMEPersonalizedLearning: false,
+          // AUF DEM iPHONE BEGINNT EIN SATZ GROSS, wie in jeder App dort. Anderswo bleibt es,
+          // wie die Leute es kennen.
+          textCapitalization:
+              _aufIphone ? TextCapitalization.sentences : TextCapitalization.none,
+          onChanged: (text) {
+            _planeEntwurf();
+            // Der Hinweis zaehlt mit, bis es passt.
+            if (st.letzterFehler == 'zuLang') {
+              if (zuVieleZeichen(text) == 0) {
+                st.vergissFehler();
+              } else {
+                setState(() {});
+              }
+            }
+            if (_schreibMeldungen.contains(st.letzterFehler)) st.vergissFehler();
+            // Ein Befehl ist kein Tippen fuer die Gegenseite: wer
+            // "/timer" schreibt, schreibt niemandem.
+            st.eingabeGeaendert(cid, text.startsWith('/') ? '' : text);
+            // Neu zeichnen, solange ein Befehl dasteht — und EINMAL
+            // danach, damit die Leiste auch wieder verschwindet.
+            // "/" am Anfang oder ein "@" in einer Gruppe: die Leisten
+            // darueber haengen am Text.
+            _befehlStelle = null;
+            if (!text.startsWith('/')) _befehleZu = false;
+            final befehl = text.startsWith('/') ||
+                (text.contains('@') && st.gruppeZu(cid) != null);
+            if (befehl || _warBefehl) setState(() {});
+            _warBefehl = befehl;
+          },
+          style: mono(size: 14, color: p.ink),
+          cursorColor: p.accent,
+          cursorWidth: _apple == null ? 2 : 1.5,
+          textInputAction: _amRechner
+              ? eingabeAktion(TextInputAction.send)
+              : TextInputAction.newline,
+          // Leer mit Absicht: ohne sie gibt das Feld beim Abschicken den
+          // Fokus ab, und der naechste Satz ging ins Leere.
+          onEditingComplete: () {},
+          onSubmitted: (_) => send(),
+          decoration: _apple == null
+              ? InputDecoration.collapsed(
+                  hintText: t('message'),
+                  // Umgebrochen stand bei grosser Schrift "Nachrich / t" da.
+                  hintMaxLines: 1,
+                  hintStyle: mono(size: 14, color: p.dim))
+              : InputDecoration(
+                  isCollapsed: true,
+                  contentPadding: EdgeInsets.zero,
+                  filled: false,
+                  border: InputBorder.none,
+                  // Neben der Schreibmarke, nicht darunter.
+                  hint: Padding(
+                      padding: const EdgeInsets.only(left: 2),
+                      child: Text(t('message'), maxLines: 1, style: mono(size: 14, color: p.dim)))),
+          )),
+        ),
+      );
+
+  /// Das Infoblatt des Chats, bei einer Gruppe das der Gruppe.
+  void _zeigeInfos(String cid) {
+    if (Gruppe.istGruppenId(cid)) return gruppenBlatt(cid);
+    setState(() => sheet = true);
+    _ladePruefnummer(cid);
+  }
+
+  // ---- CHAT ----
+  /// In "Liquid Glass" baut ihn apple_chat.dart.
+  Widget chatScreen() {
+    emojiImBrowserLaden();
+    final cid = chat ?? c1;
     // Im Querformat mit offener Tastatur EINE Zeile statt drei, sonst fuellen
     // Kopf und Eingabezeile alles (Nachttest t12-9).
     final niedrig = _wenigHoehe;
-    return Column(children: [
+    // WIRD ES ENG, weicht zuerst "… geplante Nachrichten", dann der Kopf, zuletzt das Feld. Bis
+    // 25.12.2026 lag das Feld quer mit Antwort und grosser Schrift hinter der Tastatur.
+    final leisten = _chatLeisten(cid);
+    final raenge = [for (final l in leisten) _leistenRang(l)];
+    final zeile = (niedrig ? 9.0 : 23.0) +
+        MediaQuery.paddingOf(context).bottom +
+        math.max(Masse.eingabeHoehe, _zeilenhoehe(double.infinity));
+    return CustomMultiChildLayout(delegate: ChatSeite(), children: [
+      LayoutId(id: ChatTeil.kopf, child: GanzOderGar(child: Column(mainAxisSize: MainAxisSize.min, children: [
       Padding(
         // Die Tippflaechen der Knoepfe bringen links und rechts ihren Rand
         // selbst mit.
@@ -582,7 +821,7 @@ extension _Unterhaltung on _HomeState {
           // zeigt dort auf etwas, das schon sichtbar ist.
           if (!_zweiSpalten) ...[
             iconBtn('‹', () => go('chats')),
-            const SizedBox(width: 2),
+            if (_apple == null) const SizedBox(width: 2),
           ],
           Expanded(
             child: Semantics(container: true, button: !st.istNotizen(cid), child: GestureDetector(
@@ -591,9 +830,7 @@ extension _Unterhaltung on _HomeState {
               behavior: HitTestBehavior.opaque,
               // Die Notizen haben kein Gegenueber — keine Pruefnummer, kein
               // Kontakt zum Entfernen. Das Blatt waere leer oder falsch.
-              onTap: Gruppe.istGruppenId(cid)
-                  ? () => gruppenBlatt(cid)
-                  : st.istNotizen(cid) ? null : () { setState(() => sheet = true); _ladePruefnummer(cid); },
+              onTap: st.istNotizen(cid) ? null : () => _zeigeInfos(cid),
               child: Row(children: [
                 // Eine Gruppe hat hier dasselbe Zeichen wie in der Liste.
                 if (st.gruppeZu(cid) case final g?)
@@ -625,8 +862,8 @@ extension _Unterhaltung on _HomeState {
                     // In einer Gruppe steht zuerst, wie viele mitlesen. Bei
                     // den Notizen gibt es keine Details zum Antippen.
                     if (!niedrig) Text(st.tipptGerade(cid)
-                            ? t('typing').toUpperCase()
-                            : [
+                            ? gross(t('typing'))
+                            : gross([
                                 // Bei einer Gruppe ohne "verschluesselt": mit
                                 // der Zahl davor war "Details" abgeschnitten,
                                 // und dass man hier tippen kann, sagt nur das.
@@ -635,7 +872,7 @@ extension _Unterhaltung on _HomeState {
                                   t('encDetails').split(' · ').last,
                                 ] else
                                   t(st.istNotizen(cid) ? 'n_zeit.notizKopf' : 'encDetails'),
-                              ].join(' · ').toUpperCase(),
+                              ].join(' · ')),
                         maxLines: 1, overflow: TextOverflow.ellipsis,
                         style: mono(size: 10, color: st.tipptGerade(cid) ? p.accLight : p.dim, spacing: 1)),
                   ]),
@@ -661,78 +898,35 @@ extension _Unterhaltung on _HomeState {
                   ? 'barrierefreiheit_semantik.gruppenInfo'
                   : 'barrierefreiheit_semantik.chatInfo'),
               true,
-              Masse.trefferflaeche(
-            onTap: Gruppe.istGruppenId(cid)
-                ? () => gruppenBlatt(cid)
-                : () { setState(() => sheet = true); _ladePruefnummer(cid); },
+              _Bedienbar(key: const ValueKey('info-knopf'), imFenster: _imFenster, onTap: () => _zeigeInfos(cid), bau: (ueber, fokus) => Masse.trefferflaeche(
+            onTap: () => _zeigeInfos(cid),
             child: ExcludeSemantics(child: Container(
               width: 30, height: 30, alignment: Alignment.center,
-              decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), border: Border.all(color: p.line)),
+              decoration: _deko(
+                  color: fokus ? p.wash : null,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: ueber || fokus ? p.accHover : p.line)),
               child: Text('i',
                   textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.4),
                   style: TextStyle(color: p.accLight, fontSize: 12)),
             )),
-          )),
+          ))),
         ]),
       ),
       Container(height: 1, color: p.lineSoft),
-      angeheftetLeiste(cid),
-      Expanded(
-        child: verlaufsFlaeche(
-            cid,
-            list,
-            Center(child: Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(hints.join(' · '), textAlign: TextAlign.center, style: mono(size: 10.5, color: p.dim, height: 1.5))))),
-      ),
-      // WAS NICHT RAUSGING, MUSS DASTEHEN. "zuLang" wurde bisher gesetzt und
-      // nirgends gezeigt: die Nachricht verschwand aus dem Eingabefeld und kam
-      // nie an, ohne dass irgendwo etwas stand.
-      befehlsLeiste(),
-      erwaehnungsLeiste(),
-      // Aus einer anderen App geteilte Bilder, die auf "Senden" warten
-      // (home/teilen.dart).
-      geteilteLeiste(cid),
-      // Was noch nicht hinaus ist (home/anhang_mehr.dart).
-      offeneVersandKarten(cid),
-      geplantLeiste(cid),
-      keineVerbindungZeile(cid),
-      // Gehoert zum Feld: ein Klick auf das Kreuz nimmt ihm nicht den Fokus.
-      TextFieldTapRegion(child: eingabeBezug()),
-      // DIE GEGENSTELLE HAT NUR EINE APP VOR 2.0.0. Ruhig, nicht als Fehler:
-      // hier ist nichts schiefgegangen, und nichts geht verloren — die
-      // Nachrichten warten im Nachversand. Ohne diesen Kasten standen sie
-      // stumm auf "wird gesendet", und niemand erfuhr, warum.
-      if (Gruppe.istGruppenId(cid)) wartendeHinweis(cid),
-      if (st.brauchtNeuereApp(cid))
-        Padding(
-          key: const ValueKey('hinweis-neuere-app'),
-          padding: const EdgeInsets.fromLTRB(17, 0, 17, 8),
-          child: _hinweisKasten(t('peerNeedsUpdate'), warnend: false),
-        ),
-      // ZWEI FASSUNGEN DERSELBEN GERAETELISTE (docs/GERAETEABMELDUNG.md
-      // §12.3 Regel 5). Warnend: das erzeugt kein ehrlicher Server.
-      if (st.geraetelisteWiderspruch(cid))
-        Padding(
-          key: const ValueKey('hinweis-geraeteliste-widerspruch'),
-          padding: const EdgeInsets.fromLTRB(17, 0, 17, 8),
-          child: _hinweisKasten(t('geraetelisteWiderspruch')),
-        ),
-      if (chatFehlerText() != null)
-        Container(
-          // MIT SCHLUESSEL. Ohne ihn hielt Flutter die Eingabezeile darunter
-          // fuer diesen Kasten, sobald er verschwand, und baute das Feld neu:
-          // der erste Buchstabe nach einer Meldung nahm den Fokus weg, und der
-          // Rest des Satzes ging ins Leere.
-          key: const ValueKey('chat-fehler'),
-          width: double.infinity,
-          margin: const EdgeInsets.fromLTRB(17, 0, 17, 8),
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-              color: p.tint,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: p.tintLine)),
-          child: Text(_schreibFehlerText() ?? chatFehlerText()!,
-              style: mono(size: 11.5, color: p.tintInk, height: 1.5)),
-        ),
+      ]))),
+      LayoutId(id: ChatTeil.angeheftet, child: GanzOderGar(child: angeheftetLeiste(cid))),
+      LayoutId(id: ChatTeil.verlauf, child: verlaufsFlaeche(cid, st.verlaufVon(cid), _chatHinweise(cid))),
+      LayoutId(id: ChatTeil.fuss, child: LeistenSaeule(zeile: zeile, rang: raenge, children: [
+      for (final (i, leiste) in leisten.indexed)
+        // DERSELBE SCHLUESSEL, ABER EINGEPACKT: der blanke stuende sonst zweimal im Baum.
+        KeyedSubtree(
+            key: ValueKey(('leiste', leiste.key ?? i)),
+            child: niedrig && leiste.key == const ValueKey('geplant')
+                ? const SizedBox.shrink()
+                : raenge[i] <= 0 && leiste is! SizedBox
+                    ? SingleChildScrollView(primary: false, child: leiste)
+                    : GanzOderGar(child: leiste)),
       if (Gruppe.istGruppenId(cid) && !(st.gruppeZu(cid)?.aktiv ?? false))
         nichtMehrDabei(cid)
       else if (st.istBlockiert(cid))
@@ -745,7 +939,7 @@ extension _Unterhaltung on _HomeState {
         // der Fokus weg (t04, 22.12.2026).
         key: const ValueKey('eingabezeile'),
         padding: EdgeInsets.fromLTRB(Masse.block, niedrig ? 4 : 10, Masse.block, niedrig ? 4 : 12),
-        decoration: BoxDecoration(border: Border(top: BorderSide(color: p.lineSoft))),
+        decoration: _deko(border: Border(top: BorderSide(color: p.lineSoft))),
         // DER ABSTAND GEHOERT NACH INNEN, nicht um das Container herum: so
         // laeuft die Trennlinie und der Hintergrund bis an den Rand durch, und
         // nur der Inhalt bleibt ueber der Systemleiste. Genauso macht es die
@@ -771,7 +965,8 @@ extension _Unterhaltung on _HomeState {
           //
           // Fuer die Vorlesefunktion hiess er nur "plus"; jetzt sagt er, was
           // hinter ihm liegt.
-          _knopfAnsage(t('barrierefreiheit_semantik.mehrAnhaengen'), true, Masse.trefferflaeche(
+          _knopfAnsage(t('barrierefreiheit_semantik.mehrAnhaengen'), true, _Bedienbar(key: const ValueKey('plus-knopf'),
+              imFenster: _imFenster, onTap: () => plusMenue(cid), bau: (ueber, fokus) => Masse.trefferflaeche(
             // DATEI ODER UMFRAGE. Ein Menue statt zweier Knoepfe: die
             // Eingabezeile ist am Telefon schon voll.
             onTap: () => plusMenue(cid),
@@ -779,10 +974,10 @@ extension _Unterhaltung on _HomeState {
             // ihr und damit hoeher als Feld und Senden (siehe Masse).
             child: ExcludeSemantics(child: Container(
               width: Masse.eingabeHoehe, height: Masse.eingabeHoehe, alignment: Alignment.center,
-              decoration: BoxDecoration(
+              decoration: _deko(
                   color: p.surf2,
                   borderRadius: BorderRadius.circular(Masse.eingabeRund),
-                  border: Border.all(color: p.line)),
+                  border: Border.all(color: ueber || fokus ? p.accHover : p.line)),
               child: Text('+',
                   style: TextStyle(
                       color: p.muted,
@@ -790,7 +985,7 @@ extension _Unterhaltung on _HomeState {
                       fontWeight: FontWeight.w300,
                       height: 1)),
             )),
-          )),
+          ))),
           const SizedBox(width: Masse.nah),
           Expanded(
             child: Container(
@@ -798,82 +993,9 @@ extension _Unterhaltung on _HomeState {
               // der Mitte, und das Feld fluchtet mit den Knoepfen daneben.
               constraints: const BoxConstraints(minHeight: Masse.eingabeHoehe),
               alignment: Alignment.centerLeft,
-              decoration: BoxDecoration(color: p.surf2, borderRadius: BorderRadius.circular(Masse.eingabeRund), border: Border.all(color: p.line)),
+              decoration: _deko(color: p.surf2, borderRadius: BorderRadius.circular(Masse.eingabeRund), border: Border.all(color: p.line)),
               padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: CallbackShortcuts(
-                // AM RECHNER schickt die blanke Eingabe, UMSCHALT+EINGABE
-                // MACHT EINE NEUE ZEILE. Bis 22.11.2026 war das Feld einzeilig:
-                // ein Zeilenumbruch liess sich nicht tippen, eingefuegte
-                // Umbrueche verschwanden, und Umschalt+Eingabe schickte ab
-                // (QA-Bericht vom 18.11.2026).
-                bindings: {
-                  const SingleActivator(LogicalKeyboardKey.enter, shift: true):
-                      _neueZeile,
-                  const SingleActivator(LogicalKeyboardKey.numpadEnter, shift: true):
-                      _neueZeile,
-                  ..._befehlsTasten(),
-                },
-                // EIN EIGENER KNOTEN FUER DIE VORLESEHILFE. Ohne ihn ging das
-                // Feld im schmalen Browser in dem der ganzen Seite auf und lag
-                // damit ueber dem ganzen Chat (Zweiertest vom 22.12.2026).
-                child: Semantics(container: true, child: TextField(
-                key: const ValueKey('schreibfeld'),
-                controller: draftCtl,
-                focusNode: _entwurfFokus,
-                minLines: 1,
-                maxLines: _feldZeilen,
-                // AM HANDY MACHT DIE EINGABETASTE EINE NEUE ZEILE, wie bei
-                // WhatsApp und Signal; gesendet wird mit dem Knopf. Bis
-                // 22.12.2026 schickte sie ab, und eine neue Zeile liess sich
-                // dort gar nicht tippen (t04, Fund 12).
-                keyboardType: _amRechner ? TextInputType.text : TextInputType.multiline,
-                // INKOGNITO-TASTATUR, wie bei Signal und Threema — hier immer:
-                // die Tastatur soll aus verschluesselten Unterhaltungen keine
-                // Woerter lernen und sie spaeter anderswo vorschlagen. Das
-                // Woerterbuch der Tastatur ist eine Kopie, die niemand
-                // verschluesselt.
-                enableIMEPersonalizedLearning: false,
-                onChanged: (text) {
-                  _planeEntwurf();
-                  // Der Hinweis zaehlt mit, bis es passt.
-                  if (st.letzterFehler == 'zuLang') {
-                    if (zuVieleZeichen(text) == 0) {
-                      st.vergissFehler();
-                    } else {
-                      setState(() {});
-                    }
-                  }
-                  if (_schreibMeldungen.contains(st.letzterFehler)) st.vergissFehler();
-                  // Ein Befehl ist kein Tippen fuer die Gegenseite: wer
-                  // "/timer" schreibt, schreibt niemandem.
-                  st.eingabeGeaendert(cid, text.startsWith('/') ? '' : text);
-                  // Neu zeichnen, solange ein Befehl dasteht — und EINMAL
-                  // danach, damit die Leiste auch wieder verschwindet.
-                  // "/" am Anfang oder ein "@" in einer Gruppe: die Leisten
-                  // darueber haengen am Text.
-                  _befehlStelle = null;
-                  if (!text.startsWith('/')) _befehleZu = false;
-                  final befehl = text.startsWith('/') ||
-                      (text.contains('@') && st.gruppeZu(cid) != null);
-                  if (befehl || _warBefehl) setState(() {});
-                  _warBefehl = befehl;
-                },
-                style: mono(size: 14, color: p.ink),
-                cursorColor: p.accent,
-                textInputAction: _amRechner
-                    ? eingabeAktion(TextInputAction.send)
-                    : TextInputAction.newline,
-                // Leer mit Absicht: ohne sie gibt das Feld beim Abschicken den
-                // Fokus ab, und der naechste Satz ging ins Leere.
-                onEditingComplete: () {},
-                onSubmitted: (_) => send(),
-                decoration: InputDecoration.collapsed(
-                    hintText: t('message'),
-                    // Umgebrochen stand bei grosser Schrift "Nachrich / t" da.
-                    hintMaxLines: 1,
-                    hintStyle: mono(size: 14, color: p.dim)),
-              )),
-              ),
+              child: _schreibFeld(cid),
             ),
           ),
           const SizedBox(width: Masse.nah),
@@ -883,6 +1005,7 @@ extension _Unterhaltung on _HomeState {
           ]))),
         ),
       ),
+      ])),
     ]);
   }
 
@@ -918,6 +1041,7 @@ extension _Unterhaltung on _HomeState {
     if (f == 'phraseUngueltig') return t('phraseInvalid');
     if (f == 'adresseUngueltig') return t('badAddress');
     if (f == 'eigeneId') return t('n_einstieg.eigeneId');
+    if (f == 'anfrageGingNicht') return t('n_einstieg.anfrageGingNicht');
     if (f == 'pushFremd') return t('pushForeign');
     // Steht dort, wo die Sicherung gewaehlt wurde (Einstellungen, Karte in der
     // Chatliste). Hier stand der Satz sonst in JEDEM Chat ueber der Eingabe.

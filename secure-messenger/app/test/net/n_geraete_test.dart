@@ -493,6 +493,30 @@ void main() {
           isTrue);
     });
 
+    test('NACH "ABBRECHEN" WARTET DAS NEUE GERAET NICHT WIEDER, auch nicht nach einem '
+        'Neustart, und ein neuer Code geht', () async {
+      await aufbau();
+      laptop = await bobsGeraet('bob-laptop');
+      await laptop.core.connect();
+      // Ein echter Code, aber nicht der des Handys.
+      await laptop.core.trittBei(Beitrittscode.zeige(Beitrittscode.neu()));
+      expect(laptop.core.geraeteStand, ListenStand.wartetAufBestaetigung);
+      laptop.core.brichBeitrittAb();
+      for (var i = 0; i < 2; i++) {
+        await laptop.neustart();
+        await laptop.core.connect();
+        await Future<void>.delayed(const Duration(seconds: 2));
+        expect(laptop.core.geraeteStand, ListenStand.beitrittNoetig,
+            reason: 'der Kreisel drehte sich wieder, das Eingabefeld war weg');
+      }
+      final code = await handy.core.starteHinzufuegen();
+      await laptop.core.trittBei(code);
+      expect(
+          await Nutzer.warteBis(
+              () => laptop.core.geraeteStand == ListenStand.mitglied),
+          isTrue);
+    });
+
     test('aufgenommen, waehrend das neue Geraet zu war: die Kontakte kommen '
         'mit', () async {
       await aufbau();
@@ -575,6 +599,52 @@ void main() {
       await handy.core.starteHinzufuegen();
       expect(handy.core.falscheCodes, 0, reason: 'neuer Code, neue Zaehlung');
       handy.core.beendeHinzufuegen();
+    });
+
+    test('DAS FENSTER MIT DEM CODE IST ZU: das neue Geraet erfaehrt es gleich, ein '
+        'drittes fragt nicht nach, und ein neuer Code geht', () async {
+      await aufbau();
+      final tablet = await bobsGeraet('bob-tablet');
+      await tablet.core.trittBei(await handy.core.starteHinzufuegen());
+      expect(
+          await Nutzer.warteBis(
+              () => tablet.core.geraeteStand == ListenStand.mitglied),
+          isTrue);
+      laptop = await bobsGeraet('bob-laptop');
+      expect(await Nutzer.warteBis(() => tablet.core.neuesGeraetDa), isTrue);
+      tablet.core.vergissNeuesGeraet();
+
+      final code = await handy.core.starteHinzufuegen();
+      // Das Tablet zeigt gerade selbst einen Code; die Absage ist dort kein Versuch.
+      await tablet.core.starteHinzufuegen();
+      handy.core.beendeHinzufuegen();
+      final uhr = Stopwatch()..start();
+      await laptop.core.trittBei(code);
+      expect(
+          await Nutzer.warteBis(
+              () => laptop.core.geraeteStand == ListenStand.beitrittNoetig),
+          isTrue,
+          reason: 'es wartete auf eine Antwort, die nicht kommen konnte');
+      expect(uhr.elapsed, lessThan(const Duration(seconds: 10)));
+      expect(laptop.core.beitrittscodeIstZu, isTrue);
+      await Future<void>.delayed(const Duration(seconds: 3));
+      expect(tablet.core.falscheCodes, lessThanOrEqualTo(1),
+          reason: 'hoechstens der Versuch des Laptops, nicht die Absage');
+      tablet.core.beendeHinzufuegen();
+      expect(tablet.core.neuesGeraetDa, isFalse);
+
+      // Ein falscher Code bleibt ohne Antwort.
+      await laptop.core.trittBei(Beitrittscode.zeige(Beitrittscode.neu()));
+      expect(laptop.core.beitrittscodeIstZu, isFalse);
+      await Future<void>.delayed(const Duration(seconds: 6));
+      expect(laptop.core.geraeteStand, ListenStand.wartetAufBestaetigung);
+      laptop.core.brichBeitrittAb();
+
+      await laptop.core.trittBei(await handy.core.starteHinzufuegen());
+      expect(
+          await Nutzer.warteBis(
+              () => laptop.core.geraeteStand == ListenStand.mitglied),
+          isTrue);
     });
 
     test('gibt jemand anderswo die zwoelf Woerter ein, fragt das alte Geraet',

@@ -8,8 +8,10 @@
 // ausloest: eine neue Verbindung nach dem Senden.
 
 import 'package:bitdm/core/browser/im_browser.dart';
+import 'package:bitdm/oberflaeche/eingabetaste.dart';
 import 'package:bitdm/oberflaeche/geheim_feld.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/n_dialoge_hilfe.dart';
@@ -57,6 +59,38 @@ void main() {
         reason: 'nach dem Senden wurde das Feld ab- und wieder angemeldet; mit '
             'Vorlesehilfe verliert der Browser dabei die Schreibmarke');
     // Die Wecker des Entwurfskerns (Haken, Antwort) ablaufen lassen.
+    await warte(tester, 2400);
+  }, plattform: TargetPlatform.linux);
+
+  // Funktionstest vom 25.12.2026, B-009: aus "text" macht der Browser ein <input>,
+  // und das kennt keine Umbrueche. Im echten Browser prueft das
+  // tools/web_zwei_browser.py.
+  aufPlattform('MEHRERE ZEILEN: im Browser ein mehrzeiliges Feld, sonst nicht',
+      (tester) async {
+    for (final browser in [true, false]) {
+      imBrowserFuerTests = browser;
+      expect(mehrzeilig(amRechner: true),
+          browser ? TextInputType.multiline : TextInputType.text);
+      expect(mehrzeilig(amRechner: false), TextInputType.multiline);
+    }
+    imBrowserFuerTests = true;
+    final st = await starteApp(tester);
+    await oeffneDemoChat(tester);
+    await tester.showKeyboard(schreibzeile);
+    await warte(tester);
+    final an = tester.testTextInput.log
+        .lastWhere((c) => c.method == 'TextInput.setClient')
+        .arguments as List;
+    expect(((an[1] as Map)['inputType'] as Map)['name'], 'TextInputType.multiline');
+    tester.testTextInput.enterText('Oben');
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    expect(tester.widget<TextField>(schreibzeile).controller!.text, 'Oben\n');
+    tester.testTextInput.enterText('Oben\nUnten');
+    await eingabetaste(tester);
+    expect(st.verlaufVon(st.offeneUnterhaltung!).where((m) => m.isMine).last.text,
+        'Oben\nUnten');
     await warte(tester, 2400);
   }, plattform: TargetPlatform.linux);
 

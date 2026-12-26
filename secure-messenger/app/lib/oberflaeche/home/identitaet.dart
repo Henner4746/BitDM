@@ -15,6 +15,14 @@ part of '../home.dart';
 const Duration ablageFrist = Duration(seconds: 30);
 
 extension _Identitaet on _HomeState {
+  /// Nimmt das Fenster von [ctx] sofort weg, ohne Ausblenden: beim Zurueckkommen
+  /// waeren die Woerter sonst noch einen Augenblick zu sehen.
+  void _nimmFensterWeg(BuildContext ctx) {
+    if (!ctx.mounted) return;
+    final seite = ModalRoute.of(ctx);
+    if (seite != null && seite.isActive) Navigator.of(ctx).removeRoute(seite);
+  }
+
   /// Legt eine echte Identitaet an und zeigt danach die zwoelf Woerter.
   ///
   /// Der Entwurf sprang von hier direkt zu den Anmeldeverfahren. Das ging
@@ -37,7 +45,7 @@ extension _Identitaet on _HomeState {
       screen = 'creating';
       _anlegenGescheitert = false;
       wiped = false;
-      woerterKopiert = 0;
+      woerterKopiert = null;
       _probe = null;
       _probeFalsch = const [];
       _probeGeschafft = false;
@@ -95,37 +103,41 @@ extension _Identitaet on _HomeState {
     await st.geheimnisSichtbar(true);
     // Ob in DIESEM Dialog schon kopiert wurde — fuer den Hinweis darunter.
     // Lokal und nicht im _HomeState: jedes Oeffnen faengt ohne an.
-    var kopiert = 0;
+    DateTime? kopiert;
     try {
       if (!mounted) return;
       await showDialog<void>(
         context: context,
         builder: (ctx) => StatefulBuilder(
-          builder: (ctx, neu) => AlertDialog(
-            key: const ValueKey('woerter-dialog'),
-            backgroundColor: p.surf,
-            title: Text(t('phraseTitle'), style: doto(size: 17, color: p.ink)),
-            content: SizedBox(
-              width: 340,
-              child: SingleChildScrollView(
-                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(t('phraseShowWarn'), style: mono(size: 11.5, color: p.tintInk, height: 1.5)),
-                  const SizedBox(height: 12),
-                  _woerterListe(woerter, imDialog: true),
-                  const SizedBox(height: 12),
-                  ..._woerterKopierknopf(woerter, kopiert, () {
-                    if (ctx.mounted) neu(() => kopiert++);
-                  }),
-                ]),
+          builder: (ctx, neu) {
+            _woerterZu = () => _nimmFensterWeg(ctx);
+            return Rueckfrage(
+              key: const ValueKey('woerter-dialog'),
+              backgroundColor: p.surf,
+              title: Text(t('phraseTitle'), style: doto(size: 17, color: p.ink)),
+              content: SizedBox(
+                width: 340,
+                child: SingleChildScrollView(
+                  child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(t('phraseShowWarn'), style: mono(size: 11.5, color: p.tintInk, height: 1.5)),
+                    const SizedBox(height: 12),
+                    _woerterListe(woerter, imDialog: true),
+                    const SizedBox(height: 12),
+                    ..._woerterKopierknopf(woerter, kopiert, () {
+                      if (ctx.mounted) neu(() => kopiert = Home.jetzt());
+                    }),
+                  ]),
+                ),
               ),
-            ),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('close'))),
-            ],
-          ),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('close'))),
+              ],
+            );
+          },
         ),
       );
     } finally {
+      _woerterZu = null;
       await st.geheimnisSichtbar(false);
     }
   }
@@ -143,11 +155,11 @@ extension _Identitaet on _HomeState {
           child: Row(children: [
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(t('phraseShow'), style: TextStyle(fontSize: 13.5, color: p.ink)),
+                Text(t('phraseShow'), style: _zeilenTitel),
                 Text(t('phraseShowSub'), style: mono(size: 11, color: p.dim)),
               ]),
             ),
-            ExcludeSemantics(child: Text('›', style: TextStyle(fontSize: 18, color: p.dim))),
+            _weiterPfeil,
           ]),
         ),
       );
@@ -160,7 +172,7 @@ extension _Identitaet on _HomeState {
   /// sehen sich darin aehnlich (Nachttest t12-5). Doto bleibt den
   /// Ueberschriften.
   TextStyle _abschreibStil({double size = 17, Color? color, double spacing = 0.4}) =>
-      mono(size: size, weight: FontWeight.w500, color: color ?? p.ink, spacing: spacing);
+      _alsKennung(mono(size: size, weight: FontWeight.w500, color: color ?? p.ink, spacing: spacing));
 
   /// Die zwoelf Woerter mit ihren Nummern — auf 'phrase' und in den Dialogen.
   ///
@@ -178,7 +190,7 @@ extension _Identitaet on _HomeState {
       woerter.length,
       (i) => Container(
         padding: EdgeInsets.symmetric(horizontal: rand, vertical: imDialog ? 7 : 9),
-        decoration: BoxDecoration(color: p.surf2, borderRadius: BorderRadius.circular(4)),
+        decoration: _deko(color: p.surf2, borderRadius: BorderRadius.circular(4)),
         child: Row(children: [
           SizedBox(width: nummer, child: Text('${i + 1}', style: nummerStil)),
           Expanded(child: Text(woerter[i], style: wortStil)),
@@ -216,12 +228,16 @@ extension _Identitaet on _HomeState {
   /// geschehen ist. Nur wo die Ablage nicht sicher geleert wird (im Browser),
   /// bleibt er stehen, denn dort gilt er weiter.
   ///
-  /// [kopiert] zaehlt mit: jedes Kopieren beginnt die Frist von vorn.
+  /// [kopiert]: wann zuletzt. Jedes Kopieren beginnt die Frist von vorn, ein
+  /// neues Bild derselben Woerter nicht.
   ///
   /// NICHT HERVORGEHOBEN (accent: false): der Hauptweg bleibt Papier, und auf
   /// 'phrase' ist der Hauptknopf "Habe ich notiert".
   List<Widget> _woerterKopierknopf(
-      List<String> woerter, int kopiert, VoidCallback danach) {
+      List<String> woerter, DateTime? kopiert, VoidCallback danach) {
+    final rest = kopiert == null || !GeheimeAblage.leertSicher
+        ? null
+        : GeheimeAblage.frist - Home.jetzt().difference(kopiert);
     return [
       KeyedSubtree(
         key: const ValueKey('woerter-kopieren'),
@@ -245,17 +261,17 @@ extension _Identitaet on _HomeState {
           weight: FontWeight.w400,
         )),
       ),
-      if (kopiert > 0)
+      if (kopiert != null && (rest == null || rest > Duration.zero))
         _Fluechtig(
           key: ValueKey('kopiert-$kopiert'),
-          dauer: GeheimeAblage.leertSicher ? GeheimeAblage.frist : null,
+          dauer: rest,
           child: Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Semantics(
               liveRegion: true,
               child: Text(
                 t(GeheimeAblage.leertSicher ? 'copiedWords' : 'copiedWordsWeb')
-                    .replaceFirst('{s}', '${GeheimeAblage.frist.inSeconds}'),
+                    .replaceFirst('{s}', '${((rest?.inMilliseconds ?? 0) / 1000).ceil()}'),
                 key: const ValueKey('woerter-kopiert'),
                 style: mono(size: 11, color: p.tintInk, height: 1.5),
               ),
@@ -290,12 +306,12 @@ extension _Identitaet on _HomeState {
   }
 
   /// "Freund einladen": das Blatt mit QR-Code, Link und Bild
-  /// (einladen_blatt.dart). Auf Android steht Mail im Teilen-Dialog, sonst
+  /// (einladen_blatt.dart). Auf Android und dem iPhone steht Mail im Teilen-Dialog, sonst
   /// bekommt das Blatt einen Knopf dafuer.
   Future<void> freundEinladen() async {
     if (st.meineAdresse.isEmpty) return;
     final eingeladen = await zeigeEinladenBlatt(context, st,
-        perMail: _nurAufAndroid ? null : freundPerMail);
+        perMail: _teilenDialogDa ? null : freundPerMail);
     // Erst wenn das Blatt zu ist: wer eingeladen hat, wartet auf eine Antwort.
     // Wer es nur angesehen hat, nicht (Nachttest r10, 22.12.2026).
     if (eingeladen && mounted) await _frageHinweise('Einladung');
@@ -319,7 +335,8 @@ extension _Identitaet on _HomeState {
   // ---- ONBOARD ----
   Widget onboardScreen() {
     // Im Browser steht anderes im Vordergrund (home/browser_start.dart).
-    if (imBrowser) return _browserStart();
+    if (imBrowser) return _apple == null ? _browserStart() : _glasBrowserStart();
+    if (_apple != null) return _appleWillkommen();
     return LayoutBuilder(builder: (ctx, con) {
       // IM FENSTER OBEN ANSCHLAGEN. Der Inhalt ist etwa 700 px hoch; in dem
       // 984x1040 grossen Fenster vom 30.07.2026 blieben durch die Zentrierung
@@ -366,7 +383,7 @@ extension _Identitaet on _HomeState {
                 children: [
                   Container(
                     width: 46, height: 46, alignment: Alignment.center,
-                    decoration: BoxDecoration(color: p.tint, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.tintLine)),
+                    decoration: _deko(color: p.tint, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.tintLine)),
                     child: Text('B', style: doto(size: 22, weight: FontWeight.w900, color: p.accLight)),
                   ),
                   const SizedBox(height: 16),
@@ -400,7 +417,7 @@ extension _Identitaet on _HomeState {
                     const SizedBox(height: 12),
                     Container(
                       padding: const EdgeInsets.all(11),
-                      decoration: BoxDecoration(color: p.tint, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.tintLine)),
+                      decoration: _deko(color: p.tint, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.tintLine)),
                       child: Text(t('wiped'), style: mono(size: 12, color: p.tintInk)),
                     ),
                   ],
@@ -458,7 +475,7 @@ extension _Identitaet on _HomeState {
           Expanded(child: _ScrollMitLeiste(farbe: p.dim, child: inhalt)),
           Container(
             key: const ValueKey('start-fuss'),
-            decoration: BoxDecoration(border: Border(top: BorderSide(color: p.lineSoft))),
+            decoration: _deko(border: Border(top: BorderSide(color: p.lineSoft))),
             padding: const EdgeInsets.fromLTRB(22, 12, 22, 8),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               erstellen,
@@ -548,7 +565,7 @@ extension _Identitaet on _HomeState {
           child: Masse.trefferflaeche(
             onTap: hin,
             child: Text(
-              text.toUpperCase(),
+              gross(text),
               style: mono(
                 size: 11,
                 weight: FontWeight.w600,
@@ -584,29 +601,30 @@ extension _Identitaet on _HomeState {
   /// EIN EIGENER BLOCK und nicht in [settingsScreen] ausgeschrieben, damit
   /// weitere Zeilen (Nutzungsregeln, Lizenzen) hier dazukommen und nicht als
   /// zweiter Abschnitt gleichen Namens.
-  Widget ueberBitdmBlock() => Column(
+  Widget ueberBitdmBlock() => _ausserhalb(Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          label6(t('einstieg.ueberTitel')),
+        children: _gruppiert([
           KeyedSubtree(
             key: const ValueKey('ueber-bitdm'),
             child: settingCard(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('BitDM · ${t('einstieg.fassung').replaceFirst('{v}', appFassung)}',
-                    style: TextStyle(fontSize: 13.5, color: p.ink)),
+                    style: _zeilenTitel),
                 _textVerweis(t('einstieg.mehrErfahren'), _oeffneWebseite,
                     key: const ValueKey('ueber-mehr')),
               ]),
             ),
           ),
+          const SizedBox(height: 3),
           // NUTZUNGSREGELN UND DATENSCHUTZ: liegen auf der Webseite. Tippen
           // öffnet sie im Browser, sonst geht nichts ins Netz.
           _webseitenZeile('nutzungsregeln-zeile', t('nutzungsregeln.zeile'),
               t('nutzungsregeln.zeileSub'), nutzungsregelnUrl),
+          const SizedBox(height: 3),
           _webseitenZeile('datenschutz-zeile', t('n_rest.datenschutz'),
               t('n_rest.datenschutzSub'), datenschutzUrl),
-        ],
-      );
+        ]),
+      ));
 
   Widget _webseitenZeile(String schluessel, String titel, String sub, String url) =>
       KeyedSubtree(
@@ -616,11 +634,11 @@ extension _Identitaet on _HomeState {
           child: Row(children: [
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(titel, style: TextStyle(fontSize: 13.5, color: p.ink)),
+                Text(titel, style: _zeilenTitel),
                 Text(sub, style: mono(size: 11, color: p.dim, height: 1.4)),
               ]),
             ),
-            ExcludeSemantics(child: Text('›', style: TextStyle(fontSize: 18, color: p.dim))),
+            _weiterPfeil,
           ]),
         ),
       );
@@ -653,7 +671,13 @@ extension _Identitaet on _HomeState {
             ),
             const SizedBox(height: 16),
           ],
-          Text(t(_loescht ? 'n_notfall.loescht' : 'creating').toUpperCase(),
+          Text(
+              gross(t(_loescht
+                  ? 'n_notfall.loescht'
+                  : _richtetEin
+                      ? 'n_update.richtetEin'
+                      : 'creating')),
+              textAlign: TextAlign.center,
               style: mono(size: 12, color: p.dim, spacing: 1.8)),
         ]),
       );
@@ -675,18 +699,20 @@ extension _Identitaet on _HomeState {
   // 'phrase' — damit gelten Screenshot-Schutz (build in home.dart) und das
   // gesperrte Zurueck (navigation.dart) fuer alle drei, ohne zweite Regel.
   Widget phraseScreen() {
+    final hand = _apple != null && appleHand;
     final probe = _probe;
-    if (probe != null) return _probeScreen(probe);
-    if (_probeGeschafft) return _probeGeschafftScreen();
+    if (probe != null) return hand ? _handProbe(probe) : _probeScreen(probe);
+    if (_probeGeschafft) return hand ? _handProbeGut() : _probeGeschafftScreen();
 
     final woerter = st.frischePhrase ?? const <String>[];
+    if (hand) return _handWoerter(woerter);
 
     final Widget knopf = _knopfBreite(outlineBtn(
         t('phraseDone'), _woerterNotiert,
         padding: const EdgeInsets.all(13)));
 
     final Widget inhalt = Padding(
-      padding: const EdgeInsets.fromLTRB(22, 17, 22, 22),
+      padding: EdgeInsets.fromLTRB(22, 17, 22, _imFenster ? 2 : 22),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         h2(t('phraseTitle')),
         // DIE KONTROLLE GING DANEBEN: zurueck bei der Liste, und ganz oben
@@ -707,7 +733,7 @@ extension _Identitaet on _HomeState {
         _woerterListe(woerter),
         const SizedBox(height: 12),
         ..._woerterKopierknopf(woerter, woerterKopiert, () {
-          setState(() => woerterKopiert++);
+          setState(() => woerterKopiert = Home.jetzt());
         }),
         const SizedBox(height: 12),
         Text(t('phraseSub'),
@@ -715,17 +741,13 @@ extension _Identitaet on _HomeState {
         const SizedBox(height: 12),
         Container(
           padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
+          decoration: _deko(
             color: p.tint,
             borderRadius: BorderRadius.circular(8),
             border: Border.all(color: p.tintLine),
           ),
           child: Text(t('phraseWarn'), style: mono(size: 11.5, color: p.tintInk, height: 1.5)),
         ),
-        // IM FENSTER STEHT DER KNOPF BEI DEN WOERTERN, nicht am unteren
-        // Fensterrand: dort klebte er weit weg von dem, worauf er sich
-        // bezieht. Der ganze Bildschirm scrollt (wie 'restore' und 'test').
-        if (_imFenster) ...[const SizedBox(height: 12), knopf],
       ]),
     );
 
@@ -733,9 +755,23 @@ extension _Identitaet on _HomeState {
     // beide fuer dasselbe Rollfeld und behielt die Stelle: im niedrigen
     // Fenster kam man nach einer falschen Antwort unten heraus, und welche
     // Nummer nicht stimmte, stand ueber dem Bild.
+    //
+    // IM FENSTER STEHT DER KNOPF BEI DEN WOERTERN, nicht am unteren
+    // Fensterrand: dort klebte er weit weg von dem, worauf er sich bezieht.
+    // PASST NICHT ALLES HINEIN, bleibt er unten stehen, und nur der Text
+    // darueber rollt. Bis 25.12.2026 rollte er mit: im Fenster ab Werk (1280 x
+    // 720) war er nicht zu sehen, und nichts sagte, dass noch etwas kommt.
     if (_imFenster) {
-      return SingleChildScrollView(
-          key: const ValueKey('woerter-lauf'), child: inhalt);
+      return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Flexible(
+              child: _ScrollMitLeiste(
+                  key: const ValueKey('woerter-lauf'), farbe: p.dim, child: inhalt),
+            ),
+            Padding(padding: const EdgeInsets.fromLTRB(22, 10, 22, 22), child: knopf),
+          ]);
     }
     // AUF DEM TELEFON SCROLLT ALLES, UND DER KNOPF STEHT FEST DARUNTER.
     //
@@ -748,7 +784,7 @@ extension _Identitaet on _HomeState {
       Expanded(child: _ScrollMitLeiste(farbe: p.dim, child: inhalt)),
       Container(
         key: const ValueKey('woerter-fuss'),
-        decoration: BoxDecoration(border: Border(top: BorderSide(color: p.lineSoft))),
+        decoration: _deko(border: Border(top: BorderSide(color: p.lineSoft))),
         padding: const EdgeInsets.fromLTRB(22, 10, 22, 14),
         child: knopf,
       ),
@@ -783,6 +819,7 @@ extension _Identitaet on _HomeState {
       _probe = WoerterProbe.neu(woerter);
       _probeFalsch = const [];
       _probeGeschafft = false;
+      _woerterMehr = false;
     });
   }
 
@@ -858,9 +895,7 @@ extension _Identitaet on _HomeState {
       for (var k = 0; k < probe.stellen.length; k++) ...[
         if (k > 0) const SizedBox(height: 14),
         Text(
-          t('einstieg.probeWort')
-              .replaceFirst('{n}', '${probe.stellen[k] + 1}')
-              .toUpperCase(),
+          gross(t('einstieg.probeWort').replaceFirst('{n}', '${probe.stellen[k] + 1}')),
           key: ValueKey('probe-frage-$k-${probe.stellen[k]}'),
           style: mono(size: 11, weight: FontWeight.w600, color: p.dim, spacing: 1.2),
         ),
@@ -906,7 +941,7 @@ extension _Identitaet on _HomeState {
                 constraints: const BoxConstraints(minHeight: Masse.antippMass),
                 padding: const EdgeInsets.symmetric(horizontal: 11),
                 alignment: Alignment.centerLeft,
-                decoration: BoxDecoration(
+                decoration: _deko(
                   color: gewaehlt
                       ? p.tint
                       : (ueber || fokus ? Color.alphaBlend(p.wash, p.surf2) : p.surf2),
@@ -925,8 +960,8 @@ extension _Identitaet on _HomeState {
                   ),
                   if (gewaehlt)
                     ExcludeSemantics(
-                      child: Text('✓',
-                          style: mono(size: 13, weight: FontWeight.w700, color: p.tintInk)),
+                      child: _symbol('✓', 'checkmark',
+                          mono(size: 13, weight: FontWeight.w700, color: p.tintInk)),
                     ),
                 ]),
               ),
@@ -1020,15 +1055,15 @@ extension _Identitaet on _HomeState {
         key: const ValueKey('vertrauen-hinweis'),
         width: double.infinity,
         padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
+        decoration: _deko(
             color: p.surf2, borderRadius: BorderRadius.circular(8)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(t('einstieg.vertrauenTitel'),
-              style: TextStyle(fontSize: 13.5, color: p.ink)),
+              style: _zeilenTitel),
           const SizedBox(height: 4),
           Text(
               t('einstieg.vertrauenText')
-                  .replaceFirst('{weg}', '${t('settings')} › ${t('trustTitle')}'),
+                  .replaceFirst('{weg}', '${t('settings')} › ${t('n_einst.konto')} › ${t('n_einst.aufteilen')}'),
               style: mono(size: 11.5, color: p.dim, height: 1.5)),
         ]),
       );
@@ -1051,7 +1086,9 @@ extension _Identitaet on _HomeState {
     if (!reiter.contains(screen)) return;
     // Laeuft eine Fernloeschung, zaehlt nur ihr Balken. Ein Dialog darueber
     // verdeckte ihn, und die Woerter fragt die App danach immer noch ab.
-    if (st.fernloeschung.faellig != null) return;
+    // ERST, WENN SIE GELESEN IST: bis 25.12.2026 kam die Erinnerung beim Start
+    // davor und legte sich in den letzten 60 Sekunden ueber "Abbrechen".
+    if (!st.fernloeschungBekannt || st.fernloeschung.faellig != null) return;
     _woerterErinnert = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(_zeigeWoerterErinnerung());
@@ -1064,7 +1101,7 @@ extension _Identitaet on _HomeState {
     unawaited(st.merkeWoerterPruefen(false));
     final jetzt = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => Rueckfrage(
         key: const ValueKey('woerter-erinnerung'),
         backgroundColor: p.surf,
         title: Text(t('einstieg.erinnerungTitel'), style: doto(size: 17, color: p.ink)),
@@ -1122,6 +1159,8 @@ extension _Identitaet on _HomeState {
         context: context,
         builder: (ctx) => StatefulBuilder(
           builder: (ctx, neu) {
+            // Nur mit der Liste: bei den Fragen darf man in den eigenen Notizen nachsehen.
+            _woerterZu = stand == 'liste' ? () => _nimmFensterWeg(ctx) : null;
             void pruefe() => neu(() {
                   final ok = probe.stimmt;
                   falsch = probe.falscheNummern;
@@ -1151,7 +1190,7 @@ extension _Identitaet on _HomeState {
                   _probeFragen(probe, neu),
                 ]),
             };
-            return AlertDialog(
+            return Rueckfrage(
               key: const ValueKey('probe-dialog'),
               backgroundColor: p.surf,
               title: Text(t('einstieg.probeTitel'), style: doto(size: 17, color: p.ink)),
@@ -1200,6 +1239,7 @@ extension _Identitaet on _HomeState {
         ),
       );
     } finally {
+      _woerterZu = null;
       probe.vergiss();
       await st.geheimnisSichtbar(false);
     }
@@ -1223,10 +1263,11 @@ extension _Identitaet on _HomeState {
       );
     }
 
+    if (_apple != null) return _appleMeineId();
     final bloecke = meineAdresseAnzeige.split('-');
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(22, 17, 22, 22),
+      padding: _seitenRand(const EdgeInsets.fromLTRB(22, 17, 22, 22)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         h2(t('myId')),
         const SizedBox(height: 4),
@@ -1241,7 +1282,7 @@ extension _Identitaet on _HomeState {
         Center(
           child: Container(
             padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
+            decoration: _deko(
                 color: const Color(0xFFF2F2F2),
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(color: p.line)),
@@ -1292,7 +1333,7 @@ extension _Identitaet on _HomeState {
             bloecke.length,
             (i) => Container(
               padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-              decoration: BoxDecoration(
+              decoration: _deko(
                   color: p.surf2, borderRadius: BorderRadius.circular(4)),
               child: Text(bloecke[i], style: _abschreibStil(spacing: 1.2)),
             ),
@@ -1308,10 +1349,10 @@ extension _Identitaet on _HomeState {
           Expanded(child: Text(t('keyArtSelf'), style: mono(size: 11, color: p.dim, height: 1.5))),
         ]),
         const SizedBox(height: 16),
-        // TEILEN NUR AUF ANDROID: der Teilen-Dialog haengt am Kotlin-Kanal.
+        // TEILEN NUR AUF ANDROID UND IPHONE: nur dort gibt es den Dialog.
         // Am Rechner und im Browser war der Knopf da und tat nichts — die
         // Meldung ging in `lockFehler`, und den zeigt dieser Bildschirm nicht.
-        if (!_nurAufAndroid)
+        if (!_teilenDialogDa)
           outlineBtn(copied ? t('copied') : t('copy'), copyId, padding: const EdgeInsets.all(11))
         else
           _knopfPaar(
@@ -1360,7 +1401,7 @@ extension _Identitaet on _HomeState {
 /// Liste weitergeht. Ein eigenes Widget, weil die Leiste einen Controller
 /// braucht und der mit ihr verschwinden soll.
 class _ScrollMitLeiste extends StatefulWidget {
-  const _ScrollMitLeiste({required this.farbe, required this.child});
+  const _ScrollMitLeiste({super.key, required this.farbe, required this.child});
 
   final Color farbe;
   final Widget child;

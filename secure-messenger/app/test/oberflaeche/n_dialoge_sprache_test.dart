@@ -1,6 +1,8 @@
 // n_dialoge_sprache_test.dart — Kalender und Uhr sprechen die Sprache der App
 // (Funde t13-15 und t11 der Nacht 2026-12-22).
 
+import 'dart:io';
+
 import 'package:bitdm/oberflaeche/sprach_ort.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -73,6 +75,53 @@ void main() {
       });
     }
   }
+
+  for (final (sprache, zwoelf, stunde, geht) in [
+    ('de', true, '19', true),
+    ('de', false, '19', true),
+    ('en', true, '19', false),
+    ('en', false, '19', true),
+  ]) {
+    aufPlattform('GETIPPTE STUNDE $stunde, $sprache, System mit ${zwoelf ? 12 : 24} Stunden',
+        (tester) async {
+      tester.platformDispatcher.alwaysUse24HourFormatTestValue = !zwoelf;
+      addTearDown(tester.platformDispatcher.clearAlwaysUse24HourTestValue);
+      await starteApp(tester, sprache: sprache);
+      await plane(tester);
+      // Morgen: dann ist jede Uhrzeit noch kuenftig.
+      final morgen = DateTime.now().add(const Duration(days: 1));
+      if (morgen.month != DateTime.now().add(const Duration(hours: 1)).month) return;
+      await tester.tap(find.descendant(
+          of: find.byType(CalendarDatePicker), matching: find.text('${morgen.day}')));
+      await tester.tap(find.text('OK'));
+      await warte(tester);
+      await tester.tap(find.byIcon(Icons.keyboard_outlined));
+      await warte(tester);
+      final felder = find.descendant(
+          of: find.byType(TimePickerDialog), matching: find.byType(TextField));
+      await tester.enterText(felder.first, stunde);
+      await tester.enterText(felder.last, '30');
+      await tester.tap(find.text(sprache == 'de' ? 'Übernehmen' : 'Set'));
+      await warte(tester);
+      expect(find.byType(TimePickerDialog), geht ? findsNothing : findsOneWidget,
+          reason: 'eine getippte $stunde');
+      expect(find.text('Diese Uhrzeit gibt es nicht'), findsNothing);
+      await warte(tester, 8000);
+    });
+  }
+
+  test('JEDE UHRZEIT WIRD GLEICH ERFRAGT: keine Abfrage ohne die 24-Stunden-Regel', () {
+    var gefunden = 0;
+    for (final d in Directory('lib').listSync(recursive: true).whereType<File>()) {
+      if (!d.path.endsWith('.dart')) continue;
+      final text = d.readAsStringSync();
+      final fragen = 'showTimePicker('.allMatches(text).length;
+      gefunden += fragen;
+      expect("alwaysUse24HourFormat: lang == 'de'".allMatches(text).length, fragen,
+          reason: d.path);
+    }
+    expect(gefunden, greaterThan(0));
+  });
 
   aufPlattform('AUF ENGLISCH IN DEN USA BLEIBT ES, WIE ES WAR', (tester) async {
     await starteApp(tester);

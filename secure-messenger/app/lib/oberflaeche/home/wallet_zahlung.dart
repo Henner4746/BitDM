@@ -61,7 +61,7 @@ extension _WalletZahlen on _HomeState {
         : st.unklareZahlungen.where((x) => x.txid == b.unklar?.txid).firstOrNull;
     final wahl = await showDialog<String>(
       context: context,
-      builder: (c) => AlertDialog(
+      builder: (c) => Rueckfrage(
         key: const ValueKey('zahlung-schon-bezahlt'),
         backgroundColor: p.surf,
         title: Text(t(b.sicher ? 'n_wallet.nochmalTitel' : 'n_wallet.nochmalUnklarTitel'),
@@ -70,7 +70,7 @@ extension _WalletZahlen on _HomeState {
           child: Text(
               t(b.sicher ? 'n_wallet.nochmalText' : 'n_wallet.nochmalUnklar')
                   .replaceFirst('{t}', _tagUndZeit(b.zeit))
-                  .replaceFirst('{b}', '${btcText(b.sat)} BTC'),
+                  .replaceFirst('{b}', '${zahl(btcText(b.sat))} BTC'),
               style: mono(size: 12.5, color: p.ink, height: 1.5)),
         ),
         actions: [
@@ -132,16 +132,16 @@ extension _WalletZahlen on _HomeState {
         gefuellt: () => feld.text.trim().isNotEmpty,
         inhalt: (neu) => [
           Builder(
-            builder: (ctx) => TextField(
+            builder: (ctx) => mitFeldnamen(ctx, t('wpAmount'), TextField(
+              autofillHints: ausfuellen,
               key: const ValueKey('wallet-betrag-frage'),
               controller: feld,
               autofocus: true,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               onSubmitted: (_) => fertig(ctx, neu),
               style: mono(size: 13, color: p.ink),
-              decoration: InputDecoration(
-                  labelText: t('wpAmount'), labelStyle: mono(size: 13, color: p.dim)),
-            ),
+              decoration: feldName(ctx, t('wpAmount'), mono(size: 13, color: p.dim)),
+            )),
           ),
           if (ungueltig) _eingabeFehler(t('payErr_betrag')),
         ],
@@ -276,6 +276,32 @@ class _WalletZahlungState extends State<_WalletZahlung> {
         }
       });
 
+  /// Die Abfrage aus [frischBestaetigt] steht gerade offen.
+  var _fragtNach = false;
+
+  /// ECHTES GELD NUR NACH FRISCHER ANMELDUNG, wie die Woerter der Wallet: sie
+  /// zu schuetzen hilft nichts, wenn sich das Geld ohne verschicken laesst.
+  Future<void> _bestaetigeUndSende(GebauteZahlung z) async {
+    if (_schritt != _Zahlschritt.frage || _fragtNach) return;
+    if (_walletNetz?.echtesGeld ?? true) {
+      _fragtNach = true;
+      final bool ok;
+      String? woran;
+      try {
+        ok = await h.frischBestaetigt(melde: (s) => woran = s);
+      } finally {
+        _fragtNach = false;
+      }
+      // Waehrenddessen gesperrt oder geloescht.
+      if (!mounted || st.wallet == null) return;
+      if (!ok) {
+        setState(() => _fehler = [?woran, t('n_wallet.nichtsGesendet')].join(' '));
+        return;
+      }
+    }
+    await _sende(z);
+  }
+
   Future<void> _sende(GebauteZahlung z) async {
     if (_schritt != _Zahlschritt.frage) return;
     setState(() {
@@ -360,6 +386,8 @@ class _WalletZahlungState extends State<_WalletZahlung> {
           Expanded(child: Text(a, style: h.mono(size: 11.5, color: p.muted))),
           const SizedBox(width: 8),
           Flexible(
+              // In "Liquid Glass" schliessen die Werte rechts ab.
+              fit: h._apple == null ? FlexFit.loose : FlexFit.tight,
               child: Text(b,
                   key: key,
                   textAlign: TextAlign.end,
@@ -399,7 +427,7 @@ class _WalletZahlungState extends State<_WalletZahlung> {
       // Waehrend die Antwort aussteht, bleibt es offen: wer es wegwischte,
       // wuesste nicht, was aus seinem Geld wurde.
       canPop: _schritt != _Zahlschritt.sendet,
-      child: AlertDialog(
+      child: Rueckfrage(
         backgroundColor: p.surf,
         // Die Frage "senden?" nur, solange sie noch offen ist.
         title: Text(
@@ -452,7 +480,7 @@ class _WalletZahlungState extends State<_WalletZahlung> {
               Wrap(spacing: 6, children: [
                 for (final (name, s) in [(t('wpSlow'), saetze.langsam), (t('wpNormal'), saetze.normal), (t('wpFast'), saetze.schnell)])
                   ChoiceChip(
-                    label: Text('$name ${s.toStringAsFixed(s < 10 ? 1 : 0)} sat/vB', style: h.mono(size: 11, color: p.ink)),
+                    label: Text('$name ${zahl(s.toStringAsFixed(s < 10 ? 1 : 0))} sat/vB', style: h.mono(size: 11, color: p.ink)),
                     selected: _satz == s,
                     onSelected: (_) => setState(() => _satz = s),
                   ),
@@ -460,10 +488,10 @@ class _WalletZahlungState extends State<_WalletZahlung> {
               const SizedBox(height: 10),
             ],
             if (sat != null)
-              _zeile(t('payAskAmount'), '${btcText(sat)} BTC', key: const ValueKey('wallet-frage-betrag')),
+              _zeile(t('payAskAmount'), '${zahl(btcText(sat))} BTC', key: const ValueKey('wallet-frage-betrag')),
             if (z != null) ...[
-              _zeile(t('wpFee'), '${btcText(z.gebuehr)} BTC (${z.vbytes} vB)'),
-              _zeile(t('wpTotal'), '${btcText(z.betrag + z.gebuehr)} BTC', key: const ValueKey('wallet-frage-gesamt')),
+              _zeile(t('wpFee'), '${zahl(btcText(z.gebuehr))} BTC (${z.vbytes} vB)'),
+              _zeile(t('wpTotal'), '${zahl(btcText(z.betrag + z.gebuehr))} BTC', key: const ValueKey('wallet-frage-gesamt')),
             ],
             if (fertig && txid != null)
               SelectableText('txid $txid',
@@ -489,7 +517,7 @@ class _WalletZahlungState extends State<_WalletZahlung> {
               TextButton(onPressed: () => Navigator.pop(context), child: Text(t('cancel'))),
               TextButton(
                 key: const ValueKey('wallet-jetzt-senden'),
-                onPressed: z == null || _zu ? null : () => unawaited(_sende(z)),
+                onPressed: z == null || _zu ? null : () => unawaited(_bestaetigeUndSende(z)),
                 child: Text(t('wpSend')),
               ),
             ],

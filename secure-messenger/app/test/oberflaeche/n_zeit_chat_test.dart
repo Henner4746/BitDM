@@ -67,7 +67,7 @@ void main() {
       await warte(tester, 600);
       await tester.tap(find.text('OK'));
       await warte(tester, 600);
-      await tester.tap(find.text('OK'));
+      await tester.tap(find.text('Übernehmen'));
       await warte(tester, 600);
       expect(kern.verlauf.single.geplantFuer, isNotNull);
       expect(zeileMit(ehrlich), findsOneWidget);
@@ -76,6 +76,42 @@ void main() {
           findsOneWidget);
       await warte(tester, 6000);
     });
+
+    for (final (name, groesse, faktor) in const [
+      ('Handy', Size(411, 891), 1.0),
+      ('Handy mit grosser Schrift', Size(411, 891), 2.0),
+      ('Fenster am Rechner', Size(1280, 850), 1.0),
+    ]) {
+      testWidgets('DIE MELDUNG LIEGT NICHT AUF DER ZEILE, ein Klick oeffnet die Liste: $name',
+          (tester) async {
+        await auf(tester, groesse: groesse);
+        tester.platformDispatcher.textScaleFactorTestValue = faktor;
+        await oeffnePartner(tester);
+        await tester.enterText(schreibfeld, 'spaeter');
+        await tester.pump();
+        await tester.longPressAt(tester.getTopLeft(sendeknopf) + amSendeRand);
+        await warte(tester, 600);
+        await tester.tap(find.text('OK'));
+        await warte(tester, 600);
+        await tester.tap(find.text('Übernehmen'));
+        await warte(tester, 1200);
+        expect(zeileMit(ehrlich), findsOneWidget);
+        final meldung = tester.getRect(find.descendant(
+            of: find.byType(SnackBar), matching: find.byType(Material)).first);
+        expect(meldung.top, greaterThan(0));
+        // Gerechnet und nicht gemessen: der Sprungknopf der Entwickler
+        // (home.dart) hebt die Meldung im Test hoeher als in der fertigen App.
+        final rand = Theme.of(tester.element(find.byType(SnackBar)))
+            .snackBarTheme.insetPadding!.bottom;
+        expect(groesse.height - rand, lessThanOrEqualTo(tester.getRect(leiste).top));
+        // Dorthin, wo ein Mensch klickt: auf die Schrift, nicht auf das Widget.
+        await tester.tapAt(tester.getCenter(
+            find.descendant(of: leiste, matching: find.byType(Text))));
+        await warte(tester, 600);
+        expect(find.text('Geplante Nachrichten'), findsOneWidget);
+        await warte(tester, 8000);
+      });
+    }
 
     testWidgets('EIN BEFEHL LAESST SICH NICHT PLANEN, und er bleibt stehen', (tester) async {
       await auf(tester);
@@ -130,6 +166,74 @@ void main() {
       await warte(tester, 8000);
     });
 
+    for (final weg in ['Liste', 'Menue']) {
+      testWidgets('LOESCHEN, UND WAEHREND DER FRAGE GEHT SIE HINAUS ($weg): sie bleibt stehen',
+          (tester) async {
+        await auf(tester);
+        kern.verlauf.addAll([kern.baue('Hallo', id: 'h'), geplante('a', 2)]);
+        await oeffnePartner(tester);
+        if (weg == 'Liste') {
+          await tester.tap(leiste);
+          await warte(tester, 600);
+          await tippeAuf(tester, 'geplant-weg-a');
+        } else {
+          await oeffneMenue(tester, 'Plan a');
+          await tester.tap(find.text('Löschen und nicht senden'));
+          await warte(tester, 600);
+        }
+        expect(find.byKey(const ValueKey('fuer-mich-frage')), findsOneWidget);
+        await kern.verschiebeGeplante(kern.partner!, 'a', null);
+        await warte(tester, 600);
+        await tester.tap(find.byKey(const ValueKey('fuer-mich-ja')));
+        await warte(tester, 600);
+        expect(kern.verlauf.any((m) => m.id == 'a'), isTrue,
+            reason: 'beim anderen ist sie angekommen');
+        expect(find.text('Zu spät. Diese Nachricht ist schon gesendet.'), findsOneWidget);
+        expect(find.text('Nachricht gelöscht'), findsNothing);
+        await warte(tester, 8000);
+      });
+    }
+
+    for (final (stand, satz) in [
+      ('gesendet', 'Zu spät. Diese Nachricht ist schon gesendet.'),
+      ('unterwegs', 'Zu spät. Diese Nachricht ist vielleicht schon unterwegs.'),
+      ('weg', 'Diese Nachricht gibt es hier nicht mehr.'),
+    ]) {
+      for (final tun in ['weg', 'zeit']) {
+        testWidgets('ZU SPAET, UND DER SATZ STIMMT: $stand, ${tun == 'weg' ? 'Loeschen' : 'Zeit aendern'}',
+            (tester) async {
+          await auf(tester);
+          kern.verlauf.addAll([kern.baue('Hallo', id: 'h'), geplante('a', 2)]);
+          await oeffnePartner(tester);
+          await tester.tap(leiste);
+          await warte(tester, 600);
+          await tippeAuf(tester, 'geplant-$tun-a');
+          // Waehrend die Frage offen steht, ist ihre Zeit um.
+          final m = kern.verlauf.removeLast();
+          kern.zuSpaet = true;
+          if (stand != 'weg') {
+            final um = DateTime.now().subtract(const Duration(minutes: 1)).toUtc();
+            kern.verlauf.add(Message(
+                id: m.id, chatId: m.chatId, senderId: m.senderId, text: m.text,
+                isMine: true, timestamp: um, geplantFuer: um,
+                status: stand == 'gesendet' ? MessageStatus.sent : MessageStatus.sending));
+          }
+          if (tun == 'weg') {
+            await tester.tap(find.byKey(const ValueKey('fuer-mich-ja')));
+          } else {
+            await tester.tap(find.text('OK'));
+            await warte(tester, 600);
+            await tester.tap(find.text('Übernehmen'));
+          }
+          await warte(tester, 600);
+          expect(find.text(satz), findsOneWidget);
+          expect(find.text('Nachricht gelöscht'), findsNothing);
+          expect(kern.verlauf.any((m) => m.id == 'a'), stand != 'weg');
+          await warte(tester, 8000);
+        });
+      }
+    }
+
     testWidgets('ZEIT AENDERN', (tester) async {
       await auf(tester);
       kern.verlauf.add(geplante('a', 50));
@@ -140,7 +244,7 @@ void main() {
       await tippeAuf(tester, 'geplant-zeit-a');
       await tester.tap(find.text('OK'));
       await warte(tester, 600);
-      await tester.tap(find.text('OK'));
+      await tester.tap(find.text('Übernehmen'));
       await warte(tester, 600);
       // Vorbelegt mit dem alten Zeitpunkt, auf die Minute.
       final neu = kern.verlauf.single.geplantFuer!;

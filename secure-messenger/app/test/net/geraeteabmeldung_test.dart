@@ -27,6 +27,7 @@ import 'dart:io';
 import 'package:bitdm/core/messenger_core.dart';
 import 'package:bitdm/core/real_messenger_core.dart';
 import 'package:bitdm/core/secret_store.dart';
+import 'package:bitdm/core/store/rucksack_ablage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
 
@@ -202,7 +203,14 @@ void main() {
 
       // Als liefe dort der Browser: der sieht nicht selbst nach der Datei.
       tablet.core.indexedDbFuerTests = () async => File(tablet.pfad).existsSync();
-      // Das Tablet geht verloren. Bob meldet es am Telefon ab.
+      // Es trug Post fuer andere (nah/rucksack.dart).
+      DatenbankRucksack(tablet.core.ablageFuerTest.db);
+      // Das Tablet geht verloren. Bob meldet es am Telefon ab. "Rueckgaengig" ginge
+      // dort gerade noch.
+      final weg = await annaSchreibt('die geht gleich wieder');
+      expect(await Nutzer.warteBis(() => tablet.eingang.any((m) => m.id == weg)), isTrue);
+      await tablet.core.loescheFuerMich(anna.core.myId, weg);
+      expect(tablet.core.nochVonFrueher['geloeschte'], 1);
       await handy.core.meldeGeraetAb(tabletKennung);
 
       expect(
@@ -213,6 +221,8 @@ void main() {
               '(Stand ${tablet.core.geraeteStand})');
       expect(await tablet.tresor.read(), isNull,
           reason: 'die zwoelf Woerter sind vom abgemeldeten Geraet entfernt');
+      expect(tablet.core.nochVonFrueher..removeWhere((_, n) => n == 0), isEmpty,
+          reason: 'von den Kontakten steht nichts mehr im Arbeitsspeicher');
       expect(tablet.core.hasIdentity, isFalse);
       expect(File(tablet.pfad).existsSync(), isTrue,
           reason: 'die Datenbank bleibt — verschluesselt, nur mit den Woertern '
@@ -243,6 +253,11 @@ void main() {
       expect(await neustart.initialize(), isFalse,
           reason: 'ein abgemeldetes Geraet steht nach dem Neustart ohne '
               'Identitaet da — es kann sich nicht von selbst wieder anmelden');
+      // Und es weiss noch, warum (Funktionstest vom 25.12.2026, B-007). Ohne den
+      // Namen des anderen Geraets: der laege sonst unverschluesselt da.
+      expect(neustart.warAbgemeldet, isTrue);
+      expect(neustart.abmeldung, isNull);
+      expect(File('${tablet.pfad}-abgemeldet').lengthSync(), 0);
       await neustart.dispose();
 
       // ── 3b) Wer die Woerter hat (der Dieb, der sie im Telefon fand), gibt
@@ -251,9 +266,16 @@ void main() {
       addTearDown(dieb.aufraeumen);
       await dieb.starten();
       expect(await dieb.core.restoreIdentity(woerter), bob);
+      expect(dieb.core.warAbgemeldet, isFalse);
+      expect(File('${tablet.pfad}-abgemeldet').existsSync(), isFalse);
       final alt = await dieb.core.getMessages(anna.core.myId);
       expect(alt.map((m) => m.id), contains(vorher),
           reason: 'der Verlauf lag verschluesselt da und geht mit den Woertern auf');
+      expect(
+          dieb.core.ablageFuerTest.db.raw
+              .select("SELECT name FROM sqlite_master WHERE name LIKE 'reise%'"),
+          isEmpty,
+          reason: 'die Post anderer ging mit der Abmeldung');
       await dieb.core.connect();
       expect(dieb.core.geraeteStand, ListenStand.beitrittNoetig,
           reason: 'es steht nicht in der Liste und kommt nicht hinein');

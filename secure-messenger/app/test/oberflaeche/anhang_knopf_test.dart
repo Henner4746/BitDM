@@ -12,7 +12,8 @@
 // WAS HIER GEPRUEFT WIRD UND WAS NICHT. Ob am echten Windows ein Dialog
 // aufgeht, kann ein Widget-Test nicht sagen — das tut
 // integration_test/datei_kanal_windows_test.dart. Hier geht es um die Weiche:
-//   * auf android, windows und linux erreicht der Druck den Kanal ('waehlen');
+//   * auf android, windows, linux, Mac und iPhone erreicht der Druck den Kanal
+//     ('waehlen');
 //   * im Browser und auf Plattformen ohne Kanal ist der Punkt grau, tut
 //     nichts, und darunter steht der Grund.
 // `kIsWeb` ist eine Konstante des Uebersetzers und im Widget-Test nicht
@@ -47,16 +48,16 @@ const _mitKanal = [
   TargetPlatform.android,
   TargetPlatform.windows,
   TargetPlatform.linux,
-];
-const _ohneKanal = [
   TargetPlatform.macOS,
   TargetPlatform.iOS,
+];
+const _ohneKanal = [
   TargetPlatform.fuchsia,
 ];
 
 void main() {
   group('Die Weiche', () {
-    test('mit Kanal: android, windows, linux', () {
+    test('mit Kanal: android, windows, linux, Mac, iPhone', () {
       for (final pl in _mitKanal) {
         expect(Dateien.auswahlFehltAuf(pl, imBrowser: false), isNull,
             reason: pl.name);
@@ -235,19 +236,19 @@ void main() {
       expect(eintrag(tester, 'Attach file').onTap, isNull);
       expect(eintrag(tester, 'Photo, view once').onTap, isNull);
       expect(find.byKey(const ValueKey('anhang-grund')), findsOneWidget);
-      expect(textEgalWie('Files do not work in the browser'), findsOneWidget);
+      expect(textEgalWie('That does not work in the browser'), findsOneWidget);
 
       await tester.tap(textEgalWie('Attach file'), warnIfMissed: false);
       await warte(tester);
       expect(aufrufe, isEmpty);
       // Das Blatt bleibt offen: der Grund ist weiter zu lesen.
-      expect(textEgalWie('Files do not work in the browser'), findsOneWidget);
+      expect(textEgalWie('That does not work in the browser'), findsOneWidget);
       // Was dort geht, bleibt bedienbar.
       expect(eintrag(tester, 'New poll').onTap, isNotNull);
     });
 
-    testWidgets('OHNE KANAL (macOS): GRAU MIT EIGENEM GRUND', (tester) async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    testWidgets('OHNE KANAL (fuchsia): GRAU MIT EIGENEM GRUND', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.fuchsia;
       try {
         st = AppState(FakeMessengerCore())..funk = FunkAttrappe();
         await insPlusMenue(tester);
@@ -255,7 +256,7 @@ void main() {
         expect(eintrag(tester, 'Attach file').onTap, isNull);
         expect(textEgalWie('no file picker on this system'), findsOneWidget);
         expect(textEgalWie('in the browser'), findsNothing,
-            reason: 'macOS ist kein Browser — der Grund muss stimmen');
+            reason: 'fuchsia ist kein Browser — der Grund muss stimmen');
         await tester.tap(textEgalWie('Attach file'), warnIfMissed: false);
         await warte(tester);
         expect(aufrufe, isEmpty);

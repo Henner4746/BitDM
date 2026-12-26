@@ -41,9 +41,9 @@ Zeile mit ✅ ist gebaut UND durch Tests belegt; die Testdatei steht dabei.
 | Markierte Nachrichten (★) | Threema | ✅ nur örtlich, eigener Filter | `test/oberflaeche/chatliste_ordnung_test.dart`, `test/core/haken_test.dart` |
 | Filter der Chatliste | Signal (Chat-Ordner) | ✅ Alle · Ungelesen · Gruppen · ★ | `chatliste_ordnung_test` |
 | Quittungen zufällig verzögert | Forschung: Martiny u. a., NDSS 2021 | ✅ 0,3–2,5 s, gegen Zuordnung über die Zeit | `test/core/haken_test.dart` |
-| Schlüsselbild (Randomart) | OpenSSH | ✅ in Einstellungen, „Meine ID“ und im Verschlüsselungsblatt | `test/oberflaeche/schluesselbild_test.dart` |
+| Schlüsselbild (Randomart) | OpenSSH | ✅ unter Einstellungen › Identität & Geräte, in „Meine ID“ und im Verschlüsselungsblatt | `test/oberflaeche/schluesselbild_test.dart` |
 | Befehle in der Schreibzeile (`/timer`, `/verify`, `/poll`, `/theme`, `/shrug`) | Terminal, Slack | ✅ unbekannte gehen als Text | `test/oberflaeche/befehle_test.dart` |
-| Themen, auch Material (You) | Signal, Material 3 | ✅ neun Themen, langsamer Chiffre-Übergang, wanderndes Thema, Akzentfarbe des Systems ab Android 12 | `test/oberflaeche/themen_test.dart` |
+| Themen, auch Material (You) | Signal, Material 3 | ✅ neun Themen, langsamer Chiffre-Übergang, wanderndes Thema, Akzentfarbe des Systems ab Android 12. Dazu „Glas“ ([GLAS.md](GLAS.md)), auf Mac und iPhone „Liquid Glass“ | `test/oberflaeche/themen_test.dart`, `glas_systeme_test.dart` |
 | Entschlüsseln-Effekt an neuen Nachrichten | — | ✅ abschaltbar, respektiert „Bewegung reduzieren“ | `themen_test` |
 | Sprache und Aussehen merken | alle | ✅ vorher bei jedem Start vergessen | `test/core/preferences_test.dart` |
 
@@ -114,7 +114,9 @@ Zeile mit ✅ ist gebaut UND durch Tests belegt; die Testdatei steht dabei.
 
 - **Gruppen:** Der Admin ändert die Mitglieder; tritt er aus, rückt das
   nächste Mitglied nach (`Gruppe.nachfolger`, Test „GEHT DER ADMIN, RUECKT DER
-  NAECHSTE NACH“). Neue Mitglieder sehen den Verlauf vor ihrem Beitritt nicht
+  NAECHSTE NACH“). Der Wechsel gilt erst mit dem Austritt des Admins selbst;
+  kommt der Stand des Nachfolgers früher an, wartet er so lange
+  (`legeStandZurueck`). Neue Mitglieder sehen den Verlauf vor ihrem Beitritt nicht
   (wie bei Signal). Zustellhaken je Mitglied seit 25.09.2026, Lesehaken in
   Gruppen bewusst nicht. Noch keine Sender Keys: jede Nachricht geht einzeln
   über die Zweiersitzung an jedes Mitglied.
@@ -126,7 +128,9 @@ Zeile mit ✅ ist gebaut UND durch Tests belegt; die Testdatei steht dabei.
   14 Tage). Fassungen bis 2.2.0 übergehen die leere Quittung, haben damit aber
   wieder eine Sitzung. Reaktionen und Änderungen werden nicht nachgereicht.
 - **Einladungen nur von Kontakten:** Einen neuen Stand nimmt nur an, wer den
-  Admin als aktiven Kontakt hat (`_nimmGruppenStand`). Seit 22.12.2026
+  Admin als aktiven Kontakt hat (`_nimmGruppenStand`). Gibt sich später jemand
+  anderes als Admin derselben Gruppe aus, bleibt alles, wie es ist, und eine
+  Zeile im Verlauf sagt es (`_meldeZweitenVerwalter`). Seit 22.12.2026
   bestätigt der Empfänger ihn mit einer Gruppenquittung, die die Kennung des
   Stands nennt; der Admin sieht, wer fehlt, und schickt den Stand nach dem
   Annehmen und einmal am Tag wieder. Fassungen bis 2.2.0 gelten als
@@ -146,7 +150,9 @@ Zeile mit ✅ ist gebaut UND durch Tests belegt; die Testdatei steht dabei.
   und tat nichts. Unter Windows geht ein empfangener Anhang vor dem Öffnen
   durch die Anhangprüfung des Systems (Markierung „aus dem Internet“,
   Virenscanner). „Speichern unter“ legt am PC in den Download-Ordner. Im
-  Browser ist der Menüpunkt ausgegraut und nennt den Grund.
+  Browser seit der nächsten Fassung: senden bis 100 MB, holen bis 200 MB,
+  speichern als Download. Geöffnet wird dort nichts, eine fremde Datei liefe
+  sonst im Tab von BitDM (`tools/web_zwei_browser.py`).
   Belegt durch `test/oberflaeche/anhang_knopf_test.dart` und
   `integration_test/datei_kanal_test.dart`.
 - **Sprachnachrichten:** nur Android. Das Manifest trägt dafür wieder

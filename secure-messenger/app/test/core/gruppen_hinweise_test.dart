@@ -121,6 +121,14 @@ void main() {
       expect(l[1].nach, 'm1');
     });
 
+    test('eine Zeile ueber einen zweiten Verwalter steht nicht im Weg', () {
+      final l = GruppenHinweis.alsVerlassen([
+        entfernt,
+        GruppenHinweis(GruppenHinweisArt.zweiterVerwalter, _t0, wer: _bob),
+      ], _bob);
+      expect(_kurz(l!), ['verlassen:$_bob', 'zweiterVerwalter:$_bob']);
+    });
+
     test('auch "nicht mehr dabei"', () {
       final l = GruppenHinweis.alsVerlassen(
           [GruppenHinweis(GruppenHinweisArt.nichtMehrDabei, _t0, wer: _bob)], _bob);

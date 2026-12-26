@@ -16,7 +16,7 @@ extension _Wiederherstellung on _HomeState {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, neu) => AlertDialog(
+        builder: (ctx, neu) => Rueckfrage(
           title: Text(t('trustTitle')),
           content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(t('trustHow'), style: mono(size: 12, color: p.muted, height: 1.5)),
@@ -103,7 +103,7 @@ extension _Wiederherstellung on _HomeState {
     }
 
     if (woerter.length != kRecoveryPhraseWords) {
-      setState(() => restoreFehler = t('restoreCount')
+      setState(() => restoreFehler = t(woerter.length == 1 ? 'restoreCountOne' : 'restoreCount')
           .replaceFirst('{n}', '${woerter.length}')
           .replaceFirst('{soll}', '$kRecoveryPhraseWords'));
       return null;
@@ -153,6 +153,7 @@ extension _Wiederherstellung on _HomeState {
     setState(() {
       screen = st.hatIdentitaet ? 'chats' : 'onboard';
       restoreFehler = null;
+      _woerterMehr = false;
     });
   }
 
@@ -215,7 +216,8 @@ extension _Wiederherstellung on _HomeState {
   Future<bool> _frageErsetzen({required bool mitWallet}) async =>
       await showDialog<bool>(
         context: context,
-        builder: (ctx) => AlertDialog(
+        builder: (ctx) => Rueckfrage(
+          warnend: true,
           key: const ValueKey('identitaet-ersetzen'),
           title: Text(t('n_einstieg.ersetzenTitel')),
           content: SingleChildScrollView(
@@ -273,6 +275,8 @@ extension _Wiederherstellung on _HomeState {
         ok = await st.identitaetWiederherstellen(woerter, alteDatenVerwerfen: true);
       }
       if (!ok) fehler = 'restoreChecksum';
+    } on OrdnerFestException {
+      fehler = 'n_sicher.ordnerFest';
     } on Object {
       // An den Woertern lag es nicht. Ist die Identitaet trotzdem da,
       // scheiterte nur etwas danach, und es geht weiter.
@@ -299,6 +303,7 @@ extension _Wiederherstellung on _HomeState {
   }
 
   Widget wiederherstellenScreen() {
+    if (_apple != null && appleHand) return _handWiederherstellen();
     // OBEN NUR DER ERSTE ABSATZ. Alle drei vor dem Feld schoben es auf einem
     // kleinen Telefon aus dem Bild: man las eine Seite Text und sah nirgends,
     // wo die Woerter hinsollen. Der zweite ("Alte Nachrichten kommen nicht
@@ -320,7 +325,7 @@ extension _Wiederherstellung on _HomeState {
           // Nicht auf `go` umgestellt — hier muss zusaetzlich `restoreFehler`
           // weg.
           iconBtn('‹', _verlasseWiederherstellung),
-          const SizedBox(width: 11),
+          if (_apple == null) const SizedBox(width: 11),
           Expanded(child: h2(t('restoreTitle'), size: 24, neben: 55)),
         ]),
         const SizedBox(height: 12),
@@ -359,6 +364,46 @@ extension _Wiederherstellung on _HomeState {
     );
   }
 
+  /// Ein eingegebenes Wort mit seiner Nummer. [falsch]: es steht nicht in der
+  /// Liste. DANN MIT ZEICHEN UND FUER VORLESEPROGRAMME GESAGT: bis 25.12.2026
+  /// unterschied es sich nur in der Farbe, in "Liquid Glass" kaum zu sehen.
+  Widget _wortKaestchen(int i, String wort, {required bool falsch}) {
+    final f = _apple;
+    final farbe = !falsch ? p.muted : f?.text ?? p.tintInk;
+    return Semantics(
+      container: true,
+      label: falsch ? '${i + 1} $wort, ${t('n_einstieg.wortFremd')}' : null,
+      excludeSemantics: falsch,
+      child: Container(
+        key: falsch ? ValueKey('wort-falsch-$i') : null,
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+        decoration: _deko(
+            color: !falsch
+                ? p.surf
+                : f == null
+                    ? p.tint
+                    // Dieselbe Farbe wie der Hinweis darunter.
+                    : f.orange.withValues(alpha: f.dunkel ? 0.3 : 0.24),
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(
+                color: !falsch
+                    ? p.line
+                    : f == null
+                        ? p.accent
+                        : f.orange)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (falsch) ...[
+            f == null
+                ? Text('!', style: mono(size: 11.5, weight: FontWeight.w700, color: p.tintInk))
+                : Zeichen('exclamationmark.triangle.fill', groesse: 11, farbe: f.orange),
+            const SizedBox(width: 5),
+          ],
+          Flexible(child: Text('${i + 1} $wort', style: mono(size: 11.5, color: farbe))),
+        ]),
+      ),
+    );
+  }
+
   /// Das Feld fuer die zwoelf Woerter mit Einfuegen, Zaehler, den Woertern
   /// einzeln und der Meldung darunter. Fuer das Wiederherstellen und fuer den
   /// Sperrbildschirm (home/sperre.dart). [fertig] liegt auf Strg+Eingabe.
@@ -384,23 +429,34 @@ extension _Wiederherstellung on _HomeState {
         // Eingabe ist am Schreibtisch die uebliche Abkuerzung fuer "fertig" in
         // einem mehrzeiligen Feld — ohne sie war der wichtigste Bildschirm der
         // App ohne Maus nicht zu bedienen.
-        _mitStrgEingabe(
+        // MIT SCHLUESSEL: auf dem iPhone faellt mit der Tastatur der Absatz darueber
+        // weg. Ohne ihn baute Flutter das Feld dabei neu, es verlor die Verbindung,
+        // und die Tastatur ging gleich wieder zu (Funktionstest vom 25.12.2026).
+        KeyedSubtree(
+          key: const ValueKey('phrasen-feld'),
+          child: _mitStrgEingabe(
           fertig,
           Container(
-          decoration: BoxDecoration(
+          decoration: _apple != null && appleHand
+              ? ShapeDecoration(
+                  color: _apple!.gruppe,
+                  shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(24)))
+              : _deko(
               color: p.surf2,
               borderRadius: BorderRadius.circular(8),
               border: Border.all(
                   color: _imFenster && _phraseFokus.hasFocus
                       ? p.accent
                       : p.line)),
-          padding: const EdgeInsets.all(12),
-          child: TextField(
+          padding: EdgeInsets.all(_apple != null && appleHand ? 16 : 12),
+          child: Feldname(t('restoreHint'), TextField(
+            autofillHints: ausfuellen,
             controller: phraseCtl,
             focusNode: _phraseFokus,
             maxLines: 4,
             autocorrect: false,
             enableSuggestions: false,
+            enableIMEPersonalizedLearning: false,
             textCapitalization: TextCapitalization.none,
             onChanged: (_) => setState(() => restoreFehler = null),
             style: mono(size: 14, color: p.ink, height: 1.6),
@@ -408,7 +464,8 @@ extension _Wiederherstellung on _HomeState {
             decoration: InputDecoration.collapsed(
                 hintText: t('restoreHint'),
                 hintStyle: mono(size: 13, color: p.dim, height: 1.6)),
-          ),
+          )),
+        ),
         ),
         ),
         const SizedBox(height: 6),
@@ -419,9 +476,16 @@ extension _Wiederherstellung on _HomeState {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
           smallBtn(t('paste'), () async {
-            final d = await Clipboard.getData(Clipboard.kTextPlain);
-            final txt = d?.text?.trim();
-            if (txt == null || txt.isEmpty || !mounted) return;
+            final txt = await _ablageText();
+            if (!mounted) return;
+            // iOS gab sie nicht her: das steht da, sonst sieht es aus, als taete
+            // der Knopf nichts.
+            if (txt == null) return _qrHinweis('n_apple.einsetzenNein');
+            // Und der Browser darf das Lesen verweigern (B-006).
+            if (txt.isEmpty) {
+              setState(() => restoreFehler = t('n_einstieg.ablageNichts'));
+              return;
+            }
             setState(() { phraseCtl.text = txt; restoreFehler = null; });
           }),
           Text(_teileImFeld ? _teileZaehler : '${woerter.length} / $kRecoveryPhraseWords',
@@ -436,23 +500,12 @@ extension _Wiederherstellung on _HomeState {
         if (woerter.isNotEmpty && !_teileImFeld)
           Wrap(spacing: 6, runSpacing: 6, children: [
             for (var i = 0; i < woerter.length; i++)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                decoration: BoxDecoration(
-                    color: unbekannt.contains(i) ? p.tint : p.surf,
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(
-                        color: unbekannt.contains(i) ? p.accent : p.line)),
-                child: Text('${i + 1} ${woerter[i]}',
-                    style: mono(
-                        size: 11.5,
-                        color: unbekannt.contains(i) ? p.tintInk : p.muted)),
-              ),
+              _wortKaestchen(i, woerter[i], falsch: unbekannt.contains(i)),
           ]),
 
         if (restoreFehler != null) ...[
           const SizedBox(height: 14),
-          _hinweisKasten(restoreFehler!),
+          _angesagt(_hinweisKasten(restoreFehler!)),
         ],
     ];
   }

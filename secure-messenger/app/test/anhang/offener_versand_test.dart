@@ -12,6 +12,8 @@ import 'dart:io';
 import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/anhang/anhang_versand.dart';
 import 'package:bitdm/core/anhang/offener_versand.dart';
+import 'package:bitdm/core/browser/dateisystem.dart';
+import 'package:bitdm/core/browser/im_browser.dart';
 import 'package:bitdm/core/empfang.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/messenger_core.dart';
@@ -22,7 +24,15 @@ import 'package:flutter_test/flutter_test.dart';
 class WackelKern extends FakeMessengerCore {
   final gesendet = <String>[];
   Object? wirft;
+  Object? holenWirft;
+  Map<String, Object> wirftBei = const {};
   int ab = 0;
+
+  @override
+  Future<AnhangEintrag> holeAnhang(String contactId, String messageId) async {
+    if (holenWirft case final w?) throw w;
+    return super.holeAnhang(contactId, messageId);
+  }
 
   /// Solange gesetzt, laedt der Anhang noch hoch.
   Completer<void>? haelt;
@@ -36,6 +46,7 @@ class WackelKern extends FakeMessengerCore {
     await datei.readAsBytes();
     if (haelt != null) await haelt!.future;
     if (wirft != null && gesendet.length >= ab) throw wirft!;
+    if (wirftBei[datei.uri.pathSegments.last] case final w?) throw w;
     gesendet.add(name ?? '');
     return super.sendeAnhang(contactId, datei,
         name: name, groesse: groesse, einmal: einmal, weitergeleitet: weitergeleitet);
@@ -364,6 +375,39 @@ void main() {
     final r = await st.versende(versand([datei('plan.txt')]));
     expect(st.letzterFehler, 'anhangKeinPlatz');
     expect(r.offen, isTrue, reason: 'wenn Platz ist, geht sie');
+  });
+
+  group('IM BROWSER', () {
+    setUp(() => imBrowserFuerTests = true);
+    tearDown(() => imBrowserFuerTests = null);
+
+    test('KEIN PLATZ: die Meldung kommt, und die Datei bleibt da', () async {
+      kern.wirft = const BrowserVoll();
+      final r = await st.versende(versand([datei('plan.txt')]));
+      expect(st.letzterFehler, 'anhangKeinPlatz');
+      expect(r.offen, isTrue);
+      expect(st.offeneVersande, hasLength(1));
+    });
+
+    test('KEIN PLATZ BEIM HOLEN', () async {
+      kern.holenWirft = const BrowserVoll();
+      await st.anhangHolen(an, 'x');
+      expect(st.letzterFehler, 'anhangKeinPlatz');
+    });
+
+    // Das Betriebssystem fragt hier niemand: `Platform` wirft im Browser. Auf
+    // dem Rechner laesst sich das nur daran sehen, dass seine Nummern nichts
+    // mehr bedeuten.
+    test('NICHT MEHR LESBAR: das steht da, und die uebrigen Fotos gehen', () async {
+      kern.wirftBei = {
+        'b.txt': FileSystemException('weg', '', OSError('', Platform.isWindows ? 112 : 28)),
+      };
+      final r = await st.versende(
+          versand([datei('a.txt'), datei('b.txt'), datei('c.txt')]));
+      expect(r.gesendet, 2);
+      expect(st.letzterFehler, 'anhangTeils');
+      expect(st.nichtGesendet.single.grund, 'anhangDatei');
+    });
   });
 
   test('VERWERFEN GIBT DIE DATEI HER', () async {

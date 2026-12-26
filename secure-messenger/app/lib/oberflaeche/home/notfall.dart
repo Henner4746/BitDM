@@ -53,30 +53,51 @@ extension _Notfall on _HomeState {
             : t(knapp ? 'n_notfall.fernKurz' : 'wipeBanner'))
         .replaceFirst('{s}', '${sek < 0 ? 0 : sek}')
         .replaceFirst('{m}', '${(sek / 60).ceil()}');
+    Future<void> stoppe() async {
+      // NUR MIT FRISCHER ANMELDUNG. Sonst haelt jeder, der das entsperrte
+      // Telefon gerade hat, die Loeschung auf, die wegen ihm laeuft.
+      if (!await frischBestaetigt(
+          frage: t('wipeCancelAsk'),
+          // "Abbrechen" hiesse hier zweierlei: die Loeschung oder die Frage.
+          ja: t('n_notfall.fernStoppen'),
+          nein: t('n_notfall.fernWeiter'))) {
+        return;
+      }
+      await st.brichFernloeschungAb();
+      _hinweis(t('wipeCancelled'));
+    }
+
+    if (_apple case final f?) {
+      return Container(
+        key: const ValueKey('fern-banner'),
+        padding: const EdgeInsets.fromLTRB(14, 7, 8, 7),
+        // Rot genug, dass man es nicht uebersieht, und die Schrift bleibt lesbar.
+        decoration: ShapeDecoration(
+            color: f.rot.withValues(alpha: f.dunkel ? 0.3 : 0.16),
+            shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(18))),
+        child: Row(children: [
+          Zeichen('exclamationmark.triangle.fill', groesse: 14, farbe: f.rotText),
+          const SizedBox(width: 9),
+          Expanded(
+              child: Text(text,
+                  style: systemschrift(12, gewicht: FontWeight.w600, farbe: f.glasText, hoehe: 1.3))),
+          const SizedBox(width: 10),
+          _appleKapsel(t('cancel'), stoppe, haupt: true, klein: true),
+        ]),
+      );
+    }
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: knapp ? 1.2 : 2,
       child: Container(
       key: const ValueKey('fern-banner'),
       margin: EdgeInsets.fromLTRB(17, knapp ? 2 : 8, 17, 0),
       padding: EdgeInsets.all(knapp ? 4 : 11),
-      decoration: BoxDecoration(color: p.tint, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.tintLine)),
+      decoration: _deko(color: p.tint, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.tintLine)),
       child: Row(children: [
         Expanded(child: Text(text,
             style: mono(size: 12, weight: FontWeight.w600, color: p.tintInk, height: 1.4))),
         const SizedBox(width: 8),
-        outlineBtn(t('cancel'), () async {
-          // NUR MIT FRISCHER ANMELDUNG. Sonst haelt jeder, der das entsperrte
-          // Telefon gerade hat, die Loeschung auf, die wegen ihm laeuft.
-          if (!await frischBestaetigt(
-              frage: t('wipeCancelAsk'),
-              // "Abbrechen" hiesse hier zweierlei: die Loeschung oder die Frage.
-              ja: t('n_notfall.fernStoppen'),
-              nein: t('n_notfall.fernWeiter'))) {
-            return;
-          }
-          await st.brichFernloeschungAb();
-          _hinweis(t('wipeCancelled'));
-        }, padding: EdgeInsets.all(knapp ? 5 : 8)),
+        outlineBtn(t('cancel'), stoppe, padding: EdgeInsets.all(knapp ? 5 : 8)),
       ]),
       ),
     );
@@ -108,7 +129,7 @@ extension _Notfall on _HomeState {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, neu) => AlertDialog(
+        builder: (ctx, neu) => Rueckfrage(
           key: const ValueKey('fern-einrichten'),
           title: Text(t('wipeTitle')),
           content: SizedBox(
@@ -189,13 +210,16 @@ extension _Notfall on _HomeState {
     await st.setzeFernloeschung(st.fernloeschung.copyWith(
         an: an, schwelle: k, vertraute: gewaehlt.toList(), anfragen: const {}));
     if (lief && st.fernloeschung.faellig == null) _hinweis(t('wipeCancelled'));
+    // WAR SIE AUS UND BLEIBT AUS: wer Kontakte ankreuzt und den Schalter
+    // uebersieht, hielt sich sonst fuer geschuetzt.
+    if (!vorher.an && !an) _hinweisLang(t('n_notfall.fernBleibtAus'));
   }
 
   /// Wie die Fernloeschung funktioniert — derselbe Text wie im Dialog zum
   /// Einrichten, hier ohne ihn oeffnen zu muessen.
   Future<void> _zeigeFernErklaerung() => showDialog<void>(
         context: context,
-        builder: (ctx) => AlertDialog(
+        builder: (ctx) => Rueckfrage(
           key: const ValueKey('fern-erklaerung'),
           title: Text(t('wipeTitle')),
           content: SingleChildScrollView(
@@ -259,6 +283,7 @@ extension _Notfall on _HomeState {
                   weiter: TextInputAction.next,
                   beiFertig: fokusZwei.requestFocus,
                   beiAenderung: vergissFehler),
+              if (_apple != null && eigenesGlas) const SizedBox(height: 8),
               Builder(
                 builder: (ctx) => _nacktesGeheimFeld(zwei, t('wipeCodeAgain'),
                     feldKey: const ValueKey('codewort-zwei'),
@@ -312,15 +337,46 @@ extension _Notfall on _HomeState {
     // Bis 22.12.2026 stand waehrenddessen "Identität wird angelegt" da.
     setState(() { panic = false; _loeschenGescheitert = false; _loescht = true; screen = 'creating'; });
     try {
-      await st.allesLoeschen(abmelden: true);
+      await _loescheInRuhe(abmelden: true);
     } on Object {
-      if (!mounted) return;
-      setState(() { panic = true; _loeschenGescheitert = true; _loescht = false; screen = 'set'; });
+      if (mounted) _zeigeLoeschenGescheitert();
       return;
     }
     _loescht = false;
     if (!mounted) return;
     _zeigeGeloescht();
+    _sagObRestBlieb();
+  }
+
+  /// "Alles loeschen", von Hand angestossen. WIRFT AUCH, WENN DER BROWSER ETWAS BEHIELT:
+  /// bis 25.12.2026 stand dann "Alle BitDM-Daten wurden gelöscht" da, und die ganze
+  /// verschluesselte Datenbank lag noch hier.
+  Future<void> _loescheInRuhe({bool abmelden = false}) async {
+    await st.allesLoeschen(abmelden: abmelden);
+    if (st.dateienNochDa) throw StateError('im Browser liegt noch etwas');
+  }
+
+  /// ES GING NICHT ALLES WEG, meist weil der Schluesselspeicher nein sagte. Chats
+  /// und Schluessel sind da schon vergessen, deshalb steht die Rueckfrage jetzt
+  /// ueber dem ersten Start. Wer sie wegtippt und eine Identitaet anlegt, loescht
+  /// den Rest vorher noch einmal mit (RealMessengerCore).
+  void _zeigeLoeschenGescheitert() => setState(() {
+        panic = true;
+        _loeschenGescheitert = true;
+        _loescht = false;
+        screen = st.hatIdentitaet ? 'set' : 'onboard';
+      });
+
+  void _schliessePanik() => setState(() => panic = _loeschenGescheitert = false);
+
+  /// Ob die Rueckfrage zum Loeschen zu sehen ist.
+  bool get _panikOffen =>
+      panic && (istEinstellung(screen) || _loeschenGescheitert && screen == 'onboard');
+
+  /// Nur, wo der Nutzer in Ruhe selbst loescht. Nach dem Panik-Wort verriete
+  /// der Satz, dass hier etwas war.
+  void _sagObRestBlieb() {
+    if (st.restBlieb) _hinweisLang(t('n_notfall.restBlieb'));
   }
 
   /// Panik-Wort oder Fernloeschung: ab jetzt sieht die App aus wie frisch
@@ -338,10 +394,12 @@ extension _Notfall on _HomeState {
     chat = null;
     wiped = false;
     copied = false;
-    woerterKopiert = 0;
+    woerterKopiert = null;
     restoreFehler = null;
     _anlegenGescheitert = false;
     _loeschenGescheitert = false;
+    // Das Panik-Wort haengt vielleicht noch am Schluesselbund.
+    _oeffnetGerade = false;
     _probeFalsch = const [];
     _probeGeschafft = false;
     _schutzNachUmzug = false;
@@ -385,7 +443,7 @@ extension _Notfall on _HomeState {
     if (!istPasswort && !letzte) return false;
     return showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => Rueckfrage(
         key: const ValueKey('methode-frage'),
         backgroundColor: p.surf,
         title: Text(t(istPasswort ? 'pw' : 'n_notfall.letzteTitel'),
@@ -482,6 +540,7 @@ extension _Notfall on _HomeState {
                   weiter: TextInputAction.next,
                   beiFertig: fokusZwei.requestFocus,
                   beiAenderung: vergissFehler),
+              if (_apple != null && eigenesGlas) const SizedBox(height: 8),
               Builder(
                 builder: (ctx) => _nacktesGeheimFeld(zwei, t('panicPwAgain'),
                     feldKey: const ValueKey('panik-zwei'),
@@ -505,9 +564,12 @@ extension _Notfall on _HomeState {
       titel: t('panicTitle'),
       align: Alignment.center,
       Container(
-        margin: const EdgeInsets.all(22),
+        margin: _apple != null && appleHand ? EdgeInsets.zero : const EdgeInsets.all(22),
         padding: const EdgeInsets.all(22),
-        decoration: BoxDecoration(color: p.surf, borderRadius: BorderRadius.circular(14), border: Border.all(color: p.line)),
+        // Auf dem iPhone steht es schon auf Glas ([scrim]).
+        decoration: _apple != null && appleHand
+            ? null
+            : _deko(color: p.surf, borderRadius: BorderRadius.circular(14), border: Border.all(color: p.line)),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           // Der Text rollt, die Knoepfe bleiben stehen: mit grosser Schrift
           // ist er laenger als ein kleines Telefon.
@@ -525,12 +587,22 @@ extension _Notfall on _HomeState {
             ],
             if (_loeschenGescheitert) ...[
               const SizedBox(height: 11),
-              _hinweisKasten(t('wipeFailed')),
+              _angesagt(_hinweisKasten(t(st.nurSchluesselbundOffen
+                  ? 'n_notfall.bundZu'
+                  : st.dateienNochDa
+                      ? 'n_browser.dateienNochDa'
+                      : 'wipeFailed'))),
             ],
           ]))),
           const SizedBox(height: 16),
+          // Rot und ueber die ganze Breite, wie jede Rueckfrage nach etwas, das weg ist.
+          if (_apple != null && (eigenesGlas || !appleHand))
+            _knopfPaar(
+                _appleKapsel(t('cancel'), _schliessePanik, breit: true),
+                _appleKapsel(t('delete'), doWipe, haupt: true, warnend: true, breit: true))
+          else
           _knopfPaar(
-              outlineBtn(t('cancel'), () => setState(() => panic = false), accent: false, padding: const EdgeInsets.all(11), weight: FontWeight.w400),
+              outlineBtn(t('cancel'), _schliessePanik, accent: false, padding: const EdgeInsets.all(11), weight: FontWeight.w400),
               outlineBtn(t('delete'), doWipe, padding: const EdgeInsets.all(11), textColor: p.tintInk)),
         ]),
       ),

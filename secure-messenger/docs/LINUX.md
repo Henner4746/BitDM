@@ -54,6 +54,10 @@ geht beim Anmelden auf. Ist er zu oder fehlt er, sagt BitDM das und bietet
 Fenstermanager hilft `gnome-keyring`. Meldet sich dein Rechner ohne Passwort an,
 bleibt der Schluesselbund zu, bis du ihn einmal von Hand oeffnest.
 
+Loeschst du alles, waehrend er zu ist, sind Nachrichten und Dateien trotzdem
+sofort weg. Der Eintrag im Schluesselbund folgt, sobald er offen ist und BitDM
+laeuft. Pruefen laesst sich das mit `app/tools/linux_loeschen_lauf.sh`.
+
 **6. Menueeintrag** (ab der Fassung nach 2.2.0):
 
 ```bash
@@ -65,7 +69,19 @@ Ohne `sudo`. Danach steht BitDM mit Symbol im Anwendungsmenue, und
 Einladungslinks (`bitdm://add/…`) oeffnen BitDM. Verschiebst du den Ordner,
 starte das Skript noch einmal.
 
-**Neue Fassung:** BitDM beenden, `~/bitdm` loeschen und neu entpacken. Deine
+**Neue Fassung (ab 3.0.0):** BitDM laedt sie von selbst und sagt, wenn sie bereit
+ist; „Neu starten“ tauscht den Ordner aus. Abschalten: Einstellungen › Ueber
+BitDM. Das geht nur, wenn der Ordner dir gehoert, sonst niemand hineinschreiben
+darf und nur das darin liegt, was BitDM mitbringt. Hast du etwas Eigenes
+hineingelegt, auch in `data` oder `lib`, oder gehoert er root, sagt BitDM nur,
+dass es eine neue gibt. Auf Dateisystemen ohne `RENAME_EXCHANGE` (etwa NFS)
+klappt der Tausch nicht. BitDM sagt das dann, und alles bleibt, wie es war.
+
+**Teilt ihr euch einen Rechner,** muss BitDM bei den anderen Konten zu sein, wenn
+es denselben Ordner benutzt. Sonst klappt das Update nicht, und die alte Fassung
+laeuft weiter.
+
+**Von Hand:** BitDM beenden, `~/bitdm` loeschen und neu entpacken. Deine
 Nachrichten liegen woanders, in `~/.local/share/com.bitdm.bitdm/`.
 
 **Ausnahme:** Hast du BitDM 2.2.0 oder aelter nach `~/.local/share/bitdm`
@@ -76,6 +92,25 @@ entpacken.
 **Ganz entfernen:** erst in BitDM unter Einstellungen „Panik-Modus“ (das raeumt
 auch den Schluesselbund auf), dann den Menueeintrag austragen und
 `~/bitdm` und `~/.local/share/com.bitdm.bitdm` loeschen.
+
+---
+
+## Wie das Update funktioniert
+
+Die alte Fassung packt das gepruefte Paket daneben aus und ruft daraus
+`bitdm --tausche <ordner>`. Die neue sieht nach, ob sie hier laeuft, wartet, bis
+die alte weg ist, und wechselt beide Ordner in einem Schritt
+(`linux/runner/update_tausch.cc`, dort steht der ganze Ablauf). Meldet sie sich
+danach nicht, bevor sie die Datenbank oeffnet, kommt die alte zurueck.
+
+* `bitdm --startprobe` sagt mit 0, ob hier alles laedt.
+* Was in den Ordner gehoert, steht in `update_tausch.cc` (`kMitgebracht`,
+  `kInData`). Tiefer als `data` und `lib` sieht BitDM nicht nach: was jemand nach
+  `data/flutter_assets` legt, ist nach dem Update weg.
+* Der ganze Weg mit zwei echten Bauten und allen boesen Faellen:
+  `tools/windows_pruefung.py --nur-update <bauten> <ergebnis>`. Zuletzt gruen am
+  26.12.2026 in einem Container mit Ubuntu 24.04 unter Xvfb (40 Pruefungen).
+* **Nicht geprueft:** ein echter Desktop und andere Distributionen.
 
 ---
 
@@ -686,9 +721,8 @@ Regel oben — er hat auf Linux eine Gegenseite.
 - **Speichern unter** — beantwortet der Kanal nicht. `Dateien.speichere` legt
   die Datei dann in den Download-Ordner (XDG) und sagt, wohin.
 
-Im **Browser** gibt es den Kanal weiterhin nicht. Dort ist „Datei anhaengen"
-ausgegraut und nennt den Grund (`DateiWahl.auswahlFehlt`), statt auf Druck
-nichts zu tun. Belegt durch `test/oberflaeche/anhang_knopf_test.dart` (Weiche
+Im **Browser** gibt es den Kanal nicht. Dort waehlt und speichert der Browser
+selbst (`lib/core/browser/dateien_zugang_web.dart`). Belegt durch `test/oberflaeche/anhang_knopf_test.dart` (Weiche
 je Plattform) und `integration_test/datei_kanal_test.dart` (echter Dialog,
 von aussen bedient).
 

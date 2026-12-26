@@ -89,10 +89,34 @@ void main() {
       keinNfc: en('fidoNoNfc'),
       schliessen: en('close'),
       text: en,
+      p: palDark,
     )));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('USE A CABLE INSTEAD'), findsOneWidget);
     expect(find.textContaining('STATTDESSEN'), findsNothing);
+  });
+
+  testWidgets('"Stick pruefen" im hellen Thema hell, und die Knoepfe sind Knoepfe',
+      (tester) async {
+    final semantik = tester.ensureSemantics();
+    await tester.pumpWidget(MaterialApp(
+        home: FidoProbeScreen(
+      titel: en('fidoProbe'),
+      anhalten: en('fidoHold'),
+      keinNfc: en('fidoNoNfc'),
+      schliessen: en('close'),
+      text: en,
+      p: palLight,
+    )));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor, palLight.bg);
+    for (final name in [en('n_sperre.probe.kabel'), en('close')]) {
+      expect(
+          tester.getSemantics(find.bySemanticsLabel(name)),
+          isSemantics(label: name, isButton: true, isEnabled: true, hasTapAction: true),
+          reason: name);
+    }
+    semantik.dispose();
   });
 
   test('gleiche Schluessel in beiden Sprachen, kein "phone" und kein "Telefon"', () {

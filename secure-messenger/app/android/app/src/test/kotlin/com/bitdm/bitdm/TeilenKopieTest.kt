@@ -7,10 +7,29 @@ import java.io.OutputStream
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Dateien aus anderen Apps: kopiert wird stueckweise, mit klarer Grenze. */
 class TeilenKopieTest {
+
+    /**
+     * Ein geteilter Text wird zweimal gelesen: von TeilenEmpfang und noch einmal
+     * von MainActivity. Dass er gekuerzt ist, ging dazwischen verloren.
+     */
+    @Test
+    fun `ein zu langer Text gilt auch beim zweiten Lesen als gekuerzt`() {
+        val (einmal, gekuerzt) = TeilenKanal.kuerze("a".repeat(35_000), schon = false)
+        assertEquals(TeilenKanal.HOECHSTENS_ZEICHEN, einmal?.length)
+        assertTrue(gekuerzt)
+        assertEquals(einmal to true, TeilenKanal.kuerze(einmal, schon = gekuerzt))
+        assertEquals("kurz" to false, TeilenKanal.kuerze("kurz", schon = false))
+        assertEquals(null to false, TeilenKanal.kuerze("  ", schon = true))
+        // Kein halbes Emoji am Ende.
+        val emoji = "a".repeat(TeilenKanal.HOECHSTENS_ZEICHEN - 1) + "\uD83D\uDE00"
+        assertEquals(TeilenKanal.HOECHSTENS_ZEICHEN - 1, TeilenKanal.kuerze(emoji, schon = false).first?.length)
+    }
+
     private val viel = Long.MAX_VALUE / 2
     private val mb = 1024L * 1024
 

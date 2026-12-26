@@ -9,6 +9,7 @@ Konto. Deine Adresse *ist* dein öffentlicher Schlüssel.**
 [Android](https://bitdm.net/bitdm-2.3.1.apk) ·
 [Windows](https://bitdm.net/bitdm-windows-setup-2.3.1.exe) ·
 [Linux](https://github.com/Henner4746/BitDM/releases/download/v2.3.1/bitdm-linux-x64-2.3.1.tar.gz) ·
+[Mac](https://github.com/Henner4746/BitDM/releases/download/vX.Y.Z/BitDM-X.Y.Z-mac.dmg) ·
 [im Browser](https://bitdm.net/app/) ·
 [Hilfe beim Installieren](https://bitdm.net/#download)
 
@@ -16,13 +17,15 @@ Konto. Deine Adresse *ist* dein öffentlicher Schlüssel.**
 
 [![Lizenz: AGPL v3](https://img.shields.io/badge/License-AGPL_3.0-6f62a8.svg)](LICENSE)
 ![Version](https://img.shields.io/badge/version-2.3.1-6f62a8)
-![Plattform](https://img.shields.io/badge/platform-Android_9%2B_%7C_Windows_%7C_Linux_%7C_Web-6f62a8)
+![Plattform](https://img.shields.io/badge/platform-Android_9%2B_%7C_Windows_%7C_Linux_%7C_macOS_12%2B_%7C_Web-6f62a8)
 
 | Plattform | Zustand |
 |---|---|
 | **Android 9+** | veröffentlicht, signiertes APK |
 | **Windows x64** | veröffentlicht, unsignierter Installer und Zip |
 | **Linux** | veröffentlicht, tar.gz; im Container unter Xvfb getestet, noch nicht auf einem echten Desktop |
+| **Mac, ab macOS 12** | [dmg](#mac), nicht von Apple geprüft |
+| **iPhone** | am besten im Browser; [Testfassung über SideStore](https://bitdm.net/iphone/), auf keinem echten iPhone ausprobiert |
 | **Web** | läuft unter [bitdm.net/app](https://bitdm.net/app/), eingeschränkt |
 
 Die meisten Messenger fragen zuerst nach deiner Nummer. BitDM fragt nach gar
@@ -97,7 +100,9 @@ dieser Seite, für die es kein Protokoll im Repository gibt. Die Funkstrecke
 darunter wurde auf denselben zwei Telefonen getrennt gemessen und ist
 aufgeschrieben: **120 ms bis der andere gefunden ist, 700 Byte in 202 ms** über
 GATT, und an keiner Stelle ein Systemdialog
-([`docs/NAHBEREICH.md`](secure-messenger/docs/NAHBEREICH.md)).
+([`docs/NAHBEREICH.md`](secure-messenger/docs/NAHBEREICH.md)). Alle diese Zahlen
+stammen von älteren Versionen; der Funk ist nach 2.3.1 neu gebaut und auf zwei
+echten Telefonen noch nicht nachgemessen.
 
 Um sich zu finden, ohne auszuposaunen, wer sie sind, senden die Geräte
 **Leuchtfeuer** statt Adressen: sechs Byte je Kontakt, gerechnet aus dem
@@ -141,6 +146,8 @@ curl -fsSL https://bitdm.net/install.sh | sudo bash -s -- --dry-run
 | Nachrichten über den Relay | läuft | Ende zu Ende über den laufenden Relay |
 | Nahbereich, ohne Netz | **in einer Richtung bewiesen** | 325 B / 1,35 s zwischen zwei Geräten, beide offline (die eine Angabe hier ohne Protokoll im Repository); unabhängig bezeugt von einem ESP32-Aufbau als fremdem Gerät |
 | Nahbereich, zweite Richtung | **funktioniert** | 26.09.2026: ein Galaxy S25 Ultra im Modus *nur in der Nähe* schickte von sich aus Signal-verschlüsselte Nachrichten per Bluetooth 5.4 an einen PC mit dem echten BitDM-Kern; der PC entschlüsselte, antwortete per Bluetooth, Zustell- und Lesebestätigungen kamen ebenso zurück (`app/test_manuell/pc_kontakt_test.dart`, `tools/pc_kontakt/`) |
+| Nahbereich, neu gebauter Funk (nach 2.3.1) | **noch nicht auf echten Telefonen** | jedes Paket zwischen zwei Kontakten ist versiegelt, und ein Gerät gilt erst als in Reichweite, wenn es eine Prüffrage beantwortet hat. Geprüft in Tests; Funk und Prüffrage liefen auch zwischen zwei Emulatoren mit Android 16. **Versionen bis 2.3.1 und neuere sehen sich über Bluetooth nicht**; Nachrichten nehmen dann den Relay oder warten ([`docs/NAHBEREICH.md`](secure-messenger/docs/NAHBEREICH.md)) |
+| Weiterreichen über fremde Handys | **noch nicht auf echten Telefonen** | nur Android, ab Werk aus, die App fragt einmal. Geprüft in Tests und zwischen Android-Emulatoren; es hilft nur, wenn unterwegs Leute mit BitDM da sind ([`docs/WEITERREICHEN.md`](secure-messenger/docs/WEITERREICHEN.md)) |
 | Schalter "Nur in der Nähe" | läuft | die App öffnet überhaupt keine Relay-Verbindung; `test/core/nur_nahbereich_test.dart`, `test/nah/schalter_test.dart`, `test/nah/schalter_echt_test.dart` |
 | Anhänge | läuft | eigenes verschlüsseltes Zwischenlager, nie über den Relay |
 | Aktualisierung über eine bestehende Installation | läuft | 1.5.0+11 → 1.5.1+12, Identität und Kontakte blieben erhalten |
@@ -165,6 +172,7 @@ Beide Seiten brauchen BLE 5.0.
 | **Android 9+** | veröffentlicht, signiertes APK | Android 12+ | UnifiedPush | App-Passwort, Fingerabdruck, Geräte-PIN, Hardware-Schlüssel |
 | **Windows x64** | veröffentlicht, unsignierter Installer und Zip | nein | nein (die Verbindung bleibt stattdessen offen) | App-Passwort |
 | **Linux** | veröffentlicht, tar.gz; im Container unter Xvfb getestet, noch nicht auf einem echten Desktop | nein | nein | App-Passwort |
+| **Mac, ab macOS 12** | veröffentlicht, dmg, nicht von Apple geprüft; getestet auf einem Mac mit Apple-Chip und macOS 27, dort noch ohne Aufnahme, Kamera und Touch ID | nein | nein (die Verbindung bleibt stattdessen offen) | App-Passwort, Touch ID |
 | **Web** | läuft unter [bitdm.net/app](https://bitdm.net/app/), eingeschränkt | nein | nein | App-Passwort |
 
 Nahbereich, Push und drei der vier Sperrfaktoren liegen hinter einem
@@ -184,8 +192,8 @@ warum.
 
 
 **Funktionen neben dem Kern:** Antworten, Reaktionen, Bearbeiten, Für alle
-löschen, Umfragen, Gruppen (bis 20), Sprachnachrichten (Android), geplante und
-angeheftete Nachrichten, Notiz an mich, Tipp-Anzeige, Suche, verschlüsselte
+löschen, Umfragen, Gruppen (bis 20), Sprachnachrichten (Android, am Mac noch nicht
+ausprobiert), geplante und angeheftete Nachrichten, Notiz an mich, Tipp-Anzeige, Suche, verschlüsselte
 Sicherung, Panik-Passwort. Was davon woher kommt, was bewusst fehlt und welche
 Grenzen es gibt: [`docs/FUNKTIONSVERGLEICH.md`](secure-messenger/docs/FUNKTIONSVERGLEICH.md).
 
@@ -252,6 +260,12 @@ Android gegen denselben Signierschlüssel geprüft.
 eigene Weiterleitungsseite, weil GitHub `obtainium://`-Links entfernt; auf
 [bitdm.net](https://bitdm.net) öffnet der Verweis Obtainium direkt).
 
+**Ohne beides** kann BitDM ab 3.0.0 die nächste Fassung selbst laden, auf einen
+Tipp und nach einer Rückfrage. Es nimmt nur, was mit demselben Schlüssel
+unterschrieben ist, und Android fragt danach noch einmal. Unter Windows und Linux
+lädt es von selbst und bietet den Neustart an. Der Weg dahinter:
+[`lib/core/update`](secure-messenger/app/lib/core/update/update_ablauf.dart).
+
 In den offiziellen Katalogen von F-Droid und Google Play steht BitDM nicht.
 Gebaut wird die APK trotzdem reproduzierbar mit F-Droids eigenen Werkzeugen
 (`fdroid build`, Workflow `.github/workflows/android-fdroid.yml`); F-Droids
@@ -281,7 +295,7 @@ musst.
 **Lies zuerst [Bekannte Lücken](#bekannte-lücken), wenn du BitDM schon auf
 einem Telefon benutzt.** Eine zweite Installation schließt sich deiner
 Identität als weiteres Gerät an. Sie braucht deine 12 Wörter und einen Code
-vom Telefon (Einstellungen › Meine ID › Geräte verwalten › Gerät hinzufügen).
+vom Telefon (Einstellungen › Identität & Geräte › Geräte › Gerät hinzufügen).
 Sie sieht ab dann alles Neue, aber keinen alten Verlauf, und das Telefon bleibt
 angemeldet, bis du es abmeldest.
 
@@ -330,6 +344,42 @@ unter Linux also noch nicht verschickt. Zwei Linux-Instanzen eines neueren
 Entwicklungsstands haben über einen lokalen Relay Nachrichten ausgetauscht:
 Kontaktanfrage, Annahme, beide Richtungen und noch einmal nach einem gesperrten
 Neustart.
+
+### Mac
+
+[`BitDM-X.Y.Z-mac.dmg`](https://github.com/Henner4746/BitDM/releases/download/vX.Y.Z/BitDM-X.Y.Z-mac.dmg)
+(MAC_BYTES Bytes) aus dem
+[GitHub-Release](https://github.com/Henner4746/BitDM/releases/tag/vX.Y.Z), ab
+macOS 12, für Apple-Chip und Intel.
+
+| Was | Wert |
+|---|---|
+| **dmg** (sha256) | `MAC_SHA256` |
+
+**Beim ersten Öffnen warnt macOS.** Das Paket ist nicht von Apple geprüft: Apple
+prüft nur Programme von Entwicklern, die dafür 99 Dollar im Jahr zahlen, und das
+tut BitDM nicht. Vergleiche den Prüfwert, dann:
+
+1. Öffne die Datei und zieh BitDM in den Ordner „Programme“.
+2. Öffne BitDM dort. Klick in der Warnung auf „Fertig“, nicht auf „In den
+   Papierkorb legen“.
+3. Öffne Systemeinstellungen › Datenschutz & Sicherheit. Ganz unten steht BitDM,
+   daneben „Dennoch öffnen“. Klick darauf und bestätige mit deinem Mac-Passwort.
+
+Bluetooth und Sicherheitsschlüssel gehen am Mac nicht. Das Thema „Liquid Glass“
+gibt es ab macOS 26. Was geprüft ist und was nicht:
+[`docs/APPLE.md`](secure-messenger/docs/APPLE.md).
+
+### iPhone
+
+Am einfachsten ist der Browser: <https://bitdm.net/app/> in Safari öffnen und
+auf den Home-Bildschirm legen, bevor du es einrichtest.
+
+Dazu gibt es eine **Testfassung über SideStore, nur für Leute, die gern
+basteln**: <https://bitdm.net/iphone/>. Sie braucht mehrere Schritte und muss
+alle 7 Tage erneuert werden, und Nachrichten kommen nur an, solange BitDM offen
+auf dem Bildschirm ist. Geprüft ist sie nur im Simulator, auf keinem echten
+iPhone, und bei SideStore scheitert zurzeit oft schon die Anmeldung.
 
 ### Web
 
@@ -592,7 +642,9 @@ Zwei getrennte Fehler in diesem Projekt hatten genau diese eine Ursache.
 - **Nahbereich zwischen zwei Telefonen** ist einmal Telefon→Telefon gemessen
   (29.07.2026) und Telefon↔PC in beide Richtungen (26.09.2026; der PC mit dem
   echten Kern und einer Windows-Bluetooth-Brücke). Zwei aktuelle Telefone
-  gegeneinander sind seit 1.8.x nicht neu gemessen.
+  gegeneinander sind seit 1.8.x nicht neu gemessen, und der nach 2.3.1 neu
+  gebaute Funk lief bisher nur in Tests und zwischen Emulatoren. Aktualisiert
+  beide Telefone: Versionen bis 2.3.1 und neuere sehen sich über Bluetooth nicht.
 - **Geräte lassen sich abmelden, aber wer die 12 Wörter kennt, kann
   übernehmen.** Eine zweite Installation mit denselben 12 Wörtern *schließt
   sich der Adresse an*, sie übernimmt sie nicht: der Relay führt bis zu fünf
@@ -600,8 +652,8 @@ Zwei getrennte Fehler in diesem Projekt hatten genau diese eine Ursache.
   Seit 2.0.0 führt jede Identität eine signierte Geräteliste. Kontakte prüfen
   die Liste selbst und verschlüsseln nur an Geräte darin, egal was ein Relay
   behauptet. Ein neues Gerät braucht die 12 Wörter und einen Code von einem
-  Gerät, das schon in der Liste steht (Einstellungen › Meine ID › Geräte
-  verwalten › Gerät hinzufügen). Ein verlorenes Gerät meldest du dort ab; hast
+  Gerät, das schon in der Liste steht (Einstellungen › Identität &
+  Geräte › Geräte › Gerät hinzufügen). Ein verlorenes Gerät meldest du dort ab; hast
   du kein anderes Gerät mehr, wählst du auf dem neuen „Alle anderen Geräte
   abmelden“. Das abgemeldete Gerät bekommt nichts mehr, kommt nicht wieder
   hinein und vergisst die 12 Wörter, sobald es sich wieder verbindet; seine
@@ -617,12 +669,13 @@ Zwei getrennte Fehler in diesem Projekt hatten genau diese eine Ursache.
   [`docs/GERAETEABMELDUNG.md`](secure-messenger/docs/GERAETEABMELDUNG.md)).
 - **Der Web-Build läuft unter <https://bitdm.net/app/>, aber eingeschränkt.**
   Identität, App-Passwort, Entsperren nach dem Neuladen, Wiederherstellen aus
-  den 12 Wörtern und Textnachrichten zwischen zwei Browsern gehen (headless
-  gegen einen lokalen Relay geprüft). Die Datenbank liegt verschlüsselt in
+  den 12 Wörtern, Textnachrichten, Fotos und Dateien zwischen zwei Browsern
+  gehen (headless gegen einen lokalen Relay geprüft). Die Datenbank liegt verschlüsselt in
   IndexedDB (SQLite3MultipleCiphers als WASM). Ohne App-Passwort liegt die
   Identität nur im Arbeitsspeicher und ist beim Neuladen weg. Mit Absicht,
   weil der Schlüsselspeicher des Browsers den Schlüssel direkt neben die Daten
-  legen würde. Keine Anhänge, keine Sprachnachrichten, kein Nahfunk, kein Push,
+  legen würde. Keine Sprachnachrichten, kein Nahfunk, Push nur, wenn der Betreiber ihn
+  einschaltet ([Browser-Push](secure-messenger/docs/WEB-PUSH.md)),
   kein Screenshot-Schutz. Der Relay selbst schickt keine CORS-Kopfzeilen; das
   nginx vor relay.bitdm.net erlaubt genau die Herkunft `https://bitdm.net`, eine
   Web-Fassung auf einem anderen Host kann sich dort also nicht anmelden.

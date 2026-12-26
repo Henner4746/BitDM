@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
+import 'package:bitdm/core/models.dart';
 import 'package:bitdm/data.dart';
 import 'package:bitdm/main.dart';
 import 'package:flutter/material.dart';
@@ -47,6 +48,70 @@ void main() {
           reason: 'drei plus achtzehn sind 21 — und niemand sagte etwas');
       expect(st.gruppeZu(gid)!.mitglieder, hasLength(3));
     });
+
+    test('DIE MELDUNG BLEIBT IN DIESEM CHAT und geht mit dem naechsten Versuch',
+        () async {
+      final leute = st.aktiveKontakte
+          .map((k) => k.id)
+          .where((id) => !st.istNotizen(id))
+          .toList();
+      final gid = await st.legeGruppeAn('Voll', [leute.first]);
+      final zuViele = [for (var i = 0; i < 20; i++) 'bitdmVOLL$i'];
+      await st.unterhaltungOeffnen(gid);
+      await st.fuegeZuGruppeHinzu(gid, zuViele);
+      expect(st.letzterFehler, 'gruppeVoll');
+      await st.unterhaltungOeffnen(leute.first);
+      expect(st.letzterFehler, isNull, reason: 'sie stand auch im anderen Chat');
+
+      await st.unterhaltungOeffnen(gid);
+      await st.fuegeZuGruppeHinzu(gid, zuViele);
+      expect(st.letzterFehler, 'gruppeVoll');
+      await st.fuegeZuGruppeHinzu(gid, [leute[1]]);
+      await pumpEventQueue();
+      expect(st.gruppeZu(gid)!.mitglieder, contains(leute[1]));
+      expect(st.letzterFehler, isNull, reason: 'jetzt ging es');
+    });
+  });
+
+  test('ABGELEHNTE ANFRAGE: ihre Nachrichten zaehlen nicht weiter', () async {
+    final kern = FakeMessengerCore();
+    final st = AppState(kern);
+    addTearDown(st.dispose);
+    await st.boot();
+    await st.identitaetAnlegen();
+    const von = 'bitdmDEMOzoe5qp2m9x4tvb8hrsj3nc5wdy6zfmq2lx7wab';
+    kern.simuliereAnfrage(von);
+    for (var i = 0; i < 2; i++) {
+      kern.simuliereNachricht(Message(
+          id: 'vorweg-$i', chatId: von, senderId: von, text: 'Hallo',
+          isMine: false, timestamp: DateTime.now().toUtc(),
+          status: MessageStatus.delivered));
+    }
+    await pumpEventQueue();
+    expect(st.ungelesenIn(von), 2);
+    final sonst = st.ungelesenGesamt - 2;
+    await st.anfrageAblehnen(von);
+    expect(st.ungelesenIn(von), 0);
+    expect(st.ungelesenGesamt, sonst);
+  });
+
+  test('ENTFERNTER KONTAKT: seine Nachrichten zaehlen nicht weiter', () async {
+    final kern = FakeMessengerCore();
+    final st = AppState(kern);
+    addTearDown(st.dispose);
+    await st.boot();
+    await st.identitaetAnlegen();
+    final von = st.aktiveKontakte.firstWhere((k) => !st.istNotizen(k.id)).id;
+    final sonst = st.ungelesenGesamt - st.ungelesenIn(von);
+    kern.simuliereNachricht(Message(
+        id: 'ungelesen-1', chatId: von, senderId: von, text: 'Hallo',
+        isMine: false, timestamp: DateTime.now().toUtc(),
+        status: MessageStatus.delivered));
+    await pumpEventQueue();
+    expect(st.ungelesenIn(von), greaterThan(0));
+    await st.entferneKontakt(von);
+    expect(st.ungelesenIn(von), 0);
+    expect(st.ungelesenGesamt, sonst);
   });
 
   group('Eingabezeile', () {

@@ -20,6 +20,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../fido/fake_stick.dart';
 
+import '../support/einst.dart';
+
 class _Basis implements SecretStore {
   Uint8List? inhalt = Uint8List.fromList(List.generate(16, (i) => i + 7));
   @override
@@ -148,6 +150,7 @@ void main() {
       await warte(tester);
       await tester.tap(find.text('SETTINGS'));
       await warte(tester);
+      await oeffneGruppe(tester, 'sperre');
 
       await tester.ensureVisible(find.text('Instantly'));
       await tester.tap(find.text('Instantly'));
@@ -169,6 +172,7 @@ void main() {
       await warte(tester);
       await tester.tap(find.text('SETTINGS'));
       await warte(tester);
+      await oeffneGruppe(tester, 'sperre');
 
       await tester.ensureVisible(find.text('Instantly'));
       await tester.tap(find.text('Instantly'));
@@ -186,12 +190,16 @@ void main() {
         await warte(tester);
         await tester.tap(find.text('SETTINGS'));
         await warte(tester);
+        await oeffneGruppe(tester, 'meldungen');
 
         // Die Wahl gibt es hier nicht — sie tat am Rechner nichts.
         expect(find.text('Receive in the background'), findsNothing);
         expect(find.byKey(const ValueKey('empfang-rechner')), findsOneWidget);
         expect(find.text(textFuer('en', 'n_sperre.empfangFenster')), findsOneWidget);
         expect(find.text(textFuer('en', 'n_sperre.empfangFrist')), findsOneWidget);
+
+        await zurUebersicht(tester);
+        await oeffneGruppe(tester, 'sperre');
 
         await tester.ensureVisible(find.text('Instantly'));
         await tester.tap(find.text('Instantly'));
@@ -206,12 +214,34 @@ void main() {
       }
     });
 
+    testWidgets('AUF DEM iPHONE fragt "Sofort" nichts: im Hintergrund kommt dort ohnehin '
+        'nichts an', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      try {
+        await starte(tester);
+        await tester.runAsync(() => st.fuegePasswortHinzu('Kupfer-Regen-Turm-Zaun-9042'));
+        await tester.runAsync(() => st.setzeSperrfrist(300));
+        await warte(tester);
+        await tester.tap(find.text('SETTINGS'));
+        await warte(tester);
+        await oeffneGruppe(tester, 'sperre');
+        await tester.ensureVisible(find.text('Instantly'));
+        await tester.tap(find.text('Instantly'));
+        await warte(tester);
+        expect(find.byKey(const ValueKey('sofort-warnung')), findsNothing);
+        expect(find.text(textFuer('en', 'n_sperre.sofortText')), findsNothing);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
     testWidgets('Akku-Hinweis mit Knopf zur Systemeinstellung (Android)', (tester) async {
       await starte(tester);
       await tester.runAsync(() => st.setzeEmpfangsTakt(EmpfangsTakt.viertelstunde));
       await warte(tester);
       await tester.tap(find.text('SETTINGS'));
       await warte(tester);
+      await oeffneGruppe(tester, 'meldungen');
 
       expect(find.byKey(const ValueKey('akku-hinweis')), findsOneWidget);
       await tester.ensureVisible(find.text('OPEN BATTERY SETTINGS'));
@@ -226,6 +256,7 @@ void main() {
       await warte(tester);
       await tester.tap(find.text('SETTINGS'));
       await warte(tester);
+      await oeffneGruppe(tester, 'meldungen');
       expect(find.byKey(const ValueKey('akku-hinweis')), findsNothing);
     });
   });

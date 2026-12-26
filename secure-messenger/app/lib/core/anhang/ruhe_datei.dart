@@ -62,6 +62,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart';
+import 'package:meta/meta.dart';
 
 import 'native_krypto.dart';
 import 'stueck_krypto.dart';
@@ -148,6 +149,31 @@ class RuheDatei {
       return false;
     } finally {
       await z?.close();
+    }
+  }
+
+  /// Wie viel Klartext in [datei] steckt, an ihrer Laenge abgelesen; ohne
+  /// unseren Kopf ist das die ganze Datei. -1, wenn keine Laenge aufgeht.
+  ///
+  /// DARAN FAELLT EIN REST AUF, dem schon der Kopf fehlt: er sieht aus wie eine
+  /// Klartextdatei von frueher, nur stimmt seine Groesse nicht. Laesst sich die
+  /// Datei nicht oeffnen, wirft es, denn das heisst nicht "beschaedigt".
+  static Future<int> klarGroesse(File datei) async {
+    final verschluesselt = await istVerschluesselt(datei);
+    final z = await datei.open();
+    try {
+      final laenge = await z.length();
+      if (!verschluesselt) return laenge;
+      final kopf = await z.read(kopfLaenge);
+      if (kopf.length != kopfLaenge) return -1;
+      final stueck = ByteData.sublistView(kopf).getUint32(magie.length + 1);
+      if (stueck < kleinstesStueck || stueck > groesstesStueck) return -1;
+      final rest = laenge - kopfLaenge;
+      final block = stueck + tagLaenge;
+      final klar = rest - (rest + block - 1) ~/ block * tagLaenge;
+      return rest < tagLaenge || klar < 0 ? -1 : klar;
+    } finally {
+      await z.close();
     }
   }
 
@@ -265,7 +291,7 @@ class RuheDatei {
     }
   }
 
-  /// Der ganze Klartext im Speicher — fuer Vorschaubilder und die Sicherung.
+  /// Der ganze Klartext im Speicher — fuer Vorschaubilder.
   ///
   /// [grenze]: mehr Klartext wird nicht gelesen, sondern mit
   /// [RuheDateiZuGross] abgelehnt — frueh, am Dateiumfang, statt nach dem
@@ -310,12 +336,23 @@ class RuheDatei {
   /// alte Nebendatei ".teil" eines abgebrochenen Empfangs im Klartext wird
   /// geloescht, sobald sie alt genug ist, dass kein Empfang mehr in sie
   /// schreibt. [abbrechen] wird vor jeder Datei gefragt (Sperre).
+  ///
+  /// EINE VERSCHLUESSELTE ".teil" AUS EINEM FRUEHEREN LAUF geht ebenso: kein
+  /// Empfang macht nach einem Neustart in seiner alten Nebendatei weiter, er
+  /// faengt eine neue an. Bis 25.12.2026 blieb sie fuer immer liegen. Was dieser
+  /// Lauf angelegt hat, bleibt unberuehrt, egal wie lange es schon stockt
+  /// ([RuheSchreiber.hierAngelegt]).
+  ///
+  /// [behalten]: die Pfade, die in der Datenbank stehen. Ein Anhang kann selbst
+  /// "x.teil" heissen, und der ist nicht halb.
   static Future<RuheUmstellung> stelleAltbestandUm(
     Directory ordner,
     Uint8List wurzel, {
     bool Function()? abbrechen,
     int stueck = standardStueck,
+    Iterable<String> behalten = const [],
   }) async {
+    final bekannt = {for (final p in behalten) _name(p)};
     if (!await ordner.exists()) return const RuheUmstellung(umgestellt: 0, offen: 0);
     final dateien = <File>[];
     await for (final e in ordner.list(followLinks: false)) {
@@ -339,8 +376,24 @@ class RuheDatei {
         offen++;
         continue;
       }
-      if (await istVerschluesselt(f)) continue;
-      if (p.endsWith('.teil')) {
+      final name = _name(p);
+      if (bekannt.contains(name)) {
+        // Haengt an einer Nachricht: nie wegraeumen, hoechstens umstellen.
+        if (await istVerschluesselt(f)) continue;
+      } else if (await istVerschluesselt(f)) {
+        // "x.teil" kann auch die fertige Datei sein, deren Nachricht noch nicht
+        // eingetragen ist; ihre Nebendatei hiess dann "x.teil.teil".
+        if (p.endsWith('.teil') &&
+            !RuheSchreiber.hierAngelegt(name) &&
+            !RuheSchreiber.hierAngelegt('$name.teil')) {
+          try {
+            await f.delete();
+          } on FileSystemException {
+            // naechster Lauf
+          }
+        }
+        continue;
+      } else if (p.endsWith('.teil')) {
         // Ein halber Empfang der alten Fassung, im Klartext. Neue Empfaenge
         // schreiben den Kopf sofort — eine ".teil" ohne Magie, die seit zehn
         // Minuten niemand angefasst hat, ist verwaist.
@@ -375,6 +428,8 @@ class RuheDatei {
   }
 
   // ────────────────────────────────────────────────────────────── intern
+
+  static String _name(String pfad) => pfad.split(RegExp(r'[/\\]')).last;
 
   static Future<Uint8List> _dateiSchluessel(Uint8List wurzel, List<int> salz) async {
     final hkdf = Hkdf(hmac: Hmac.sha256(), outputLength: 32);
@@ -437,6 +492,21 @@ class RuheSchreiber {
   RuheSchreiber._(this.ziel, this._z, this._kopf, this._schluessel, int stueck)
       : _puffer = Uint8List(stueck);
 
+  /// Die Namen aller ".teil", die dieser Lauf angelegt hat. Sie tragen eine
+  /// Zufallskennung, ein Name kommt also nie zweimal vor.
+  static final _angelegt = <String>{};
+
+  /// Ob die Datei [name] in diesem Lauf als ".teil" begonnen wurde.
+  static bool hierAngelegt(String name) => _angelegt.contains(name);
+
+  /// [ziel] bekommt seinen Inhalt durch Umbenennen und heisst womoeglich selbst
+  /// "x.teil": solange noch keine Nachricht auf ihn zeigt, schuetzt ihn das hier.
+  static void merkeAngelegt(File ziel) => _angelegt.add(RuheDatei._name(ziel.path));
+
+  /// Wie nach einem Neustart.
+  @visibleForTesting
+  static void vergissAngelegte() => _angelegt.clear();
+
   final File ziel;
   final RandomAccessFile _z;
   final Uint8List _kopf;
@@ -457,6 +527,8 @@ class RuheSchreiber {
     final kopf = RuheDatei._neuerKopf(stueck);
     final schluessel = await RuheDatei._dateiSchluessel(
         wurzel, Uint8List.sublistView(kopf, RuheDatei.kopfLaenge - RuheDatei._saltLaenge));
+    // VOR dem Anlegen: das Aufraeumen darf sie nie ohne den Vermerk sehen.
+    if (ziel.path.endsWith('.teil')) merkeAngelegt(ziel);
     final z = await ziel.open(mode: FileMode.writeOnly);
     try {
       await z.writeFrom(kopf);

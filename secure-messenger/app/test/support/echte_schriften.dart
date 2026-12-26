@@ -17,6 +17,7 @@ Future<void> ladeEchteSchriften() async {
     ('Chivo Mono', 'ChivoMono.ttf'),
     ('BitDM Symbole', 'NotoSansSymbols2-BitDM.ttf'),
     ('BitDM Mathe', 'NotoSansMath-BitDM.ttf'),
+    ('BitDM Kana', 'NotoSansJP-BitDM.ttf'),
   ]) {
     final bytes = File('assets/fonts/$datei').readAsBytesSync();
     await (FontLoader(name)

@@ -1,5 +1,7 @@
 #include "flutter_window.h"
 
+#include <dwmapi.h>
+
 #include <optional>
 
 #include <flutter/standard_method_codec.h>
@@ -12,6 +14,39 @@
 #ifndef WDA_EXCLUDEFROMCAPTURE
 #define WDA_EXCLUDEFROMCAPTURE 0x00000011
 #endif
+
+// Aeltere Windows-SDKs kennen die beiden noch nicht (dwmapi.h, ab 10.0.22000).
+#ifndef DWMWA_CAPTION_COLOR
+#define DWMWA_CAPTION_COLOR 35
+#endif
+#ifndef DWMWA_TEXT_COLOR
+#define DWMWA_TEXT_COLOR 36
+#endif
+
+namespace {
+
+// Faerbt die Titelleiste wie den Inhalt darunter (Thema "Glas"), oder gibt ihr
+// die Farbe von Windows zurueck. Die drei Knoepfe bleiben die von Windows. Vor
+// Windows 11 kennt das System die Angabe nicht, dann bleibt sie, wie sie ist.
+void SetzeTitelfarbe(HWND fenster, const flutter::EncodableMap& angaben) {
+  constexpr COLORREF kVonWindows = 0xFFFFFFFF;  // DWMWA_COLOR_DEFAULT
+  COLORREF leiste = kVonWindows, schrift = kVonWindows;
+  const auto farbe = angaben.find(flutter::EncodableValue("farbe"));
+  if (farbe != angaben.end() && !farbe->second.IsNull()) {
+    const int64_t argb = farbe->second.LongValue();
+    leiste = RGB((argb >> 16) & 0xFF, (argb >> 8) & 0xFF, argb & 0xFF);
+    bool dunkel = false;
+    const auto art = angaben.find(flutter::EncodableValue("dunkel"));
+    if (art != angaben.end()) {
+      if (const auto* wert = std::get_if<bool>(&art->second)) dunkel = *wert;
+    }
+    schrift = dunkel ? RGB(0xF5, 0xF5, 0xF7) : RGB(0x1D, 0x1D, 0x1F);
+  }
+  DwmSetWindowAttribute(fenster, DWMWA_CAPTION_COLOR, &leiste, sizeof(leiste));
+  DwmSetWindowAttribute(fenster, DWMWA_TEXT_COLOR, &schrift, sizeof(schrift));
+}
+
+}  // namespace
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
@@ -58,6 +93,13 @@ bool FlutterWindow::OnCreate() {
           ergebnis->Success(flutter::EncodableValue(true));
           return;
         }
+        if (aufruf.method_name() == "titelfarbe") {
+          if (const auto* karte = std::get_if<flutter::EncodableMap>(aufruf.arguments())) {
+            SetzeTitelfarbe(GetHandle(), *karte);
+          }
+          ergebnis->Success();
+          return;
+        }
         if (aufruf.method_name() != "setzeScreenshotSperre") {
           ergebnis->NotImplemented();
           return;
@@ -89,6 +131,9 @@ bool FlutterWindow::OnCreate() {
 
   einladung_kanal_ = std::make_unique<EinladungKanal>(
       flutter_controller_->engine()->messenger());
+
+  update_kanal_ = std::make_unique<UpdateKanal>(
+      flutter_controller_->engine()->messenger(), [this]() { return GetHandle(); });
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
     this->Show(zeige_mit_);
@@ -130,6 +175,9 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       HoleNachVorn(hwnd);
       return kUebergabeAngenommen;
     }
+    case UpdateKanal::kFertig:
+      if (flutter_controller_ && update_kanal_) update_kanal_->Fertig();
+      return 0;
     case WM_GETMINMAXINFO:
       SetzeMindestgroesse(hwnd, reinterpret_cast<MINMAXINFO*>(lparam));
       break;

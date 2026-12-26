@@ -20,12 +20,15 @@ import 'package:bitdm/core/messenger_core.dart' show Contact;
 import 'package:bitdm/core/nah/funk.dart';
 import 'package:bitdm/data.dart' show shortId;
 import 'package:bitdm/main.dart';
+import 'package:bitdm/oberflaeche/apple_teile.dart' show zeigeBlatt;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/einst.dart';
 import '../support/woerter_probe_hilfe.dart';
 
 class FunkAttrappe implements Nahfunk {
@@ -52,6 +55,23 @@ class KernMitSpitzname extends FakeMessengerCore {
 }
 
 void main() {
+  testWidgets('NEBEN EINEM BLATT heisst die Flaeche "Schließen", nicht "Gitter"',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+        locale: const Locale('de'),
+        supportedLocales: const [Locale('de')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        home: Builder(
+            builder: (ctx) => TextButton(
+                onPressed: () => zeigeBlatt<void>(
+                    context: ctx, builder: (_) => const SizedBox(height: 100)),
+                child: const Text('auf')))));
+    await tester.tap(find.text('auf'));
+    await tester.pumpAndSettle();
+    final flaeche = tester.widgetList<ModalBarrier>(find.byType(ModalBarrier)).last;
+    expect(flaeche.semanticsLabel, 'Schließen');
+  });
+
   late AppState st;
 
   setUp(() async {
@@ -238,6 +258,7 @@ void main() {
     await zurListe(tester);
     await tester.tap(find.text('SETTINGS'));
     await warte(tester);
+    await oeffneGruppe(tester, 'verbindung');
 
     await tester.ensureVisible(find.text('Check connection'));
     await tester.pump(const Duration(milliseconds: 200));
@@ -254,6 +275,8 @@ void main() {
       return tester.widget<Semantics>(f.first).properties.selected;
     }
 
+    await zurUebersicht(tester);
+    await oeffneGruppe(tester, 'privat');
     await tester.ensureVisible(find.text('24 hours'));
     await tester.pump(const Duration(milliseconds: 200));
     expect(gewaehlt('24 hours'), isFalse,
@@ -262,11 +285,13 @@ void main() {
     await warte(tester);
     expect(gewaehlt('24 hours'), isTrue, reason: 'gewaehlt, aber nicht angesagt');
 
+    await zurUebersicht(tester);
     await tester.ensureVisible(find.text('Panic mode'));
     await tester.pump(const Duration(milliseconds: 200));
     expect(knoten(tester, RegExp('^Panic mode')),
         isSemantics(isButton: true, hasTapAction: true));
 
+    await oeffneGruppe(tester, 'aussehen');
     // Die Themen-Kacheln schliessen ihren Inhalt aus; das Antippen muss
     // trotzdem im Knoten stehen.
     await tester.ensureVisible(find

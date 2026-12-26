@@ -26,6 +26,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'errors.dart';
 import 'geraetespeicher.dart';
+import 'linux_schluesselbund.dart';
 
 abstract class SecretStore {
   /// Die gespeicherte Entropie, oder null, wenn es noch keine Identitaet gibt.
@@ -38,11 +39,28 @@ abstract class SecretStore {
   Future<void> delete();
 }
 
+/// Ein Speicher, der beim Loeschen von ALLEM mehr kann als [SecretStore.delete].
+///
+/// ZWEI SCHRITTE, weil dazwischen die Datenbank geht: was neben ihr auf der
+/// Platte liegt, geht sofort. Der Schluesselspeicher des Systems antwortet,
+/// wann er will, und kommt zuletzt (RealMessengerCore.wipeEverything).
+abstract interface class AlsGanzesLoeschbar {
+  /// Was auf der Platte liegt. Wirft nicht.
+  Future<void> loescheVorab();
+
+  /// Was im Schluesselspeicher liegt, auch die Wallet. [still]: ohne Nachfrage
+  /// des Systems, wo sich das bestimmen laesst ([ganzUndStill]).
+  Future<void> loescheRest({required bool still});
+
+  /// Ob alles in EINEM Eintrag liegt und [loescheRest] sich an `still` haelt.
+  /// Nur unter Linux.
+  bool get ganzUndStill;
+}
+
 /// Der Schluesselspeicher des Geraets.
-class DeviceSecretStore implements SecretStore {
+class DeviceSecretStore implements SecretStore, AlsGanzesLoeschbar {
   DeviceSecretStore({FlutterSecureStorage? storage})
-      : _storage = storage ??
-            const FlutterSecureStorage(aOptions: schluesselspeicherAndroid);
+      : _storage = storage ?? geraeteSchluesselspeicher;
 
   final FlutterSecureStorage _storage;
 
@@ -51,7 +69,7 @@ class DeviceSecretStore implements SecretStore {
   @override
   Future<Uint8List?> read() async {
     // ZWEI GETRENNTE FEHLER. Antwortet das Plugin nicht, ist der Speicher nur
-    // zu (unter Linux: Schluesselbund gesperrt) — die Identitaet kann noch da
+    // zu (unter Linux und am Mac: Schluesselbund gesperrt) — die Identitaet kann noch da
     // sein. Steht dagegen Unsinn drin, ist sie beschaedigt. Bis 17.10.2026
     // fing ein gemeinsames catch beides als dasselbe.
     final String? b64;
@@ -87,14 +105,18 @@ class DeviceSecretStore implements SecretStore {
   /// davor nicht: der gesicherte Bereich mancher Geraete stolpert einmal und
   /// antwortet dann wieder.
   ///
-  /// NICHT UNTER LINUX: dort ist der haeufigste Fehler ein gesperrter
-  /// Schluesselbund, und jeder Versuch fragt den Nutzer nach dem Passwort.
+  /// NICHT UNTER LINUX UND NICHT AM MAC: dort ist der haeufigste Fehler ein
+  /// gesperrter Schluesselbund, und jeder Versuch fragt den Nutzer nach dem
+  /// Passwort.
   Future<String?> _liesNochmal() async {
     Future<String?> versuch() => ohneVerlust(() => _storage.read(key: _schluessel));
     try {
       return await versuch();
     } catch (_) {
-      if (defaultTargetPlatform == TargetPlatform.linux) rethrow;
+      if (defaultTargetPlatform == TargetPlatform.linux ||
+          defaultTargetPlatform == TargetPlatform.macOS) {
+        rethrow;
+      }
       return versuch();
     }
   }
@@ -105,11 +127,11 @@ class DeviceSecretStore implements SecretStore {
       throw ArgumentError('Entropie muss 16 Bytes haben, hat ${entropy.length}');
     }
     try {
-      await ohneVerlust(
-          () => _storage.write(key: _schluessel, value: base64.encode(entropy)));
+      await schreibeEintrag(_storage, _schluessel, base64.encode(entropy));
     } catch (e) {
       throw SchluesselspeicherException(
-          'Schluesselspeicher nicht beschreibbar (${e.runtimeType})');
+          'Schluesselspeicher nicht beschreibbar (${e.runtimeType})',
+          e is NichtFestgeschrieben ? e : null);
     }
   }
 
@@ -124,7 +146,27 @@ class DeviceSecretStore implements SecretStore {
       await loescheNotfallsAlles(_storage, _schluessel);
     } catch (e) {
       throw SchluesselspeicherException(
-          'Schluesselspeicher nicht loeschbar (${e.runtimeType})');
+          'Schluesselspeicher nicht loeschbar (${e.runtimeType})',
+          e is NichtFestgeschrieben ? e : null);
+    }
+  }
+
+  @override
+  Future<void> loescheVorab() async {}
+
+  @override
+  bool get ganzUndStill => LinuxSchluesselbund.gibtEs;
+
+  @override
+  Future<void> loescheRest({required bool still}) async {
+    try {
+      await (ganzUndStill
+          ? LinuxSchluesselbund.loescheGanz(still: still)
+          : loescheAlleEintraege(_storage, _schluessel));
+    } catch (e) {
+      throw SchluesselspeicherException(
+          'Schluesselspeicher nicht loeschbar (${e.runtimeType})',
+          e is NichtFestgeschrieben ? e : null);
     }
   }
 }

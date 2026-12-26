@@ -1,7 +1,7 @@
 // wallet_ablage.dart — wo die Woerter der Wallet liegen.
 //
-// Im Schluesselspeicher des Systems (Android Keystore, unter Linux der
-// Schluesselbund), unter einem EIGENEN Eintrag — getrennt vom Eintrag der
+// Im Schluesselspeicher des Systems (Android Keystore, unter Linux und auf
+// Apple-Geraeten der Schluesselbund), unter einem EIGENEN Eintrag — getrennt vom Eintrag der
 // Identitaet (secret_store.dart), mit dem er nichts teilt.
 //
 // SEIT 18.12.2026 HINTER DER APP-SPERRE: Hier liegt nur noch ein
@@ -18,6 +18,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../geraetespeicher.dart';
 
+/// Kommen [schreibe] und [loesche] ohne Fehler zurueck, ist es geschehen und
+/// gilt auch nach einem Neustart.
 abstract class WalletAblage {
   Future<String?> lies();
   Future<void> schreibe(String json);
@@ -30,7 +32,7 @@ class GeraeteWalletAblage implements WalletAblage {
             // Dieselben Angaben wie fuer die Identitaet: ein Lesefehler kommt
             // als Fehler an, statt den Eintrag zu loeschen. Hier geht es um
             // Geld (geraetespeicher.dart).
-            const FlutterSecureStorage(aOptions: schluesselspeicherAndroid);
+            geraeteSchluesselspeicher;
 
   final FlutterSecureStorage _speicher;
   static const _schluessel = 'bitdm_wallet_v1';
@@ -46,12 +48,11 @@ class GeraeteWalletAblage implements WalletAblage {
   @override
   Future<String?> lies() => ohneVerlust(() => _speicher.read(key: _schluessel));
   @override
-  Future<void> schreibe(String json) =>
-      ohneVerlust(() => _speicher.write(key: _schluessel, value: json));
+  Future<void> schreibe(String json) => schreibeEintrag(_speicher, _schluessel, json);
   @override
   Future<void> loesche() async => await nurWallet?.call() ?? false
       ? loescheNotfallsAlles(_speicher, _schluessel)
-      : ohneVerlust(() => _speicher.delete(key: _schluessel));
+      : loescheEintrag(_speicher, _schluessel);
 }
 
 class SpeicherWalletAblage implements WalletAblage {

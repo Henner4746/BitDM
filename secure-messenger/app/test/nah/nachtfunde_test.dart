@@ -36,6 +36,7 @@ import 'package:bitdm/core/real_messenger_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/funk_attrappe.dart';
+import '../support/funk_partner.dart';
 import 'nahweg_test.dart' show Gegenstelle, SteuerbarerRelay, SpeicherImKopf;
 
 void main() {
@@ -44,6 +45,7 @@ void main() {
   late Nahbereich nah;
   late RealMessengerCore kern;
   late Gegenstelle anna;
+  late FunkPartner annaFunk;
   late Map<String, Gegenstelle> gegenstellen;
   SteuerbarerRelay? relay;
   var jetzt = DateTime.utc(2026, 7, 27, 12, 0);
@@ -72,6 +74,10 @@ void main() {
     );
     await kern.initialize();
     await kern.createIdentity();
+    // Anna am Funk: sie beantwortet unsere Probe, sobald sie ihr Leuchtfeuer
+    // zeigt (funk_partner.dart).
+    annaFunk = await anna.funkPartner(BitdmAddress.decode(kern.myId));
+    annaFunk.haengeAn(funk, () => jetzt);
   });
 
   tearDown(() async {
@@ -91,6 +97,8 @@ void main() {
     await kern.nahRuhtFuerTest;
   }
 
+  /// Annas Leuchtfeuer, und Zeit fuer Probe und Antwort. Prueft NICHT, ob
+  /// sie danach in Reichweite ist — in B soll sie es gerade nicht sein.
   Future<void> annaInReichweite() async {
     funk.sieh(Gesehen(
       geraet: 'AA:11',
@@ -99,7 +107,9 @@ void main() {
         await anna.leuchtfeuerFuer(BitdmAddress.decode(kern.myId), jetzt)
       ],
     ));
-    await Future<void>.delayed(Duration.zero);
+    for (var i = 0; i < 60 && !nah.inReichweite.contains(anna.adresse); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
   }
 
   Future<void> sitzungAufbauen() async {
@@ -228,11 +238,13 @@ void main() {
         Contact(id: bert.adresse, addedAt: DateTime.now().toUtc()));
     await funkAn();
     await sitzungAufbauen();
-    // NUR BERT ist da.
+    // NUR BERT ist da, und er beantwortet die Probe.
+    (await bert.funkPartner(BitdmAddress.decode(kern.myId), geraet: 'BB:22'))
+        .haengeAn(funk, () => jetzt);
     funk.sieh(Gesehen(geraet: 'BB:22', rssi: -40, leuchtfeuer: [
       await bert.leuchtfeuerFuer(BitdmAddress.decode(kern.myId), jetzt)
     ]));
-    await Future<void>.delayed(Duration.zero);
+    await warteBis(() => nah.inReichweite.isNotEmpty);
     expect(nah.inReichweite, [bert.adresse]);
 
     relay!.verbunden = false;

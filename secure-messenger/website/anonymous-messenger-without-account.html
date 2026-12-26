@@ -66,7 +66,7 @@
       "description": "No account, phone number or e-mail: your ID is your public key and 12 words bring it back. What the server still sees and how to reduce it.",
       "inLanguage": ["en", "de"],
       "datePublished": "2026-10-14",
-      "dateModified": "2026-12-22",
+      "dateModified": "2026-12-25",
       "mainEntityOfPage": "https://bitdm.net/anonymous-messenger-without-account.html",
       "author": {"@id": "https://bitdm.net/#projekt", "@type": "Organization", "name": "BitDM", "url": "https://bitdm.net/"},
       "publisher": {"@id": "https://bitdm.net/#projekt", "@type": "Organization", "name": "BitDM", "url": "https://bitdm.net/"},
@@ -216,6 +216,8 @@ footer a{color:var(--muted)}
   *,*::before,*::after{animation-duration:.01ms!important; transition-duration:.01ms!important}
 }
 </style>
+<!-- Ohne JavaScript kann der Sprachumschalter nichts tun. -->
+<noscript><style>.toggle{display:none!important}</style></noscript>
 </head>
 
 <body>
@@ -243,8 +245,8 @@ footer a{color:var(--muted)}
     <span class="screen screen-lit en">Guide</span>
     <h1><span class="de">Anonymer Messenger ohne Konto</span><span class="en">Anonymous messenger without an account</span></h1>
     <p class="stamp">
-      <span class="de">Was „kein Konto“ bei BitDM bedeutet und wie du das, was trotzdem sichtbar bleibt, kleiner machst. Stand: 22.&nbsp;Dezember 2026.</span>
-      <span class="en">What “no account” means in BitDM, and how to cut down what stays visible anyway. As of 22&nbsp;December 2026.</span>
+      <span class="de">Was „kein Konto“ bei BitDM bedeutet und wie du das, was trotzdem sichtbar bleibt, kleiner machst. Stand: 25.&nbsp;Dezember 2026.</span>
+      <span class="en">What “no account” means in BitDM, and how to cut down what stays visible anyway. As of 25&nbsp;December 2026.</span>
     </p>
   </header>
 
@@ -294,8 +296,8 @@ footer a{color:var(--muted)}
       <li>
         <span class="way-name de">Über Tor verbinden</span>
         <span class="way-name en">Connect via Tor</span>
-        <span class="de">Alles zum Relay und ins Zwischenlager läuft über Orbot. Die App erreicht den Relay als Onion-Dienst, also sieht weder er noch ein Tor-Ausgang deine IP-Adresse. Der Schalter steht in den Einstellungen: Beim allerersten Start verbindet sich BitDM noch ohne Tor. Wer das nicht will, legt seine ID im Flugmodus an und schaltet Tor ein, bevor er wieder online geht.</span>
-        <span class="en">Traffic to the relay and the attachment store goes through Orbot. The app reaches the relay as an onion service, so neither it nor a Tor exit sees your IP address. The switch is in the settings, so on the very first start BitDM still connects without Tor. If you don't want that, create your ID in flight mode and switch Tor on before you go back online.</span>
+        <span class="de">Alles zum Relay und ins Zwischenlager läuft über Orbot. Die App erreicht den Relay als Onion-Dienst, also sieht weder er noch ein Tor-Ausgang deine IP-Adresse. Schaltest du Tor schon auf der ersten Seite ein, bevor du deine ID anlegst, gilt es ab der ersten Verbindung. Später steht der Schalter unter Einstellungen › Verbindung.</span>
+        <span class="en">Traffic to the relay and the attachment store goes through Orbot. The app reaches the relay as an onion service, so neither it nor a Tor exit sees your IP address. Switch Tor on right on the first screen, before you create your ID, and it applies from the first connection. Later the switch is under Settings › Connection.</span>
       </li>
       <li>
         <span class="way-name de">Eigener Relay</span>
@@ -306,8 +308,8 @@ footer a{color:var(--muted)}
       <li>
         <span class="way-name de">Nur in der Nähe</span>
         <span class="way-name en">Nearby only</span>
-        <span class="de">Hier laufen Nachrichten über gar keinen Server, sie gehen per Bluetooth an Kontakte in Reichweite. Bluetooth schaltet ihr vorher auf beiden Telefonen ein. Mehr steht im <a href="messaging-without-internet-bluetooth.html">Ratgeber zum Nahbereich</a>.</span>
-        <span class="en">Here messages don't go through any server; they travel over Bluetooth to contacts in range. Switch Bluetooth on in both apps beforehand. More in the <a href="messaging-without-internet-bluetooth.html">guide to nearby mode</a>.</span>
+        <span class="de">Hier laufen Nachrichten über gar keinen Server, sie gehen per Bluetooth an Kontakte in Reichweite. Bluetooth schaltet ihr vorher auf beiden Telefonen ein, und beide brauchen ein aktuelles BitDM. Mehr steht im <a href="messaging-without-internet-bluetooth.html">Ratgeber zum Nahbereich</a>.</span>
+        <span class="en">Here messages don't go through any server; they travel over Bluetooth to contacts in range. Switch Bluetooth on in both apps beforehand; both need an up-to-date BitDM. More in the <a href="messaging-without-internet-bluetooth.html">guide to nearby mode</a>.</span>
       </li>
     </ul>
     <p class="de">Zwei weitere Dinge helfen. Lese- und Zustellbestätigungen gehen von selbst mit einer zufälligen Verzögerung von 0,3 bis 2,5 Sekunden raus, damit sich Nachrichten nicht über ihre Zeit einander zuordnen lassen. Und wenn du es einschaltest, erzeugt die App Tarnverkehr gegen jemanden, der die Leitung beobachtet.</p>
@@ -368,8 +370,8 @@ footer a{color:var(--muted)}
        muss sie erst auf den Home-Bildschirm, und das steht dort. -->
   <section class="probier">
     <h2><span class="de">BitDM ausprobieren</span><span class="en">Try BitDM</span></h2>
-    <p class="de">Kostenlos, ohne Nummer und ohne Konto. Für Android, Windows und Linux, auf iPhone und Mac im Browser.</p>
-    <p class="en">Free, no number, no account. For Android, Windows and Linux; on iPhone and Mac it runs in the browser.</p>
+    <p class="de">Kostenlos, ohne Nummer und ohne Konto. Für Android, Windows, Linux und Mac, auf dem iPhone im Browser.</p>
+    <p class="en">Free, no number, no account. For Android, Windows, Linux and Mac; on iPhone it runs in the browser.</p>
     <div class="probier-knoepfe">
       <a class="knopf knopf-voll" href="/#download"><span class="de">Herunterladen</span><span class="en">Download</span></a>
       <a class="knopf" href="/#schritte"><span class="de">So geht es</span><span class="en">How it works</span></a>

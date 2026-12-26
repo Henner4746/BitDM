@@ -139,16 +139,17 @@ void main() {
   // Nachttest vom 22.12.2026: im Browser stand bei Bluetooth "der Schalter
   // steht auf aus", den es dort nicht gibt, und beim Zwischenlager ein rotes
   // Ausrufezeichen mit "im Browser nicht moeglich".
-  test('IM BROWSER: Funk und Anhaenge gibt es dort nicht, und das ist kein Fehler', () async {
+  test('IM BROWSER: Funk gibt es dort nicht, und das ist kein Fehler', () async {
     final b = await _test(_Umgebung(null, relayClient: _Relay()),
             imBrowser: true)
         .lauf();
-    for (final k in ['pruefFunk', 'pruefLager']) {
-      final s = b.schritte.firstWhere((s) => s.schluessel == k);
-      expect(s.befund, Befund.uebersprungen, reason: k);
-      expect(s.detail, isNull, reason: k);
-      expect(textFuer('de', s.hinweis!), contains('Browser'), reason: k);
-    }
+    final s = b.schritte.firstWhere((s) => s.schluessel == 'pruefFunk');
+    expect(s.befund, Befund.uebersprungen);
+    expect(s.detail, isNull);
+    expect(textFuer('de', s.hinweis!), contains('Browser'));
+    // Das Zwischenlager wird dort seit 25.12.2026 wirklich geprueft.
+    expect(b.schritte.firstWhere((s) => s.schluessel == 'pruefLager').befund,
+        isNot(Befund.uebersprungen));
   });
 
   // Nachttest vom 22.12.2026 (t03, Fund 14): ohne Netz stand nur "keine offene
