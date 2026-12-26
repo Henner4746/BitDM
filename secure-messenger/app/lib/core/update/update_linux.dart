@@ -51,8 +51,13 @@ class LinuxEinrichter extends UpdateEinrichter {
   @override
   Future<Directory> bereiteOrdner() async {
     final o = await super.bereiteOrdner();
-    // Lesen duerfte das Paket jeder. Hineinlegen soll keiner etwas.
-    await Process.run('chmod', ['700', o.path]);
+    // Lesen duerfte das Paket jeder. Hineinlegen soll keiner etwas. Geht es nicht, macht das auch
+    // nichts: geprueft wird vor dem Auspacken noch einmal, im Speicher.
+    try {
+      await Process.run('chmod', ['700', o.path]);
+    } on ProcessException {
+      // Ein Linux ohne chmod im Pfad.
+    }
     return o;
   }
 
