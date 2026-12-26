@@ -54,7 +54,10 @@ jobs:
         with:
           flutter-version: '3.44.8'
           channel: stable
-          cache: true
+          # OHNE ZWISCHENSPEICHER (seit 3.0.0): er gehoert dem ganzen Repo, und was ein anderer
+          # Lauf hineinlegt, steckte sonst in diesem Paket, samt gueltiger Beglaubigung. Dieses
+          # hier richtet BitDM bei den Leuten selbst ein (lib/core/update/).
+          cache: false
       - run: flutter config --enable-windows-desktop
       # --enforce-lockfile wie in linux.yml: genau die Fassungen aus pubspec.lock.
       - run: flutter pub get --enforce-lockfile

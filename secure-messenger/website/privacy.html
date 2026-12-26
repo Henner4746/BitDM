@@ -200,9 +200,9 @@ footer a{color:var(--muted)}
     <h1><span class="de">Datenschutz &amp; Impressum</span><span class="en">Privacy &amp; imprint</span></h1>
     <p class="stamp">
       <span class="de">Gilt für die App <strong>BitDM</strong> (<code>com.bitdm.bitdm</code>)
-        und für diese Website. Stand: 25. Dezember 2026.</span>
+        und für diese Website. Stand: 26. Dezember 2026.</span>
       <span class="en">Applies to the <strong>BitDM</strong> app
-        (<code>com.bitdm.bitdm</code>) and to this website. Last updated: 25 December 2026.</span>
+        (<code>com.bitdm.bitdm</code>) and to this website. Last updated: 26 December 2026.</span>
     </p>
   </header>
 
@@ -382,14 +382,21 @@ footer a{color:var(--muted)}
         <dd><span class="de">Anhänge gehen <strong>nicht</strong> über den Relay, sondern liegen auf einem eigenen Rechner (dateien.bitdm.net), verschlüsselt, in Stücken von höchstens 32 MiB, ohne Dateinamen und ohne Angabe, zu wem sie gehören. Der Schlüssel kommt dort nie vorbei. Sie bleiben 14 Tage liegen, auch wenn sie schon abgeholt sind, denn deine anderen Geräte und die übrigen Mitglieder einer Gruppe brauchen sie noch. Der Relay merkt sich rund einen Tag lang, wie viel deine ID je Stunde abgelegt hat, damit niemand den Speicher füllt.</span>
             <span class="en">Attachments do <strong>not</strong> go through the relay; they rest on a separate machine (dateien.bitdm.net), encrypted, in pieces of at most 32 MiB, without file names and without any indication of whom they belong to. The key never passes through there. They stay for 14 days even after they've been fetched, because your other devices and the other members of a group still need them. For about a day the relay remembers how much your ID stored per hour, so nobody can fill up the storage.</span></dd>
       </div>
+      <!-- Belege: app/lib/core/update/ (update_laden.dart: was in der Anfrage steht; update_ablauf.dart:
+           wann) und deploy/README.md, "Neue Fassungen". -->
+      <div class="plate-row">
+        <dt><span class="de">Updates</span><span class="en">Updates</span></dt>
+        <dd><span class="de">Der Relay nennt der App bei der Anmeldung die neueste Fassung, die App fragt dafür nirgends nach. Ab Version 3.0.0 kann BitDM eine neue Fassung selbst laden, von demselben Server wie Anhänge: am PC von selbst, abschaltbar unter „Über BitDM“, auf Android und dem Mac erst, wenn du auf „Laden“ tippst. Dieser Server sieht dabei deine IP-Adresse, welche Fassung es ist und für welches System, sonst nichts: keine ID, keinen Gerätenamen, nicht deine bisherige Fassung. Hast du „Über Tor verbinden“ an, lädt BitDM nur auf deinen Tipp und nur durch Tor, bei „Nur in der Nähe“ gar nicht. Kam BitDM aus F-Droid, lädt es nichts selbst. Auf Android braucht BitDM zum Installieren deine Erlaubnis „Unbekannte Apps installieren“, und Android fragt jedes Mal nach.</span>
+            <span class="en">When the app connects, the relay names the latest version; the app doesn't ask anywhere else. From version 3.0.0 on, BitDM can download a new version itself, from the same server as attachments: on a PC automatically, which you can turn off under “About BitDM”, on Android and the Mac only when you tap “Download”. That server then sees your IP address, which version it is and for which system, and nothing else: no ID, no device name, not the version you have now. If you connect over Tor, BitDM only downloads when you tap, and only through Tor; with “Nearby only” it doesn't download at all. If BitDM came from F-Droid, it downloads nothing itself. On Android, BitDM needs your permission to “install unknown apps”, and Android asks you every time.</span></dd>
+      </div>
       <!-- Belege: deploy/install-relay.sh (access_log off, --no-access-log,
            error_log auf Stufe crit, logrotate weekly rotate 4). Die Zeile zum
            Anhang-Server steht hier weiter wie bisher; seine nginx-Datei liegt
            nicht im Repo. -->
       <div class="plate-row">
         <dt><span class="de">IP-Adresse</span><span class="en">IP address</span></dt>
-        <dd><span class="de">Solange du verbunden bist, sieht der Relay deine IP-Adresse. Er zählt damit Anfragen, um Überlastung abzuwehren, und führt <strong>kein Zugriffsprotokoll</strong>. Nur bei schweren Störungen kann der Webserver davor eine Fehlerzeile mit IP-Adresse schreiben; sie ist nach höchstens fünf Wochen gelöscht. Der Server für Anhänge protokolliert gekürzte IP-Adresse und Zeitpunkt, 7 Tage, zur Störungssuche.</span>
-            <span class="en">While you're connected, the relay sees your IP address. It uses it to count requests and fend off overload, and keeps <strong>no access log</strong>. Only during severe faults can the web server in front of it write an error line containing an IP address; it's gone after five weeks at most. The attachment server logs a truncated IP address and the time, for 7 days, for troubleshooting.</span></dd>
+        <dd><span class="de">Solange du verbunden bist, sieht der Relay deine IP-Adresse. Er zählt damit Anfragen, um Überlastung abzuwehren, und führt <strong>kein Zugriffsprotokoll</strong>. Nur bei schweren Störungen kann der Webserver davor eine Fehlerzeile mit IP-Adresse schreiben; sie ist nach höchstens fünf Wochen gelöscht. Der Server für Anhänge und Updates protokolliert gekürzte IP-Adresse und Zeitpunkt, 7 Tage, zur Störungssuche.</span>
+            <span class="en">While you're connected, the relay sees your IP address. It uses it to count requests and fend off overload, and keeps <strong>no access log</strong>. Only during severe faults can the web server in front of it write an error line containing an IP address; it's gone after five weeks at most. The server for attachments and updates logs a truncated IP address and the time, for 7 days, for troubleshooting.</span></dd>
       </div>
     </dl>
     <p class="de"><strong>Ehrlich gesagt:</strong> Das alles sind

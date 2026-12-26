@@ -491,6 +491,21 @@ Warnung beim allerersten Öffnen („Dennoch öffnen“) nimmt es nicht weg.
   BitDM hält. An den Schlüsselbund-Eintrag kommt es nur, wenn jemand die Nachfrage
   bestätigt. Wer ein App-Passwort gesetzt hat, ist auch dann geschützt.
 
+## Neue Fassungen am Mac
+
+BitDM lädt das Paket auf Tipp, prüft es und öffnet es (`macos/Runner/UpdateKanal.swift`).
+In „Programme“ ziehen muss es der Mensch. **Ohne Entwicklerkonto von Apple bleibt es dabei:**
+
+* Im Sandkasten darf sich BitDM nicht selbst ersetzen. Sparkle 2 löst das mit einem Helfer
+  außerhalb davon, und der nimmt ohne Team-Kennung jede Verbindung an
+  (`SUCodeSigningVerifier.m`, `validateConnection`). Eine Team-Kennung vergibt nur Apple.
+* Von selbst wäre es auch damit nicht: nach jeder Fassung fragt der Mac nach dem
+  Schlüsselbund („Das Zertifikat“).
+
+**Ungeprüft** (der Mac war beim Bauen aus): ob macOS ein DMG aus dem Ordner des Sandkastens
+öffnet, und ob „Dennoch öffnen“ bei jeder Fassung wiederkommt. Geht es nicht auf, fragt BitDM,
+wohin es das Paket legen soll.
+
 ## Entscheidungen
 
 * **Pakete:** alle außer `webcrypto` kommen über den Swift Package Manager.

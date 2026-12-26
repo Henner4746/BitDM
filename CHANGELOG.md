@@ -19,6 +19,15 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 - Ruckelt das Rollen, probiert BitDM von selbst eine einfachere Fassung und behält sie nur, wenn es damit besser läuft.
 - Der Browser lädt die Schriften dafür erst, wenn du in den Einstellungen „Aussehen & Sprache“ öffnest, denn dort steht die Themenauswahl.
 
+**BitDM kann sich selbst aktualisieren.** Zum ersten Mal zu sehen ist das mit der Fassung nach dieser.
+
+- Linux: BitDM lädt die neue Fassung im Hintergrund und sagt dir über den Chats, wenn sie bereit ist. Ein Klick auf „Neu starten“, und nach ein paar Sekunden ist BitDM wieder da. Das geht, wenn du BitDM in einen eigenen Ordner entpackt hast.
+- Android: Hast du BitDM als APK von uns, lädst du die neue Fassung mit einem Tipp in BitDM. Android fragt danach selbst noch einmal und braucht beim ersten Mal deine Erlaubnis „Unbekannte Apps installieren“. Kam BitDM aus F-Droid, bekommst du Updates weiter nur von dort.
+- Windows: Hier zeigt BitDM vorerst nur, dass es eine neue Fassung gibt, wie bisher.
+- Eingerichtet wird nie ungefragt. Unter Linux kannst du auch das Laden abschalten: Einstellungen › Über BitDM.
+- BitDM nimmt nur, was mit unserem Schlüssel unterschrieben ist, und nie eine ältere Fassung. Klappt etwas nicht, läuft die alte weiter, und deine Daten bleiben da.
+- Hast du „Über Tor verbinden“ an, lädt BitDM nur auf deinen Tipp und nur durch Tor, bei „Nur in der Nähe“ gar nicht.
+
 **Die Einstellungen sind in Gruppen aufgeteilt.** Bisher standen sie alle untereinander, acht Bildschirme lang.
 
 - Die erste Seite zeigt zehn Gruppen, zum Beispiel App-Sperre, Privatsphäre oder Aussehen & Sprache. Darunter steht, was gerade gilt.
@@ -134,6 +143,7 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 - Sprachnachrichten aufnehmen, QR-Codes mit der Kamera lesen und mit Touch ID entsperren ist eingebaut, aber noch von niemandem an einem Mac ausprobiert. Klappt etwas nicht, sag uns bitte Bescheid. Bluetooth und Sicherheitsschlüssel gehen am Mac nicht.
 - Ab macOS 26 gibt es das Thema „Liquid Glass“: Seitenleiste, Kopfzeile und Schreibzeile schweben als echtes Glas, und die Nachrichten laufen darunter durch. Von selbst ist es nicht gewählt.
 - Schrift, Zeichen und Farben kommen dabei vom Mac. Stellst du ihn auf Dunkel oder änderst die Akzentfarbe, zieht BitDM sofort mit. Mit „Transparenz reduzieren“ oder „Kontrast erhöhen“ bleibt alles deckend.
+- Neue Fassungen lädt und prüft BitDM, wenn du auf „Laden“ klickst, und öffnet dann das Paket. In „Programme“ ziehst du es selbst. Auch das hat noch niemand an einem Mac ausprobiert.
 - Ein verdecktes Passwort bekommen auch die Bedienungshilfen nur als Punkte.
 - Öffnest du eine Datei aus einem Chat, trägt BitDM ihren Namen nicht unter „Benutzte Objekte“ im Apple-Menü ein. Das Programm, das sie öffnet, tut es vielleicht selbst.
 

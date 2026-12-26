@@ -87,6 +87,10 @@ abstract class UpdateEinrichter {
   /// laeuft wie vorher.
   Future<void> richteEin(UpdateAuftrag a);
 
+  /// Gerufen, wenn es nach [richteEin] doch noch scheitert (nur Android: BitDM laeuft dort weiter,
+  /// bis das System fertig ist).
+  void Function()? beiFehlschlag;
+
   /// Raeumt weg, was ein frueherer Tausch liegen liess.
   Future<void> raeume() async {}
 
@@ -157,6 +161,17 @@ class MacEinrichter extends UpdateEinrichter {
         await a.beende();
       case 'falscheDatei':
         throw const EinrichtenGescheitert('andere Datei', falscheDatei: true);
+      case 'gehtNichtAuf':
+        // Dann legt der Mensch es sich selbst hin und oeffnet es dort (DateiKanal.swift). BitDM
+        // bleibt dabei offen, und die Schritte stehen weiter da.
+        final Object? wo;
+        try {
+          wo = await const MethodChannel('bitdm/dateien')
+              .invokeMethod<Object>('speichern', {'pfad': a.paket.path, 'name': a.soll.name});
+        } on Exception {
+          throw const EinrichtenGescheitert('Paket: sichern');
+        }
+        if (wo == null) throw const EinrichtenAbgelehnt();
       case final grund:
         throw EinrichtenGescheitert('Paket: $grund');
     }
@@ -168,6 +183,12 @@ class MacEinrichter extends UpdateEinrichter {
 /// BitDM SCHLIESST HIER NICHTS: ob und wann jemand auf "Installieren" tippt, erfaehrt es nicht,
 /// und Android beendet BitDM dann selbst, wie bei jedem Update aus einem Store.
 class AndroidEinrichter extends UpdateEinrichter {
+  AndroidEinrichter() {
+    UpdateEinrichter.kanal.setMethodCallHandler((aufruf) async {
+      if (aufruf.method == 'gescheitert') beiFehlschlag?.call();
+    });
+  }
+
   @override
   Future<UpdateArt> art() async =>
       await UpdateEinrichter.frage<bool>('selbstInstalliert') == true

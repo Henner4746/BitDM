@@ -31,6 +31,9 @@ Sicherheitskorrekturen. / Only the latest release receives security fixes.
 - Die App (Android, Windows, Linux, Web unter bitdm.net/app/): `secure-messenger/app`
 - Relay und Zwischenlager: `secure-messenger/server`
 - Die Auslieferung unter bitdm.net, relay.bitdm.net und dem Onion-Dienst des Relays
+- Updates aus der App: `secure-messenger/app/lib/core/update`, das Setup und der
+  Tausch unter Linux. Ein Weg, BitDM eine Datei unterzuschieben, ohne den
+  Schlüssel zu haben, der die Liste unterschreibt
 
 Besonders interessiert uns alles, was dem **Bedrohungsmodell** widerspricht:
 Inhalt lesbar für den Relay, Adressen fälschbar, Metadaten, die über das in der

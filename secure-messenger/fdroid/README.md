@@ -147,9 +147,33 @@ Nahbereich (ab Android 12) · `NFC` für Sicherheitsschlüssel · `USE_BIOMETRIC
 Benachrichtigungen · `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`,
 `RECEIVE_BOOT_COMPLETED` für den Hintergrundempfang (ab Werk alle 15 Minuten,
 abschaltbar; warum `specialUse`, steht in `docs/PLAY.md`) · `WAKE_LOCK` für
-UnifiedPush und das kurze Nachsehen. Kein
+UnifiedPush und das kurze Nachsehen · `REQUEST_INSTALL_PACKAGES` ab 3.0.0, siehe
+„Updates aus der App“. Kein
 Standort, kein Speicherzugriff — die Speicherrechte, die das camera-Plugin
 mitbringt, entfernt das Manifest.
+
+## Updates aus der App (ab 3.0.0, für Rückfragen im Merge-Request)
+
+**Wer BitDM aus F-Droid hat, bekommt Updates nur von dort.** BitDM fragt Android,
+wer es installiert hat (`Herkunft.vonHand` in `UpdateKanal.kt`). Steht dort F-Droid
+oder irgendein anderer Laden, zeigt BitDM bei einer neuen Fassung nur den Hinweis,
+wie bisher, ohne Knopf zum Laden.
+
+Bei einer von Hand installierten APK kann BitDM die nächste laden. Punkt 5 unter
+„Security & Legal Compliance“ der
+[Inclusion Policy](https://f-droid.org/docs/Inclusion_Policy/) verlangt dafür eine
+ausdrückliche, verständliche Zustimmung, die auch sagt, dass F-Droids Prüfung
+damit umgangen wird. Beides steht in der Rückfrage vor jedem Laden
+(`n_update.androidFrage` in `lib/texte/n_update.dart`): woher die Datei kommt, wie
+groß sie ist, dass sie nicht aus F-Droid stammt und dort nicht geprüft wird. Danach
+fragt Android selbst noch einmal. Nie still (`USER_ACTION_REQUIRED`), nie von
+selbst.
+
+Sehr alte F-Droid-Fassungen tragen sich nicht als Installierer ein. Dort greift die
+Zustimmung.
+
+**Der nachbaubare Bau bleibt eine APK:** nur Kotlin und Dart aus diesem Repo, kein
+neues Paket, keine zweite Variante. Eine solche bräche `Binaries:`.
 
 ## TetheredNet
 

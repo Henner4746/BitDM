@@ -62,12 +62,18 @@ std::string Pruefwert(HANDLE datei) {
   }
   if (BCryptCreateHash(art, &summe, nullptr, 0, nullptr, 0, 0) == 0) {
     std::vector<UCHAR> stueck(1 << 18);
-    DWORD n = 0;
-    bool gut = true;
-    while ((gut = ReadFile(datei, stueck.data(),
-                           static_cast<DWORD>(stueck.size()), &n, nullptr) &&
-                  (n == 0 || BCryptHashData(summe, stueck.data(), n, 0) == 0)) &&
-           n > 0) {
+    bool gut = false;
+    for (;;) {
+      DWORD n = 0;
+      if (!ReadFile(datei, stueck.data(), static_cast<DWORD>(stueck.size()),
+                    &n, nullptr)) {
+        break;
+      }
+      if (n == 0) {
+        gut = true;
+        break;
+      }
+      if (BCryptHashData(summe, stueck.data(), n, 0) != 0) break;
     }
     UCHAR wert[32];
     if (gut && BCryptFinishHash(summe, wert, sizeof(wert), 0) == 0) {

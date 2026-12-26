@@ -110,6 +110,18 @@
          zu bringen. -->
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
 
+    <!-- ════════════════════════════════ Neue Fassungen einrichten (3.0.0)
+         Wer BitDM als APK von uns installiert hat, kann eine neue Fassung in
+         BitDM laden und an den Paketinstallierer geben (UpdateKanal.kt). Ohne
+         diese Zeile weist Android die Uebergabe ab.
+
+         SIE ERLAUBT NICHTS VON SELBST. Der Nutzer schaltet "Unbekannte Apps
+         installieren" fuer BitDM erst ein, wenn er zum ersten Mal auf
+         "Installieren" tippt, und Android fragt danach bei jeder Fassung
+         noch einmal. Kam BitDM aus einem Laden, etwa F-Droid, bietet es das
+         gar nicht an. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+
     <!-- Ab Android 11 sieht eine App die anderen nicht mehr, ohne zu sagen,
          WELCHE sie sucht. Ohne diesen Block scheitern die Knoepfe in der
          Anleitung zum Anstoss-Verteiler stumm: "ntfy oeffnen" faende die App
@@ -334,6 +346,13 @@
                 <data android:scheme="package"/>
             </intent-filter>
         </receiver>
+
+        <!-- Was der Paketinstallierer zu einer neuen Fassung sagt
+             (UpdateKanal.kt). Nicht exportiert: hier darf nur Android
+             antworten, ueber die Erlaubnis, die BitDM ihm mitgibt. -->
+        <receiver
+            android:name=".UpdateEmpfang"
+            android:exported="false"/>
 
         <!-- Der Anstoss des Verteilers (UnifiedPush). Der mitgelieferte Dienst
              des Pakets geht heraus und unserer kommt an seine Stelle, damit es

@@ -40,6 +40,7 @@ class MainFlutterWindow: NSWindow {
     QrKamera.instanz.melde(bote, fenster: self)
     SchluesselfachKanal.instanz.melde(bote)
     Schluesselbund.instanz.melde(bote)
+    UpdateKanal.instanz.melde(bote)
     GlasKanal.instanz.melde(flutterViewController, fenster: self)
 
     super.awakeFromNib()

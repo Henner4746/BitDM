@@ -56,6 +56,7 @@ object BitdmMaschine {
     private var krypto: KryptoKanal? = null
     private var usb: UsbHidKanal? = null
     private var empfang: MethodChannel? = null
+    private var update: MethodChannel? = null
     var nahfunk: NahfunkKanal? = null
         private set
     var dateien: DateiKanal? = null
@@ -137,6 +138,8 @@ object BitdmMaschine {
         maschine = null
         empfang?.setMethodCallHandler(null)
         empfang = null
+        update?.setMethodCallHandler(null)
+        update = null
         dateien?.raeumeAuf()
         dateien = null
         // Aufnahmen, die als Karte auf "Jetzt senden" warteten: mit Dart geht
@@ -170,6 +173,15 @@ object BitdmMaschine {
     fun sage(was: String, grund: String? = null) {
         try {
             empfang?.invokeMethod(was, grund)
+        } catch (_: Exception) {
+            // Die Maschine geht gerade zu.
+        }
+    }
+
+    /** Android hat die neue Fassung nicht angenommen (UpdateEmpfang). */
+    fun updateGescheitert() {
+        try {
+            update?.invokeMethod("gescheitert", null)
         } catch (_: Exception) {
             // Die Maschine geht gerade zu.
         }
@@ -269,6 +281,11 @@ object BitdmMaschine {
         MethodChannel(bote, NahfunkKanal.KANAL, StandardMethodCodec.INSTANCE,
             bote.makeBackgroundTaskQueue()).setMethodCallHandler(nahfunk)
         EventChannel(bote, NahfunkKanal.EREIGNISSE).setStreamHandler(nahfunk)
+
+        // Eine neue Fassung an den Paketinstallierer geben (UpdateKanal.kt).
+        update = MethodChannel(bote, UpdateKanal.KANAL).also {
+            it.setMethodCallHandler(UpdateKanal(app))
+        }
 
         empfang = MethodChannel(bote, EmpfangsDienst.KANAL).also {
             it.setMethodCallHandler { aufruf, ergebnis -> empfangsRuf(app, aufruf, ergebnis) }

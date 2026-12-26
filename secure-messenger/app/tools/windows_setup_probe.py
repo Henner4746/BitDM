@@ -93,9 +93,14 @@ class Lauf:
     def wine(self, *befehl: str, frist: float = 240) -> subprocess.CompletedProcess:
         return subprocess.run(["wine", *befehl], capture_output=True, text=True, errors="replace", timeout=frist)
 
-    def warte(self, frist: float = 90) -> None:
+    def warte(self, frist: float = 200) -> None:
         """Bis kein Programm mehr laeuft."""
-        subprocess.run(["wineserver", "-w"], timeout=frist, check=False)
+        try:
+            subprocess.run(["wineserver", "-w"], timeout=frist, check=False)
+        except subprocess.TimeoutExpired:
+            self.pruefe("alles kommt zum Ende", False, self.wine("tasklist").stdout)
+            log = self.paketordner / "setup.log"
+            print(log.read_text("utf-8", "replace")[-3000:] if log.is_file() else "ohne setup.log", flush=True)
 
     def eintrag(self, wert: str, wo: str = EINTRAG) -> str | None:
         r = self.wine("reg", "query", wo, "/v", wert)

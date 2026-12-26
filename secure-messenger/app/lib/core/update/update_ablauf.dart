@@ -65,7 +65,13 @@ class UpdateAblauf extends ChangeNotifier {
     DateTime Function()? jetzt,
     Duration Function()? pause,
   })  : _jetzt = jetzt ?? DateTime.now,
-        _pause = pause ?? _einPaarMinuten;
+        _pause = pause ?? _einPaarMinuten {
+    einrichter.beiFehlschlag = () {
+      if (_lage != UpdateLage.bereit && _lage != UpdateLage.richtetEin) return;
+      _weggelegt = false;
+      _setze(UpdateLage.misslungen);
+    };
+  }
 
   final UpdateEinrichter einrichter;
   final UpdateLader lader;

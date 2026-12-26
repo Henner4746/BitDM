@@ -464,6 +464,47 @@ probiert, was nicht gehen darf. In der Zeile `BASIS=` vorher den eigenen Namen
 eintragen. Fuer die ganze Kette mit dem Relay gibt es
 `../server/durchstich_zwischenlager.py`, dort steht der Name in `RELAY`.
 
+## Neue Fassungen für BitDM selbst (seit 3.0.0)
+
+Nur für dateien.bitdm.net. Wer BitDM mit einem eigenen Relay baut, dessen
+Updater ist aus: er tauschte sein Programm sonst gegen unseres.
+
+Die App holt `https://dateien.bitdm.net/update/<fassung>/liste` und danach das
+Paket daneben. Was sie davon glaubt, entscheidet eine Unterschrift, die auf
+Henriks Rechner entsteht (`../tools/update_liste/ListeUnterschreiben.java`).
+**Dieser Server kann BitDM also nichts unterschieben**, nur etwas zurückhalten.
+
+In den `server`-Block von dateien.bitdm.net, vor `location /`:
+
+```nginx
+    # Neue Fassungen: eine unterschriebene Liste und die Pakete dazu.
+    location ~ "^/update/([0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4})/([A-Za-z0-9._-]{1,80})$" {
+        limit_except GET { deny all; }
+        default_type application/octet-stream;
+        alias /srv/bitdm-update/$1/$2;
+        add_header Cache-Control          "no-store" always;
+        add_header X-Content-Type-Options "nosniff"  always;
+    }
+```
+
+```bash
+install -d -o root -g root -m 0755 /srv/bitdm-update
+nginx -t && systemctl reload nginx
+```
+
+* **Der Ordner gehört root** und liegt nicht bei den Anhängen: die Kehrmaschine
+  räumte ihn dort nach 14 Tagen leer.
+* **Reihenfolge:** erst Pakete und `liste` hochladen, dann mit
+  `app/tool/update_liste_pruefen.dart <fassung>` prüfen, dann die Fassung ansagen
+  (`BITDM_NEUESTE_FASSUNG` am Relay). Umgekehrt findet jede App nichts und zeigt
+  nur den Hinweis.
+* **Eine Fassung ist schlecht:** die Ansage zurücknehmen oder auf eine höhere
+  setzen und den Relay neu starten. Ab der nächsten Anmeldung lädt und
+  installiert sie niemand mehr, auch wo sie schon bereitlag. Zurück auf eine
+  ältere geht es nie.
+* **Die Liste läuft nach 180 Tagen ab.** Dann sehen alle nur den Hinweis. Ist die
+  Fassung noch die neueste: `--verlaengern` und neu hochladen.
+
 ## Die Webseite
 
 Statische Dateien aus `../website`, dazu ein vHost mit eigenen

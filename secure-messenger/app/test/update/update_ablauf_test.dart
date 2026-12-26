@@ -391,6 +391,14 @@ void main() {
       expect(u.lage, UpdateLage.bereit);
     });
 
+    test('DAS SYSTEM SAGT ERST SPAETER NEIN (Android): dann steht es da', () async {
+      einrichter.beiFehlschlag!();
+      expect(u.lage, UpdateLage.misslungen);
+      await u.angesagt(null);
+      einrichter.beiFehlschlag!();
+      expect(u.lage, UpdateLage.nichts, reason: 'das gehoert zu etwas, das es nicht mehr gibt');
+    });
+
     test('INZWISCHEN AUSGETAUSCHT: verworfen und geloescht', () async {
       einrichter.wirft = const EinrichtenGescheitert('andere Datei', falscheDatei: true);
       await richteEin(u);

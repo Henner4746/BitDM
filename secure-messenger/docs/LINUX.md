@@ -69,7 +69,14 @@ Ohne `sudo`. Danach steht BitDM mit Symbol im Anwendungsmenue, und
 Einladungslinks (`bitdm://add/…`) oeffnen BitDM. Verschiebst du den Ordner,
 starte das Skript noch einmal.
 
-**Neue Fassung:** BitDM beenden, `~/bitdm` loeschen und neu entpacken. Deine
+**Neue Fassung (ab 3.0.0):** BitDM laedt sie von selbst und sagt, wenn sie bereit
+ist; „Neu starten“ tauscht den Ordner aus. Abschalten: Einstellungen › Ueber
+BitDM. Das geht nur, wenn der Ordner dir gehoert, sonst niemand hineinschreiben
+darf und nur das darin liegt, was BitDM mitbringt. Hast du etwas Eigenes
+hineingelegt oder gehoert er root, sagt BitDM nur, dass es eine neue gibt. Auf
+Dateisystemen ohne `RENAME_EXCHANGE` (etwa NFS) auch.
+
+**Von Hand:** BitDM beenden, `~/bitdm` loeschen und neu entpacken. Deine
 Nachrichten liegen woanders, in `~/.local/share/com.bitdm.bitdm/`.
 
 **Ausnahme:** Hast du BitDM 2.2.0 oder aelter nach `~/.local/share/bitdm`
@@ -80,6 +87,22 @@ entpacken.
 **Ganz entfernen:** erst in BitDM unter Einstellungen „Panik-Modus“ (das raeumt
 auch den Schluesselbund auf), dann den Menueeintrag austragen und
 `~/bitdm` und `~/.local/share/com.bitdm.bitdm` loeschen.
+
+---
+
+## Wie das Update funktioniert
+
+Die alte Fassung packt das gepruefte Paket daneben aus und ruft daraus
+`bitdm --tausche <ordner>`. Die neue sieht nach, ob sie hier laeuft, wartet, bis
+die alte weg ist, und wechselt beide Ordner in einem Schritt
+(`linux/runner/update_tausch.cc`, dort steht der ganze Ablauf). Meldet sie sich
+danach nicht, bevor sie die Datenbank oeffnet, kommt die alte zurueck.
+
+* `bitdm --startprobe` sagt mit 0, ob hier alles laedt.
+* Der ganze Weg mit zwei echten Bauten und allen boesen Faellen:
+  `tools/windows_pruefung.py --nur-update <bauten> <ergebnis>`. Zuletzt gruen am
+  26.12.2026 in einem Container mit Ubuntu 24.04 unter Xvfb (37 Pruefungen).
+* **Nicht geprueft:** ein echter Desktop und andere Distributionen.
 
 ---
 

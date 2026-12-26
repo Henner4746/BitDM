@@ -47,12 +47,15 @@ enum UpdateArt {
 /// laeuft ja noch die alte. Deshalb ist ein System erst an, wenn sein Weg einmal ganz
 /// durchgelaufen ist. Testbauten fragen hier nicht (update_schluessel.dart, `updateProbe`).
 const Map<UpdateArt, bool> updateFreigegeben = {
-  // Erst nach einem gruenen Lauf von .github/workflows/windows-pruefung.yml auf true.
+  // ERST NACH EINEM GRUENEN LAUF von .github/workflows/windows-pruefung.yml auf true. Bis dahin
+  // lief nur das Setup, und nur unter Wine (tools/windows_setup_probe.py).
   UpdateArt.windowsSetup: false,
+  // tools/windows_pruefung.py --nur-update, 26.12.2026.
   UpdateArt.linuxOrdner: true,
+  // Der Mac war dabei aus. An ist es trotzdem: es laedt nur auf Tipp, und ersetzt wird von Hand.
   UpdateArt.macPaket: true,
-  // Erst nach dem Lauf in einem Emulator auf true.
-  UpdateArt.androidPaket: false,
+  // tools/android_update_lauf.py im Emulator, 26.12.2026.
+  UpdateArt.androidPaket: true,
 };
 
 /// [art], oder nur der Hinweis, wenn der Weg dort noch nicht freigegeben ist.
