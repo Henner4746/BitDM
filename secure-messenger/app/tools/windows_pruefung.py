@@ -594,10 +594,8 @@ def beende_alle(programm: Path) -> None:
 
 
 def fassung_von(ordner: Path) -> str:
-    # version.json legt Flutter unter Windows nicht dazu. Dort nennt der Testbau seine Fassung im
-    # Ordnernamen (windows_testbau.py).
-    if WIN:
-        return ordner.name.rsplit("-", 1)[1]
+    if WIN:  # Dort legt Flutter kein version.json an. Der Ordner heisst nach der Fassung.
+        return ordner.name.removeprefix(f"{NAME}-")
     return json.loads((ordner / "data" / "flutter_assets" / "version.json").read_text("utf-8"))["version"]
 
 
@@ -910,7 +908,8 @@ def pruefe_abgeschossenes_setup(t, u, programm, soll, neu, vorher, frisch, neu_s
     if not eintrag:
         return
     # Wie Windows beim Anmelden: ausfuehren, und danach den Eintrag loeschen (das "!" davor).
-    subprocess.run(eintrag[0][1], timeout=300, check=False)
+    # Mit der Fernbedienung: das Setup startet BitDM danach selbst, und das erbt die Umgebung.
+    subprocess.run(eintrag[0][1], timeout=300, check=False, env={**os.environ, "BITDM_PROBE": str(t.probe)})
     import winreg  # noqa: PLC0415
 
     with winreg.OpenKey(winreg.HKEY_CURRENT_USER, EINMAL, 0, winreg.KEY_SET_VALUE) as k:
