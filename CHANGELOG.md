@@ -130,6 +130,7 @@ Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <
 **Windows und Linux.**
 
 - Windows: Identität und Wallet gehen nicht verloren, wenn ein anderes Programm ihre Datei gerade festhält. Auch Speichern geht dann.
+- Windows: Beim Deinstallieren bleibt jetzt liegen, was du selbst in den Programmordner gelegt hast. Bisher wurde der ganze Ordner gelöscht.
 - Linux: Emoji sind durchgehend bunt.
 - Linux: Geht kein Browser oder kein Programm für eine Datei auf, sagt BitDM es.
 - Linux: Mit einem Vorleseprogramm bleibt BitDM nicht mehr sekundenlang stehen.

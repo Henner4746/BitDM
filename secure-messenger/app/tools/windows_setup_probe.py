@@ -431,6 +431,23 @@ def etwas_eigenes(x: Lauf, alt: Path, neu: Path) -> None:
              eigen.is_file() and (x.programm / "bitdm.exe").is_file() and not x.gestartet(),
              (sorted(p.name for p in x.programm.glob("*")), x.gestartet()))
 
+    # DEINSTALLIEREN: bis 2.3.1 kam der ganze Ordner weg, auch wenn darin Fotos lagen.
+    def weg() -> None:
+        x.wine(x.win(x.programm / "unins000.exe"), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART")
+        x.warte()
+
+    for wo in ("urlaub.jpg", "Fotos/urlaub.jpg", "data/urlaub.jpg"):
+        x.frisch(alt)
+        eigen = lege(x.programm / wo)
+        weg()
+        rest = sorted(str(p.relative_to(x.programm)) for p in x.programm.rglob("*") if p.is_file())
+        x.pruefe(f"{wo}: beim Deinstallieren bleibt genau das liegen", rest == [wo], rest)
+    x.frisch(alt)
+    lege(x.programm / "data/flutter_assets/von-einem-abbruch.txt")
+    weg()
+    x.pruefe("nur ein Rest von einem Abbruch: der Ordner kommt ganz weg", not x.programm.exists(),
+             sorted(p.name for p in x.programm.rglob("*")))
+
 
 def festgehalten(x: Lauf, alt: Path, neu: Path) -> None:
     """Die neue Fassung startet nicht, und beim Zuruecktauschen haelt jemand eine ihrer Dateien offen."""

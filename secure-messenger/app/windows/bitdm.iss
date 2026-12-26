@@ -141,9 +141,11 @@ Filename: "{app}\{#ExeName}"; Description: "{cm:LaunchProgram,{#Name}}"; \
   Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
-; Der Bau-Ausgang, nicht die Nutzerdaten. Die liegen in %APPDATA%\com.bitdm
-; und bleiben, ausser jemand waehlt unten in [Code] ausdruecklich "Ja".
-Type: filesandordirs; Name: "{app}"
+; NICHT "{app}" (bis 2.3.1 stand es hier): wer BitDM in einen Ordner mit eigenen
+; Dateien eingerichtet hatte, etwa C:\Daten, verlor sie dabei alle. Was das Setup
+; hingelegt hat, nimmt Inno selbst wieder mit; den Rest macht WirfWeg in [Code].
+; Die Nutzerdaten liegen in %APPDATA%\com.bitdm und bleiben, ausser jemand waehlt
+; unten in [Code] ausdruecklich "Ja".
 ; Geladene Fassungen (lib\core\update). CompanyName und ProductName aus runner\Runner.rc.
 Type: filesandordirs; Name: "{localappdata}\com.bitdm\bitdm\update"
 
@@ -573,7 +575,12 @@ begin
               MB_YESNO or MB_DEFBUTTON2) = IDYES);
 
   if CurUninstallStep = usPostUninstall then
+  begin
     RaeumeHalbesUpdate();
+    // Was ein abgebrochenes Setup liegen liess, kennt Inno nicht. Liegt etwas Eigenes dabei, bleibt
+    // der Ordner stehen.
+    WirfWeg(RemoveBackslashUnlessRoot(ExpandConstant('{app}')));
+  end;
 
   if (CurUninstallStep = usPostUninstall) and DatenLoeschen then
     if not DelTree(DatenOrdner(), True, True, True) then
