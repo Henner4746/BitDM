@@ -52,7 +52,8 @@ const Map<UpdateArt, bool> updateFreigegeben = {
   UpdateArt.windowsSetup: false,
   // tools/windows_pruefung.py --nur-update, 26.12.2026.
   UpdateArt.linuxOrdner: true,
-  // Der Mac war dabei aus. An ist es trotzdem: es laedt nur auf Tipp, und ersetzt wird von Hand.
+  // Mit einem Testbau am echten Mac, 26.12.2026: Laden, Fortsetzen, falsche Unterschrift, andere
+  // Datei, abgelaufene Liste, und das Paket geht auf. Ersetzt wird von Hand.
   UpdateArt.macPaket: true,
   // tools/android_update_lauf.py im Emulator, 26.12.2026.
   UpdateArt.androidPaket: true,
