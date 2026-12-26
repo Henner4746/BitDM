@@ -2382,12 +2382,12 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
       <li class="yes"><span class="what de">Verschlüsselte Datenbank auf der Platte</span><span class="what en">Encrypted database on disk</span><span class="verdict de">auch am PC</span><span class="verdict en">on the PC too</span></li>
       <li class="yes"><span class="what de">App-Passwort als Sperre</span><span class="what en">App password as a lock</span><span class="verdict de">auch am PC</span><span class="verdict en">on the PC too</span></li>
       <li class="yes"><span class="what de">Anhänge aussuchen, schicken und öffnen</span><span class="what en">Choosing, sending and opening attachments</span><span class="verdict de">auch am PC</span><span class="verdict en">on the PC too</span></li>
-      <!-- Kanal bitdm/sprache gibt es nur in Kotlin (docs/FUNKTIONSVERGLEICH.md). -->
-      <li class="no"><span class="what de">Sprachnachrichten</span><span class="what en">Voice messages</span><span class="verdict de">nur Android</span><span class="verdict en">Android only</span></li>
-      <li class="no"><span class="what de">Fingerabdruck, Gerätesperre, Sicherheitsschlüssel</span><span class="what en">Fingerprint, device lock, security key</span><span class="verdict de">nur Android</span><span class="verdict en">Android only</span></li>
+      <!-- Sprache, Kamera und Touch ID am Mac seit X.Y.Z (docs/APPLE.md). -->
+      <li class="no"><span class="what de">Sprachnachrichten</span><span class="what en">Voice messages</span><span class="verdict de">Android, Mac</span><span class="verdict en">Android, Mac</span></li>
+      <li class="no"><span class="what de">Fingerabdruck, Gerätesperre, Sicherheitsschlüssel</span><span class="what en">Fingerprint, device lock, security key</span><span class="verdict de">Android, am Mac Touch ID</span><span class="verdict en">Android, Touch ID on Mac</span></li>
       <li class="no"><span class="what de">Push als Weckdienst</span><span class="what en">Push as a wake-up service</span><span class="verdict de">Android, Browser</span><span class="verdict en">Android, browser</span></li>
       <li class="no"><span class="what de">Nahbereich über Bluetooth</span><span class="what en">Nearby exchange over Bluetooth</span><span class="verdict de">nur Android</span><span class="verdict en">Android only</span></li>
-      <li class="no"><span class="what de">Einen QR-Code scannen</span><span class="what en">Scanning a QR code</span><span class="verdict de">nur Android</span><span class="verdict en">Android only</span></li>
+      <li class="no"><span class="what de">Einen QR-Code scannen</span><span class="what en">Scanning a QR code</span><span class="verdict de">Android, Mac</span><span class="verdict en">Android, Mac</span></li>
     </ul>
 
     <p class="hint">
@@ -2447,8 +2447,8 @@ footer.wrap{padding:0 var(--rail) 44px; margin:44px auto 0}
         <!-- "KEINE GRUPPEN" STIMMTE BIS 1.6.0. Seit dem 25.09.2026 gibt es
              Gruppen bis 20 Mitglieder (docs/FUNKTIONSVERGLEICH.md) und
              Sprachnachrichten auf Android; Anrufe weiterhin nicht. -->
-        <dd><span class="de">Einzelchats und Gruppen bis 20, mit Text, Anhängen bis 5 GB und auf Android Sprachnachrichten. Keine Anrufe.</span>
-            <span class="en">One-to-one chats and groups of up to 20, with text, attachments up to 5 GB and, on Android, voice messages. No calls.</span></dd>
+        <dd><span class="de">Einzelchats und Gruppen bis 20, mit Text, Anhängen bis 5 GB und auf Android und am Mac Sprachnachrichten. Keine Anrufe.</span>
+            <span class="en">One-to-one chats and groups of up to 20, with text, attachments up to 5 GB and, on Android and Mac, voice messages. No calls.</span></dd>
       </div>
       <!-- SEIT 1.7.0, HEIC/AVIF/Video seit 1.8.0 (25.09.2026). Belegt durch app/test/anhang/metadaten_test.dart:
            echte Bilder mit GPS, Hersteller, Modell, Zeit und Kommentar; danach
