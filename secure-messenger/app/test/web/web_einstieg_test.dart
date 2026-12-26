@@ -282,9 +282,9 @@ void main() {
       for (final e in ['vollständig', 'gut als Zweitgerät', 'zum Ausprobieren']) {
         expect(h, contains(e));
       }
-      // Pruefwerte bleiben aufklappbar: Android, Windows, Linux.
+      // Pruefwerte bleiben aufklappbar: Android, Windows, Mac, Linux.
       expect('Prüfwerte</span><span class="en">Check values</span></summary>'
-          .allMatches(h).length, 3);
+          .allMatches(h).length, 4);
     }, skip: _wurzel() == null ? 'website/ liegt hier nicht' : false);
 
     test('Webseite: Herunterladen ohne Sackgasse (k3-installation, 22.12.2026)', () {
