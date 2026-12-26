@@ -27,6 +27,11 @@ std::string update_programmordner();
 // schreibt hinein, und darin liegt nur, was BitDM mitbringt.
 bool update_ordner_taugt(const std::string& ordner);
 
+// Ob ein ANDERES KONTO dieses Rechners das Programm [pfad] offen hat. Zu sehen
+// ist davon nur der Aufruf: wer es mit einem Weg startet, der nicht mit "/"
+// anfaengt, faellt nicht auf.
+bool update_offen_bei_anderen(const std::string& pfad);
+
 // Raeumt neben dem Programmordner weg, was ein abgebrochener Tausch liegen
 // liess.
 void update_raeume();

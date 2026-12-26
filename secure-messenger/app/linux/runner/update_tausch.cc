@@ -38,13 +38,18 @@
 
 namespace {
 
-// Alles, was in einem ausgepackten BitDM liegt (linux/CMakeLists.txt;
-// test/update/update_linux_test.dart vergleicht). LIEGT ETWAS ANDERES DABEI,
-// WIRD NICHT GETAUSCHT: bei manchen steckt dort bitdm.db mit allen Nachrichten
-// (docs/LINUX.md), und der Tausch naehme sie mit.
+// Alles, was in einem ausgepackten BitDM liegt, oben und in data
+// (linux/CMakeLists.txt; test/update/update_linux_test.dart vergleicht). In lib
+// liegen nur Bibliotheken. LIEGT ETWAS ANDERES DABEI, WIRD NICHT GETAUSCHT: bei
+// manchen steckt dort bitdm.db mit allen Nachrichten (docs/LINUX.md) oder eine
+// Sicherung, und der alte Ordner wird danach geloescht.
+//
+// FAELLT IN EINER FASSUNG EIN NAME WEG, BLEIBT ER HIER STEHEN: geprueft wird
+// auch der Ordner der alten.
 constexpr const char* kMitgebracht[] = {
     "bitdm",      "lib",           "data",
     "README.txt", "menu-entry.sh", "com.bitdm.bitdm.desktop"};
+constexpr const char* kInData[] = {"flutter_assets", "icudtl.dat", "bitdm.png"};
 
 // So heissen die Ordner, die lib/core/update/update_linux.dart daneben anlegt;
 // dahinter sechs zufaellige Zeichen.
@@ -83,6 +88,7 @@ enum {
   kNichtGetauscht = 7,
   kZurueckgetauscht = 8,
   kNichtZurueck = 9,
+  kAnderesKonto = 10,
 };
 
 int startzeichen = -1;
@@ -145,11 +151,36 @@ bool jeder_eintrag(const std::string& ordner, F pruefe) {
   return gut;
 }
 
-bool bringt_bitdm_mit(const std::string& n) {
-  for (const char* m : kMitgebracht) {
+template <size_t N>
+bool steht_in(const char* const (&liste)[N], const std::string& n) {
+  for (const char* m : liste) {
     if (n == m) return true;
   }
   return false;
+}
+
+bool ist_bibliothek(const std::string& n) {
+  return n.find(".so.") != std::string::npos ||
+         (n.size() > 3 && n.compare(n.size() - 3, 3, ".so") == 0);
+}
+
+// Ob in [ordner] nur liegt, was BitDM mitbringt. Tiefer als data und lib sieht
+// das nicht nach: in flutter_assets heissen die Dateien je Fassung anders.
+bool nur_mitgebrachtes(const std::string& ordner) {
+  const std::string data = ordner + "/data", lib = ordner + "/lib";
+  // Fehlen darf beides: vielleicht kam ein Loeschen nur halb durch.
+  const auto fehlt = [](const std::string& o) {
+    return access(o.c_str(), F_OK) != 0 && errno == ENOENT;
+  };
+  return jeder_eintrag(ordner,
+                       [](const std::string& n) {
+                         return steht_in(kMitgebracht, n);
+                       }) &&
+         (fehlt(data) || jeder_eintrag(data,
+                                       [](const std::string& n) {
+                                         return steht_in(kInData, n);
+                                       })) &&
+         (fehlt(lib) || jeder_eintrag(lib, ist_bibliothek));
 }
 
 int loesche_eines(const char* pfad, const struct stat*, int, struct FTW*) {
@@ -160,13 +191,13 @@ int loesche_eines(const char* pfad, const struct stat*, int, struct FTW*) {
 // Loescht einen Tauschordner samt Inhalt. NUR EINEN SOLCHEN, und nur, wenn
 // nichts Fremdes darin liegt. Links wird nicht gefolgt.
 void loesche(const std::string& ordner) {
-  if (!ist_tauschordner(ordner) || !jeder_eintrag(ordner, bringt_bitdm_mit)) {
-    return;
-  }
+  if (!ist_tauschordner(ordner) || !nur_mitgebrachtes(ordner)) return;
   nftw(ordner.c_str(), loesche_eines, 16, FTW_DEPTH | FTW_PHYS | FTW_MOUNT);
 }
 
-// Ob gerade ein anderer Prozess mit dem Programm [pfad] laeuft.
+// Ob gerade ein anderer Prozess mit dem Programm [pfad] laeuft. Nur die des
+// eigenen Kontos: bei fremden sagt Linux nicht, welches Programm es ist
+// (update_offen_bei_anderen).
 bool laeuft(const std::string& pfad) {
   struct stat gesucht;
   if (stat(pfad.c_str(), &gesucht) != 0) return false;
@@ -183,6 +214,16 @@ bool laeuft(const std::string& pfad) {
     return true;
   });
   return da;
+}
+
+// Der erste Teil des Aufrufs von Prozess [nr], bei BitDM der Weg zum Programm.
+std::string aufruf(const std::string& nr) {
+  char text[PATH_MAX] = {0};
+  const int d = open(("/proc/" + nr + "/cmdline").c_str(), O_RDONLY | O_CLOEXEC);
+  if (d < 0) return "";
+  const ssize_t n = read(d, text, sizeof(text) - 1);
+  close(d);
+  return n > 0 ? text : "";
 }
 
 bool bibliotheken_da(const std::string& ordner) {
@@ -298,6 +339,7 @@ int tausche(const std::string& ziel) {
   }
   if (!bibliotheken_da(neu)) return kLaedtNicht;
   if (!kann_tauschen(neu)) return kTauschGehtNicht;
+  if (update_offen_bei_anderen(ziel + "/bitdm")) return kAnderesKonto;
   // Ausgepackt wurde nur fuer mich. Wer BitDM bisher starten durfte, darf es
   // weiter.
   if (chmod(neu.c_str(), zs.st_mode & 0777) != 0) return kOrdnerTaugtNicht;
@@ -384,7 +426,7 @@ bool update_ordner_taugt(const std::string& ordner) {
   bool programm = false;
   const bool nur_eigenes = jeder_eintrag(ordner, [&](const std::string& n) {
     struct stat e;
-    if (!bringt_bitdm_mit(n) || lstat((ordner + "/" + n).c_str(), &e) != 0 ||
+    if (lstat((ordner + "/" + n).c_str(), &e) != 0 ||
         !(S_ISREG(e.st_mode) || S_ISDIR(e.st_mode)) || !nur_ich_schreibe(e)) {
       return false;
     }
@@ -393,7 +435,25 @@ bool update_ordner_taugt(const std::string& ordner) {
     }
     return true;
   });
-  return nur_eigenes && programm;
+  return nur_eigenes && programm && nur_mitgebrachtes(ordner);
+}
+
+bool update_offen_bei_anderen(const std::string& pfad) {
+  struct stat gesucht;
+  if (stat(pfad.c_str(), &gesucht) != 0) return false;
+  bool da = false;
+  jeder_eintrag("/proc", [&](const std::string& n) {
+    struct stat s;
+    if (n[0] < '1' || n[0] > '9' || stat(("/proc/" + n).c_str(), &s) != 0 ||
+        s.st_uid == geteuid()) {
+      return true;
+    }
+    const std::string weg = aufruf(n);
+    da = weg[0] == '/' && stat(weg.c_str(), &s) == 0 &&
+         s.st_dev == gesucht.st_dev && s.st_ino == gesucht.st_ino;
+    return !da;
+  });
+  return da;
 }
 
 void update_raeume() {

@@ -3,7 +3,7 @@
 // Uebersetzt linux/runner/update_tausch.cc mit einem kleinen Hauptprogramm, das statt eines
 // Fensters einem Drehbuch folgt, und laesst die Dart-Haelfte (update_linux.dart) damit reden. Es
 // sind echte Prozesse und echte Ordner. Den ganzen Weg mit dem richtigen BitDM geht
-// tools/linux_update_lauf.sh.
+// tools/windows_pruefung.py --nur-update.
 //
 // WORAUF ES ANKOMMT: was auch passiert, am Platz liegt danach IMMER EIN GANZES BitDM.
 
@@ -19,8 +19,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../support/update_hilfe.dart';
 
-/// Was die erfundenen Programme tun, steht je Ordner in data/drehbuch; was sie taten, in der
-/// Datei, die data/protokoll nennt.
+/// Was die erfundenen Programme tun, steht je Ordner in data/flutter_assets/drehbuch; was sie
+/// taten, in der Datei, die protokoll daneben nennt.
 const _haupt = r'''
 #include "update_tausch.h"
 #include <stdio.h>
@@ -39,12 +39,13 @@ int main(int argc, char** argv) {
   const int e = update_auftrag(argc, argv);
   if (e >= 0) return e;
   if (argc == 3 && !strcmp(argv[1], "--taugt")) return update_ordner_taugt(argv[2]) ? 0 : 1;
+  if (argc == 3 && !strcmp(argv[1], "--bei-anderen")) return update_offen_bei_anderen(argv[2]) ? 0 : 1;
   if (argc == 2 && !strcmp(argv[1], "--raeume")) { update_raeume(); return 0; }
   update_merke_startzeichen();
   const std::string hier = update_programmordner();
-  const std::string buch = lies(hier + "/data/drehbuch");
-  if (FILE* f = fopen(lies(hier + "/data/protokoll").c_str(), "a")) {
-    fprintf(f, "%s %s\n", lies(hier + "/data/fassung").c_str(), argc > 1 ? argv[1] : "-");
+  const std::string buch = lies(hier + "/data/flutter_assets/drehbuch");
+  if (FILE* f = fopen(lies(hier + "/data/flutter_assets/protokoll").c_str(), "a")) {
+    fprintf(f, "%s %s\n", lies(hier + "/data/flutter_assets/fassung").c_str(), argc > 1 ? argv[1] : "-");
     fclose(f);
   }
   // GTK schreibt nach stderr. Wer dabei stirbt, war keine gute neue Fassung.
@@ -111,9 +112,9 @@ void main() {
     for (final b in ['libapp.so', 'libsqlite3.so', 'liblibsignal_frb.so']) {
       File(bibliothek!).copySync('${o.path}/lib/$b');
     }
-    File('${o.path}/data/fassung').writeAsStringSync(fassung);
-    File('${o.path}/data/drehbuch').writeAsStringSync(drehbuch);
-    File('${o.path}/data/protokoll').writeAsStringSync(protokoll().path);
+    File('${o.path}/data/flutter_assets/fassung').writeAsStringSync(fassung);
+    File('${o.path}/data/flutter_assets/drehbuch').writeAsStringSync(drehbuch);
+    File('${o.path}/data/flutter_assets/protokoll').writeAsStringSync(protokoll().path);
     File('${o.path}/data/flutter_assets/ballast').writeAsStringSync(fassung * ballast);
     File('${o.path}/README.txt').writeAsStringSync('BitDM $fassung');
     return o;
@@ -122,7 +123,7 @@ void main() {
   /// Welche Fassung ganz in [o] liegt. "halb", wenn etwas fehlt oder gemischt ist.
   String liegt(Directory o) {
     try {
-      final f = File('${o.path}/data/fassung').readAsStringSync();
+      final f = File('${o.path}/data/flutter_assets/fassung').readAsStringSync();
       final ganz = File('${o.path}/README.txt').readAsStringSync() == 'BitDM $f' &&
           File('${o.path}/data/flutter_assets/ballast').readAsStringSync().startsWith(f) &&
           File('${o.path}/data/flutter_assets/ballast').lengthSync() == f.length * 200000 &&
@@ -326,6 +327,9 @@ void main() {
     if (ohne()) return;
     bool taugt(String wo) => Process.runSync(programm!, ['--taugt', wo]).exitCode == 0;
     final gut = lege('gut', '1');
+    File('${gut.path}/data/icudtl.dat').createSync();
+    File('${gut.path}/data/bitdm.png').createSync();
+    File('${gut.path}/lib/libwebcrypto.so.1.2').createSync();
     expect(taugt(gut.path), isTrue);
     void nicht(String was, void Function(Directory o) tu) {
       final o = lege(was, '1');
@@ -336,6 +340,11 @@ void main() {
     // DAS WICHTIGSTE: bei manchen liegen hier die Nachrichten (docs/LINUX.md).
     nicht('mit Nachrichten', (o) => File('${o.path}/bitdm.db').createSync());
     nicht('mit etwas Eigenem', (o) => File('${o.path}/meine notizen.txt').createSync());
+    // EINE EBENE TIEFER GENAUSO: der alte Ordner wird nach dem Tausch geloescht, samt allem darin.
+    nicht('mit einer Sicherung in data',
+        (o) => File('${o.path}/data/bitdm-sicherung-2026-12-26.bitdm').createSync());
+    nicht('mit einem Ordner in data', (o) => Directory('${o.path}/data/Fotos').createSync());
+    nicht('mit etwas Eigenem in lib', (o) => File('${o.path}/lib/notiz.txt').createSync());
     nicht('ohne Programm', (o) => File('${o.path}/bitdm').deleteSync());
     nicht('fuer alle beschreibbar', (o) => Process.runSync('chmod', ['777', o.path]));
     nicht('darin etwas fuer alle beschreibbar',
@@ -350,6 +359,35 @@ void main() {
     Link('${ort.path}/verweis').createSync(gut.path);
     expect(taugt('${ort.path}/verweis'), isFalse);
   });
+
+  test('EIN ANDERES KONTO HAT ES OFFEN: das faellt auf, das eigene zaehlt dabei nicht', () async {
+    if (ohne()) return;
+    bool offen(String wo) => Process.runSync(programm!, ['--bei-anderen', wo]).exitCode == 0;
+    final o = lege('a', '1', drehbuch: 'haengt');
+    final p = await Process.start('${o.path}/bitdm', []);
+    addTearDown(p.kill);
+    await warteAuf(() => prot().isNotEmpty);
+    expect(offen('${o.path}/bitdm'), isFalse, reason: 'das sieht laeuft() genauer');
+    expect(offen('${ort.path}/gibt es nicht'), isFalse);
+
+    // Ein zweites Konto gibt es im Test nicht, aber auf jedem Rechner laeuft etwas, das root gehoert.
+    final ich = Process.runSync('id', ['-u']).stdout.toString().trim();
+    for (final d in Directory('/proc').listSync().whereType<Directory>()) {
+      if (int.tryParse(d.uri.pathSegments.lastWhere((s) => s.isNotEmpty)) == null) continue;
+      final String weg;
+      try {
+        weg = File('${d.path}/cmdline').readAsStringSync().split('\u0000').first;
+        final status = File('${d.path}/status').readAsStringSync();
+        if (RegExp(r'^Uid:\s+\d+\s+(\d+)', multiLine: true).firstMatch(status)?[1] == ich) continue;
+      } on FileSystemException {
+        continue;
+      }
+      if (!weg.startsWith('/') || !File(weg).existsSync()) continue;
+      expect(offen(weg), isTrue, reason: weg);
+      return;
+    }
+    markTestSkipped('hier laeuft nichts von anderen');
+  }, skip: !Platform.isLinux);
 
   test('VON HAND GERUFEN passiert nichts', () {
     if (ohne()) return;
@@ -367,21 +405,29 @@ void main() {
     final reif = lege('.bitdm-tausch-reif00', '1');
     final fremd = lege('.bitdm-tausch-fremd0', '1');
     File('${fremd.path}/bitdm.db').writeAsStringSync('Nachrichten');
+    final tiefer = lege('.bitdm-tausch-tiefer', '1');
+    File('${tiefer.path}/data/bitdm-sicherung.bitdm').writeAsStringSync('Nachrichten');
+    // Beim letzten Mal kam das Loeschen nicht bis zum Ende.
+    final halb = lege('.bitdm-tausch-halb00', '1');
+    Directory('${halb.path}/lib').deleteSync(recursive: true);
     final anders = Directory('${ort.path}/.bitdm-tauschen')..createSync();
     // Das Alter steht in der ctime, und die laesst sich nicht setzen.
     await Future<void>.delayed(const Duration(milliseconds: 3100));
     final frisch = lege('.bitdm-tausch-neu000', '1');
     Process.runSync('${a.path}/bitdm', ['--raeume']);
-    expect(reif.existsSync(), isFalse);
+    expect(reif.existsSync() || halb.existsSync(), isFalse);
     expect(frisch.existsSync(), isTrue, reason: 'dort packt vielleicht gerade jemand aus');
     expect(fremd.existsSync() && anders.existsSync(), isTrue);
+    expect(File('${tiefer.path}/data/bitdm-sicherung.bitdm').existsSync(), isTrue);
     expect(liegt(a), '1');
   });
 
   test('DIE NAMEN SIND DIE AUS linux/CMakeLists.txt', () {
     final quelle = File('linux/runner/update_tausch.cc').readAsStringSync();
-    final block = RegExp(r'kMitgebracht\[\] = \{([^}]*)\}').firstMatch(quelle)![1]!;
-    final namen = {for (final m in RegExp('"([^"]+)"').allMatches(block)) m[1]!};
+    Set<String> liste(String name) {
+      final block = RegExp('$name' r'\[\] = \{([^}]*)\}').firstMatch(quelle)![1]!;
+      return {for (final m in RegExp('"([^"]+)"').allMatches(block)) m[1]!};
+    }
     final bau = File('linux/CMakeLists.txt').readAsStringSync();
     // Was der Bau oben in den Ordner legt: das Programm, lib, data und die Dateien aus paket/.
     final soll = {
@@ -390,7 +436,18 @@ void main() {
       for (final e in Directory('linux/paket').listSync())
         if (!e.path.endsWith('.png')) e.uri.pathSegments.last,
     };
-    expect(namen, soll);
+    expect(liste('kMitgebracht'), soll);
+    // Und in data: die Schriftdaten, die Dateien der App und das Symbol. Was in lib liegt, sind
+    // Bibliotheken, die heissen mit jeder Fassung anders.
+    expect(bau, contains(r'install(FILES "${FLUTTER_ICU_DATA_FILE}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}"'));
+    expect(liste('kInData'), {
+      'icudtl.dat',
+      RegExp(r'set\(FLUTTER_ASSET_DIR_NAME "([^"]+)"\)').firstMatch(bau)![1]!,
+      for (final e in Directory('linux/paket').listSync())
+        if (e.path.endsWith('.png')) e.uri.pathSegments.last,
+    });
+    expect(RegExp(r'DESTINATION "\$\{INSTALL_BUNDLE_DATA_DIR\}"').allMatches(bau), hasLength(3),
+        reason: 'kommt etwas dazu, gehoert es in kInData');
   });
 
   test('DIE ABSPRACHE mit 3.0.0 steht auf beiden Seiten gleich da', () {
