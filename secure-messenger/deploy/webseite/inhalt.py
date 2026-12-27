@@ -1,0 +1,198 @@
+"""Texte der Themenseiten. Je Eintrag Deutsch und Englisch. EIN THEMA JE SEITE, kurze Saetze (Henrik, 27.12.2026).
+
+Bei jeder neuen Version: WERTE nachziehen. Die Angaben stammen aus der langen Startseite vom 26.12.2026.
+"""
+V = '3.0.0'
+GH = f'https://github.com/Henner4746/BitDM/releases/download/v{V}/'
+WERTE = {
+    'apk': (f'bitdm-{V}.apk', '61 MB', '69dee2337876ea01791a5f4da9db0ba3cd65fd5399d5b78fa2f6297fcc08e169'),
+    'exe': (f'bitdm-windows-setup-{V}.exe', '16 MB', '12ef18fb93d84588192f4310e44f0a1c501957dac80b72fda6943560c628ffcc'),
+    'zip': (f'bitdm-windows-{V}.zip', '19 MB', 'f2a1b0f8a9b3514b66bb8ff9b42d49c11d7c3d0fc1541d2e4288d9a808c3b289'),
+    'dmg': (f'{GH}BitDM-{V}-mac.dmg', '32 MB', 'e3ccced05e89c27c1946e646fcd4069ebe7da63d10911a28872d6c7870798963'),
+    'tar': (f'{GH}bitdm-linux-x64-{V}.tar.gz', '17 MB', '4ae3cdea534656bdde7e02393220972de37aed3eeda487074c8eb7b94b5fbd6b'),
+}
+ZERT = 'e325b01c08a1a679b6aac20ac9ae3ee255591b46b37dd92717f97085acc22063'
+REPO = 'bitdm.net/fdroid/repo?fingerprint=7C35B6517F5E4E2D35729C15EE9AC0839930E44C773D57ED60A959CD8F1D6B85'
+
+F, S, T, D, K = 'fakten', 'schritte', 'tabelle', 'details', 'knoepfe'
+
+
+def pruef(k, befehl):
+    d, _, h = WERTE[k]
+    d = d.rsplit('/', 1)[-1]
+    return ((f'Prüfwert für {d}', f'Checksum for {d}'),
+            (f'Er passt nur zur echten Datei:<br><code>{h}</code><br>Nachrechnen mit <code>{befehl} {d}</code>'.replace(f'{befehl} {d}', befehl.format(d)),
+             f'It only matches the genuine file:<br><code>{h}</code><br>Check it with <code>{befehl.format(d)}</code>'))
+
+
+# datei: (gruppe, (kurzname), (ueberschrift), (leitsatz), englische Beschreibung fuer Suchmaschinen, [bloecke])
+SEITEN = {
+ # ------------------------------------------------------------------ Funktionen
+ 'messaging-without-internet-bluetooth': ('f', ('Ohne Internet', 'Without internet'), ('Schreiben ohne Internet', 'Messaging without internet'),
+  ('Zwei Android-Handys in der Nähe schreiben sich direkt über Bluetooth. Kein WLAN, kein Mobilfunk, kein Server.', 'Two Android phones close together message each other directly over Bluetooth. No Wi-Fi, no mobile data, no server.'),
+  'Messaging without internet: with BitDM two Android phones nearby send end-to-end encrypted messages directly over Bluetooth. How to switch it on and what it needs.', [
+  (S, [(('Vorher Kontakte werden', 'Become contacts first'), ('Das geht nur mit Internet.', 'This needs the internet.')),
+       (('Auf beiden Handys einschalten', 'Switch it on on both phones'), ('Einstellungen › Verbindung › „Bluetooth benutzen“.', 'Settings › Connection › “Use Bluetooth”.')),
+       (('Schreiben wie immer', 'Write as usual'), ('Fehlt das Netz, nimmt BitDM von selbst Bluetooth. Die Nachricht trägt dann die Marke „Direkt“.', 'With no network, BitDM uses Bluetooth by itself. The message is then marked “Direct”.'))]),
+  (F, [(('Was ihr braucht', 'What you need'), ('Android 12, Bluetooth 5 und auf beiden Handys Version 3.0 oder neuer.', 'Android 12, Bluetooth 5 and version 3.0 or newer on both phones.')),
+       (('Was nicht geht', 'What it can’t do'), ('Fotos, Dateien und neue Kontakte brauchen Internet.', 'Photos, files and new contacts need the internet.')),
+       (('Deine ID bleibt geheim', 'Your ID stays hidden'), ('Dein Handy sendet nur ein Rauschen, das alle 15 Minuten wechselt. Dass ein Gerät funkt, sieht man trotzdem.', 'Your phone only sends noise that changes every 15 minutes. People can still tell that a device is transmitting.')),
+       (('Ganz ohne Server', 'No server at all'), ('Mit „Nur in der Nähe“ läuft keine Nachricht mehr über einen Server.', 'With “Nearby only”, no message goes through a server any more.'))]),
+  (D, [(('Wie weit reicht es?', 'How far does it reach?'), ('Gemessen haben wir zwei Meter im selben Raum: 325 Byte in 1,35 Sekunden (Juli 2026). Der Funk ist seitdem neu gebaut und auf zwei echten Handys noch nicht nachgemessen.', 'We measured two metres in the same room: 325 bytes in 1.35 seconds (July 2026). The radio part has been rebuilt since and not yet measured again on two real phones.')),
+       (('Sieht man, wer in der Nähe ist?', 'Can I see who is nearby?'), ('Nein, mit Absicht. Du siehst nur an der Nachricht, welchen Weg sie nahm.', 'No, on purpose. You only see on a message which way it came.'))])]),
+ 'large-files': ('f', ('Große Dateien', 'Large files'), ('Dateien bis 5 GB', 'Files up to 5 GB'),
+  ('Schick ganze Videos, verschlüsselt und ohne Umweg über eine Cloud.', 'Send whole videos, encrypted and without a detour through a cloud drive.'),
+  'Send files up to 5 GB with BitDM, end-to-end encrypted. How files are split, encrypted and deleted after 14 days.', [
+  (F, [(('Reißt die Verbindung ab', 'If the connection drops'), ('BitDM schickt in Stücken von 32 MiB. Es fehlt dann nur ein Stück, nicht die ganze Datei.', 'BitDM sends in 32 MiB pieces. Only one piece is missing then, not the whole file.')),
+       (('Nur ihr könnt sie öffnen', 'Only you can open them'), ('Jedes Stück hat einen eigenen Schlüssel. Den kennt der Speicher nie.', 'Each piece has its own key. The storage never learns it.')),
+       (('Nach 14 Tagen weg', 'Gone after 14 days'), ('Der Speicher löscht die Datei dann von selbst. Bei euch bleibt sie.', 'The storage then deletes the file by itself. You both keep yours.')),
+       (('Fotos verraten keinen Ort', 'Photos don’t reveal places'), ('BitDM entfernt vor dem Senden Ort, Kamera und Uhrzeit aus gängigen Fotos und Videos.', 'BitDM removes place, camera and time from common photos and videos before sending.'))]),
+  (D, [(('Welche Formate werden gesäubert?', 'Which formats are cleaned?'), ('JPEG, PNG, WebP, HEIC, AVIF, MP4, MOV und 3GP. Andere Formate gehen unverändert hinaus.', 'JPEG, PNG, WebP, HEIC, AVIF, MP4, MOV and 3GP. Other formats are sent unchanged.')),
+       (('Womit genau?', 'What exactly?'), ('AES-256-GCM. Die Nummer jedes Stücks ist mit beglaubigt, vertauschte Stücke fallen also auf.', 'AES-256-GCM. Each piece’s number is authenticated too, so swapped pieces are noticed.'))])]),
+ 'your-id': ('f', ('Deine ID', 'Your ID'), ('Deine ID statt deiner Nummer', 'Your ID instead of your number'),
+  ('56 Zeichen, auf deinem Gerät erzeugt. Kein Konto, keine Anmeldung.', '56 characters, created on your device. No account, no sign-up.'),
+  'Your BitDM ID replaces your phone number: 56 characters, created on your device, and at the same time your public key.', [
+  (F, [(('So findet man dich', 'How people find you'), ('Zeig deinen QR-Code oder schick deinen Link. Ein Adressbuch lädt BitDM nie hoch.', 'Show your QR code or send your link. BitDM never uploads an address book.')),
+       (('Vertippt? Fällt auf', 'Typos get noticed'), ('Eine Prüfsumme steckt mit drin. Mit einem Tippfehler wird nichts gesendet.', 'A checksum is built in. With a typo, nothing is sent.')),
+       (('Die ID ist dein Schlüssel', 'Your ID is your key'), ('Ein Server kann dir deshalb keinen falschen Schlüssel unterschieben.', 'So a server can’t slip you a wrong key.')),
+       (('Eigene Namen', 'Your own names'), ('Gib Kontakten Namen, wie du magst. Sie bleiben auf deinem Gerät.', 'Name your contacts as you like. The names stay on your device.'))])]),
+ 'groups': ('f', ('Gruppen', 'Groups'), ('Gruppen bis 20 Leute', 'Groups of up to 20'),
+  ('Schreiben, abstimmen, Fotos teilen. Auch der Name der Gruppe bleibt unter euch.', 'Write, vote, share photos. Even the group’s name stays between you.'),
+  'Encrypted BitDM groups for up to 20 people with polls, photos and files. The server never sees the group name.', [
+  (F, [(('Umfragen', 'Polls'), ('Frag die Runde, statt Antworten zu zählen.', 'Ask the group instead of counting replies.')),
+       (('Verteilerlisten', 'Broadcast lists'), ('Eine Nachricht an viele, jeder bekommt sie einzeln.', 'One message to many; each gets it separately.')),
+       (('Selbstlöschend', 'Disappearing'), ('Nachrichten können nach einer Stunde, einem Tag oder einer Woche verschwinden.', 'Messages can vanish after an hour, a day or a week.')),
+       (('Keine Anrufe', 'No calls'), ('BitDM kann nicht telefonieren. Sprachnachrichten gehen auf Android.', 'BitDM can’t make calls. Voice messages work on Android.'))])]),
+ # ------------------------------------------------------------------ Sicherheit
+ 'encryption': ('s', ('Verschlüsselung', 'Encryption'), ('Nur ihr könnt mitlesen', 'Only you can read it'),
+  ('Jede Nachricht wird auf deinem Gerät verschlüsselt und erst beim Empfänger wieder lesbar.', 'Every message is encrypted on your device and only readable again at the other end.'),
+  'How BitDM encrypts: the Signal protocol through Signal’s own open library libsignal, a new key per message, and a safety number to compare.', [
+  (F, [(('Signals Technik', 'Signal’s technology'), ('BitDM benutzt libsignal, die offene Bibliothek von Signal.', 'BitDM uses libsignal, Signal’s open library.')),
+       (('Jede Nachricht ein neuer Schlüssel', 'A new key per message'), ('Wer heute einen Schlüssel stiehlt, kann damit nicht lesen, was du gestern geschrieben hast.', 'Someone who steals a key today can’t use it to read what you wrote yesterday.')),
+       (('Selbst nachprüfen', 'Check it yourselves'), ('Vergleicht die 60-stellige Prüfnummer. Ist sie gleich, sitzt niemand dazwischen.', 'Compare the 60-digit safety number. If it matches, nobody is in between.')),
+       (('Noch kein Audit', 'No audit yet'), ('Von außen hat BitDM noch niemand geprüft. Der Quellcode ist offen.', 'Nobody has audited BitDM from outside yet. The source code is open.'))]),
+  (T, [(('Aufbau der Sitzung', 'Session setup'), 'PQXDH: X3DH (Curve25519) + Kyber-1024'), (('Laufendes Gespräch', 'Ongoing chat'), 'Double Ratchet'), (('Nachricht', 'Message'), 'AES-256-CBC + HMAC-SHA256'),
+       (('Unterschriften', 'Signatures'), 'XEdDSA'), (('Auffüllen der Länge', 'Length padding'), ('Vielfache von 256 Byte', 'Multiples of 256 bytes')), (('Datenbank auf dem Gerät', 'Database on the device'), 'ChaCha20-Poly1305')])]),
+ 'what-the-server-sees': ('s', ('Was der Server sieht', 'What the server sees'), ('Was der Server sieht', 'What the server sees'),
+  ('Deine Texte nicht. Dass du schreibst, schon.', 'Not your texts. But it does see that you write.'),
+  'What the BitDM server can see and what it can’t: no content, no names, but IDs, times, sizes and IP addresses.', [
+  (T, [(('Inhalt der Nachricht', 'Message content'), ('unsichtbar', 'hidden')), (('Namen deiner Kontakte und Gruppen', 'Names of your contacts and groups'), ('unsichtbar', 'hidden')), (('Genaue Länge', 'Exact length'), ('unsichtbar', 'hidden')),
+       (('Wer wem schreibt (als ID)', 'Who writes to whom (as IDs)'), ('sichtbar', 'visible')), (('Wann, und ungefähr wie viel', 'When, and roughly how much'), ('sichtbar', 'visible')), (('Deine IP-Adresse', 'Your IP address'), ('sichtbar', 'visible')), (('Wie viele Geräte du hast', 'How many devices you have'), ('sichtbar', 'visible'))]),
+  (F, [(('Weniger zeigen', 'Show less'), ('Mit Tor bleibt deine IP-Adresse verborgen, über Bluetooth der ganze Weg.', 'Tor hides your IP address, Bluetooth avoids the server altogether.')),
+       (('Selbst betreiben', 'Run your own'), ('Du kannst deinen <a href="docs.html">eigenen Server</a> nehmen.', 'You can use <a href="docs.html">your own server</a>.')),
+       (('Im Einzelnen', 'In detail'), ('Was wie lange gespeichert wird, steht im <a href="privacy.html">Datenschutz</a>.', 'What is stored for how long is in the <a href="privacy.html">privacy policy</a>.'))])]),
+ 'twelve-words': ('s', ('Zwölf Wörter', 'Twelve words'), ('Zwölf Wörter bringen dich zurück', 'Twelve words bring you back'),
+  ('Schreib sie auf Papier. Mit ihnen holst du deine ID auf jedes neue Gerät.', 'Write them on paper. With them you get your ID back on any new device.'),
+  'BitDM has no account and no password reset. Twelve words restore your identity on a new device. How to keep them safe.', [
+  (F, [(('Es gibt keinen anderen Weg', 'There is no other way'), ('Ohne die Wörter kann dir niemand helfen, auch wir nicht.', 'Without the words nobody can help you, not even we.')),
+       (('Zeig sie niemandem', 'Show them to nobody'), ('Wer sie kennt, kann sich als du ausgeben und deine Geräte abmelden.', 'Whoever knows them can pose as you and sign out your devices.')),
+       (('Nachrichten sind extra', 'Messages are separate'), ('Die Wörter bringen deine ID zurück. Für den Verlauf brauchst du eine Sicherung.', 'The words bring back your ID. For your history you need a backup.')),
+       (('Aufteilen geht auch', 'You can split them'), ('Gib Teile an Vertraute. Zum Beispiel reichen dann zwei von drei.', 'Give parts to people you trust. Two of three can be enough, for example.'))]),
+  (D, [(('Wie entsteht daraus der Schlüssel?', 'How do they become a key?'), ('Nach BIP39 (PBKDF2-HMAC-SHA512, 2048 Runden), danach leitet HKDF-SHA256 getrennte Schlüssel ab.', 'With BIP39 (PBKDF2-HMAC-SHA512, 2048 rounds); HKDF-SHA256 then derives separate keys.'))])]),
+ 'lost-phone': ('s', ('Handy verloren', 'Lost phone'), ('Handy weg? So geht es weiter', 'Phone gone? What to do'),
+  ('Mit deinen zwölf Wörtern bist du auf einem neuen Gerät schnell wieder da.', 'With your twelve words you’re quickly back on a new device.'),
+  'Lost your phone? Restore your BitDM identity with twelve words and sign out the old device.', [
+  (S, [(('BitDM neu installieren', 'Install BitDM again'), ('Auf irgendeinem Gerät.', 'On any device.')), (('Zwölf Wörter eingeben', 'Enter the twelve words'), ('Deine ID ist wieder da.', 'Your ID is back.')),
+       (('Altes Gerät abmelden', 'Sign out the old device'), ('Einstellungen › Identität & Geräte. Es bekommt danach nichts mehr.', 'Settings › Identity & devices. It receives nothing after that.'))]),
+  (F, [(('War es entsperrt?', 'Was it unlocked?'), ('Oder lagen die Wörter dabei? Dann leg eine neue Identität an.', 'Or were the words with it? Then create a new identity.')),
+       (('Aus der Ferne löschen', 'Wipe it remotely'), ('Das geht, wenn du es <a href="remote-wipe.html">vorher eingerichtet</a> hast.', 'This works if you <a href="remote-wipe.html">set it up beforehand</a>.'))])]),
+ 'panic-word': ('s', ('Panik-Wort', 'Panic word'), ('Ein Wort löscht alles', 'One word erases everything'),
+  ('Tipp es statt des Passworts ein, und BitDM löscht still alles auf diesem Gerät.', 'Type it instead of your password and BitDM silently erases everything on this device.'),
+  'The BitDM panic word: typed instead of the password, it silently erases all messages, contacts and keys on the device.', [
+  (F, [(('Einrichten', 'Set it up'), ('In den Einstellungen. Nimm ein Wort, das du nie aus Versehen tippst.', 'In the settings. Pick a word you’d never type by accident.')),
+       (('Niemand merkt es', 'Nobody notices'), ('Keine Rückfrage, keine Meldung. BitDM sieht danach aus wie frisch installiert.', 'No question, no message. BitDM then looks freshly installed.')),
+       (('Nicht zurückzuholen', 'Can’t be undone'), ('Die Schlüssel sind weg. Lesen kann die Daten danach niemand mehr.', 'The keys are gone. Nobody can read the data after that.')),
+       (('Deine ID bleibt dir', 'You keep your ID'), ('Mit den <a href="twelve-words.html">zwölf Wörtern</a> holst du sie woanders zurück.', 'With the <a href="twelve-words.html">twelve words</a> you get it back elsewhere.'))])]),
+ 'remote-wipe': ('s', ('Fernlöschung', 'Remote wipe'), ('Freunde können für dich löschen', 'Friends can wipe it for you'),
+  ('Ist dein Handy weg, lösen Menschen, denen du vertraust, gemeinsam die Löschung aus.', 'If your phone is gone, people you trust trigger the wipe together.'),
+  'BitDM remote wipe: trusted contacts can together erase your lost phone. How it works and when it doesn’t.', [
+  (S, [(('Vertraute wählen', 'Choose people'), ('Du legst fest, wie viele es braucht, etwa zwei von drei.', 'You decide how many it takes, two of three for example.')),
+       (('Codewort verabreden', 'Agree on a code word'), ('Sag es ihnen persönlich. Sie schicken es dir im Notfall als Nachricht.', 'Tell them in person. In an emergency they send it to you as a message.')),
+       (('Zehn Minuten Frist', 'Ten minutes’ grace'), ('Danach ist alles weg. Abbrechen kannst nur du, indem du entsperrst.', 'Then everything is gone. Only you can stop it, by unlocking.'))]),
+  (F, [(('Wichtig', 'Important'), ('Es klappt nur, solange das Handy online und BitDM darauf entsperrt ist.', 'It only works while the phone is online and BitDM on it is unlocked.'))])]),
+ 'app-lock': ('s', ('App-Sperre', 'App lock'), ('BitDM extra abschließen', 'Lock BitDM separately'),
+  ('Auch wer dein entsperrtes Handy in der Hand hält, kommt nicht an deine Chats.', 'Even someone holding your unlocked phone can’t get to your chats.'),
+  'Lock BitDM with a fingerprint, device lock, app password or a hardware security key.', [
+  (F, [(('Fingerabdruck oder Gesicht', 'Fingerprint or face'), ('Am schnellsten, auf Android.', 'The quickest way, on Android.')), (('App-Passwort', 'App password'), ('Geht auf jedem Gerät, auch am PC und im Browser.', 'Works on every device, also on a PC and in the browser.')),
+       (('Sicherheitsschlüssel', 'Security key'), ('Etwa ein YubiKey, per NFC oder Kabel. Nur auf Android.', 'A YubiKey for example, over NFC or cable. Android only.')),
+       (('Jeder Weg öffnet allein', 'Each one opens alone'), ('Richte nur ein, was du wirklich nutzen willst.', 'Only set up what you really want to use.'))])]),
+ 'screenshot-protection': ('s', ('Screenshot-Schutz', 'Screenshot protection'), ('Unsichtbar in Aufnahmen', 'Hidden from recordings'),
+  ('Teilst du den Bildschirm, sehen die anderen dein BitDM nicht.', 'When you share your screen, others don’t see your BitDM.'),
+  'BitDM hides its window from screenshots, recordings and streams, also in Discord, OBS and Teams (Android and Windows).', [
+  (F, [(('Auf Android', 'On Android'), ('Bildschirmfotos und Aufnahmen bleiben schwarz.', 'Screenshots and recordings stay black.')), (('Auf Windows', 'On Windows'), ('Das Fenster fehlt einfach, auch in Discord, OBS und Teams.', 'The window is simply missing, also in Discord, OBS and Teams.')),
+       (('Im Browser', 'In the browser'), ('Eine Webseite kann das nicht.', 'A website can’t do this.')), (('Eine Grenze', 'One limit'), ('Wer den Bildschirm abfotografiert, bekommt trotzdem ein Bild.', 'Someone who photographs your screen still gets a picture.'))])]),
+ # ------------------------------------------------------------------ Hilfe
+ 'faq': ('h', ('Häufige Fragen', 'Questions'), ('Häufige Fragen', 'Frequently asked questions'),
+  ('Kurz gefragt, kurz geantwortet.', 'Short questions, short answers.'),
+  'Frequently asked questions about BitDM, the free open-source messenger without a phone number.', [
+  (D, [(('Was ist BitDM?', 'What is BitDM?'), ('BitDM ist ein kostenloser, quelloffener Messenger mit Ende-zu-Ende-Verschlüsselung. Du brauchst weder Telefonnummer noch E-Mail.', 'BitDM is a free, open-source messenger with end-to-end encryption. You need neither a phone number nor an e-mail address.')),
+       (('Was kostet BitDM?', 'What does BitDM cost?'), ('Nichts. Keine Werbung, kein Tracking, kein Abo.', 'Nothing. No ads, no tracking, no subscription.')),
+       (('Ist es eine Alternative zu WhatsApp, Signal oder Threema?', 'Is it an alternative to WhatsApp, Signal or Threema?'), ('Für den Alltag ja. Die Unterschiede stehen im <a href="vs.html">Vergleich</a>.', 'For everyday use, yes. The <a href="vs.html">comparison</a> shows the differences.')),
+       (('Können meine Freunde mitmachen?', 'Can my friends join?'), ('Schick ihnen deinen Link aus der App. Sie brauchen BitDM auf dem Handy, am PC oder im Browser.', 'Send them your link from the app. They need BitDM on their phone, PC or in the browser.')),
+       (('Geht BitDM auf mehreren Geräten?', 'Does BitDM work on several devices?'), ('Ja, auf bis zu fünf.', 'Yes, on up to five.')),
+       (('Wurde BitDM geprüft?', 'Has BitDM been audited?'), ('Nur von uns selbst. Ein unabhängiges Audit gibt es noch nicht.', 'Only by ourselves. There is no independent audit yet.')),
+       (('Warum kommen Nachrichten manchmal später?', 'Why do messages sometimes arrive late?'), ('Auf Android sieht BitDM ab Werk alle 15 Minuten nach. Schneller stellst du es unter Einstellungen › Meldungen & Empfang. Im Browser muss der Tab offen sein.', 'On Android, BitDM checks every 15 minutes by default. Make it faster under Settings › Notifications & receiving. In the browser, the tab has to be open.')),
+       (('Was bedeuten die Häkchen?', 'What do the ticks mean?'), ('Uhr: wartet noch. Ein Haken: gesendet. Zwei: angekommen. Zwei im gefüllten Feld: gelesen.', 'Clock: still waiting. One tick: sent. Two: arrived. Two in a filled box: read.')),
+       (('Wie werde ich jemanden los?', 'How do I get rid of someone?'), ('Halte den Chat in der Liste gedrückt und wähle „Blockieren“.', 'Press and hold the chat in the list and choose “Block”.')),
+       (('Wie lösche ich alles?', 'How do I delete everything?'), ('Einstellungen, ganz unten: „Panik-Modus“. Ein Konto, das übrig bliebe, gibt es nicht.', 'Settings, at the very bottom: “Panic mode”. There is no account left behind.')),
+       (('Wer steckt dahinter?', 'Who is behind it?'), ('Ein unabhängiges Open-Source-Projekt aus Deutschland. App und Server liegen unter AGPL-3.0 auf <a href="https://github.com/Henner4746/BitDM">GitHub</a>.', 'An independent open-source project from Germany. App and server are on <a href="https://github.com/Henner4746/BitDM">GitHub</a> under AGPL-3.0.')),
+       (('Hat BitDM etwas mit BiT DMS, BITE oder Bitmanagement zu tun?', 'Is BitDM related to BiT DMS, BITE or Bitmanagement?'), ('Nein. Die Namen ähneln sich nur. BitDM ist ein Messenger und hat mit diesen Firmen nichts zu tun.', 'No. Only the names are similar. BitDM is a messenger and has nothing to do with those companies.'))]), ('suche', ('Nicht dabei? Durchsuche alle Seiten.', 'Not here? Search all pages.'))]),
+ 'limits': ('h', ('Was BitDM nicht kann', 'What BitDM can’t do'), ('Was BitDM nicht kann', 'What BitDM can’t do'),
+  ('Damit du es vorher weißt.', 'So you know beforehand.'),
+  'The limits of BitDM: no calls, groups of up to 20, visible metadata, no password reset, no independent audit yet.', [
+  (F, [(('Keine Anrufe', 'No calls'), ('BitDM ist zum Schreiben da.', 'BitDM is for writing.')), (('Gruppen bis 20', 'Groups of up to 20'), ('Größere gibt es nicht.', 'There are no larger ones.')),
+       (('Der Server sieht, wer wann schreibt', 'The server sees who writes when'), ('Nur nicht, was. <a href="what-the-server-sees.html">Mehr dazu</a>.', 'Just not what. <a href="what-the-server-sees.html">More</a>.')),
+       (('Kein Zurücksetzen', 'No reset'), ('Ohne die zwölf Wörter ist deine ID verloren.', 'Without the twelve words your ID is lost.')), (('Kein Audit', 'No audit'), ('Unabhängig geprüft ist BitDM noch nicht.', 'BitDM hasn’t been audited independently yet.')),
+       (('Kein App Store, kein Google Play', 'No App Store, no Google Play'), ('BitDM gibt es hier, auf GitHub und über unser F-Droid-Verzeichnis.', 'You get BitDM here, on GitHub and through our F-Droid repository.'))])]),
+ 'devices': ('h', ('Was geht wo?', 'What works where'), ('Was geht auf welchem Gerät?', 'What works on which device?'),
+  ('Android kann alles. Schreiben geht überall.', 'Android can do everything. Writing works everywhere.'),
+  'What BitDM can do on Android, Windows, Linux, Mac and in the browser.', [
+  (T, [(('Schreiben, Gruppen, Fotos und Dateien', 'Messages, groups, photos and files'), ('überall', 'everywhere')), (('App-Passwort', 'App password'), ('überall', 'everywhere')),
+       (('Sprachnachrichten', 'Voice messages'), 'Android, Mac*'), (('QR-Code scannen', 'Scan a QR code'), 'Android, Mac*'), (('Ohne Internet über Bluetooth', 'Without internet over Bluetooth'), 'Android'),
+       (('Fingerabdruck', 'Fingerprint'), 'Android, Mac*'), (('Sicherheitsschlüssel', 'Security key'), 'Android'), (('Screenshot-Schutz', 'Screenshot protection'), 'Android, Windows'), (('Wecken bei geschlossener App', 'Wake-up while closed'), ('Android, Browser', 'Android, browser'))]),
+  (F, [(('* Am Mac', '* On the Mac'), ('Eingebaut, aber dort noch von niemandem ausprobiert.', 'Built in, but nobody has tried it there yet.'))])]),
+ # ------------------------------------------------------------------ Download
+ 'install-android': ('d', ('Android', 'Android'), ('BitDM auf Android', 'BitDM on Android'), ('In einer Minute eingerichtet. Ab Android 9.', 'Set up in a minute. Android 9 or newer.'),
+  'Install BitDM on Android in three steps: download the APK, allow the installation, write down twelve words. Also through F-Droid.', [
+  (K, [('apk', 'APK herunterladen', 'Download APK'), ('fdroidrepos://' + REPO, 'In F-Droid hinzufügen', 'Add to F-Droid')]),
+  (S, [(('Herunterladen', 'Download'), ('Dein Browser warnt vor jeder App, die nicht aus dem Play Store kommt. Tippe auf „Trotzdem herunterladen“.', 'Your browser warns about every app from outside the Play Store. Tap “Download anyway”.')),
+       (('Öffnen und installieren', 'Open and install'), ('Fragt Android nach, erlaube „Dieser Quelle vertrauen“ und geh einen Schritt zurück.', 'If Android asks, switch on “Allow from this source” and go back one step.')),
+       (('Zwölf Wörter aufschreiben', 'Write down twelve words'), ('Beim ersten Start. Damit kommst du nach einem Handywechsel zurück.', 'At the first start. They bring you back when you change phones.'))]),
+  (D, [(('Play Protect meldet sich', 'Play Protect shows a warning'), ('Tippe auf „Weitere Details“ und dann auf „Trotzdem installieren“. Ob deine Datei echt ist, zeigt der Prüfwert.', 'Tap “More details”, then “Install anyway”. The checksum shows whether your file is genuine.')),
+       (('Updates', 'Updates'), ('BitDM sagt dir, wenn es eine neue Version gibt, und kann sie laden. Eingerichtet wird sie nie ungefragt.', 'BitDM tells you about a new version and can download it. It never installs anything without asking.')),
+       (('Der F-Droid-Knopf tut nichts', 'The F-Droid button does nothing'), ('Dann fehlt dir <a href="https://f-droid.org/">F-Droid</a> noch. Am PC: Scanne mit dem Handy diesen QR-Code.<br><img src="bilder/fdroid-repo.svg" width="164" height="164" alt="QR-Code zum F-Droid-Verzeichnis von BitDM" loading="lazy">', 'Then you don’t have <a href="https://f-droid.org/">F-Droid</a> yet. On a PC, scan this QR code with your phone.<br><img src="bilder/fdroid-repo.svg" width="164" height="164" alt="QR code for the BitDM F-Droid repository" loading="lazy">')),
+       (('F-Droid oder Obtainium', 'F-Droid or Obtainium'), (f'Diese Adresse in F-Droid als Verzeichnis eintragen:<br><code>https://{REPO}</code><br>Oder <a href="obtainium://app/%7B%22id%22%3A%22com.bitdm.bitdm%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FHenner4746%2FBitDM%22%2C%22author%22%3A%22Henner4746%22%2C%22name%22%3A%22BitDM%22%7D">in Obtainium hinzufügen</a>.', f'Add this address as a repository in F-Droid:<br><code>https://{REPO}</code><br>Or <a href="obtainium://app/%7B%22id%22%3A%22com.bitdm.bitdm%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FHenner4746%2FBitDM%22%2C%22author%22%3A%22Henner4746%22%2C%22name%22%3A%22BitDM%22%7D">add it to Obtainium</a>.')),
+       pruef('apk', 'sha256sum {}'),
+       (('Schlüssel der Unterschrift', 'Signing key'), (f'Er bleibt bei allen Versionen gleich:<br><code>{ZERT}</code>', f'It stays the same for all versions:<br><code>{ZERT}</code>'))])]),
+ 'install-iphone': ('d', ('iPhone', 'iPhone'), ('BitDM auf dem iPhone', 'BitDM on the iPhone'), ('Im App Store gibt es BitDM nicht. Du hast zwei Wege.', 'BitDM isn’t in the App Store. You have two ways.'),
+  'Use BitDM on an iPhone: in Safari on the Home Screen, or as a test version through SideStore.', [
+  (K, [('/app/', 'Im Browser öffnen', 'Open in the browser'), ('/iphone/', 'Mit SideStore installieren', 'Install with SideStore', 'p')]),
+  (S, [(('In Safari öffnen', 'Open in Safari'), ('Noch nichts einrichten.', 'Don’t set anything up yet.')), (('Auf den Home-Bildschirm', 'Add to Home Screen'), ('Tippe auf „Teilen“, dann auf „Zum Home-Bildschirm“.', 'Tap “Share”, then “Add to Home Screen”.')),
+       (('Dort einrichten', 'Set it up there'), ('Öffne BitDM über das neue Symbol. Leg ein App-Passwort fest und schreib die zwölf Wörter auf.', 'Open BitDM from the new icon. Set an app password and write down the twelve words.'))]),
+  (F, [(('Warum erst auf den Home-Bildschirm?', 'Why the Home Screen first?'), ('In Safari selbst kann Apple deine Daten löschen, wenn du BitDM eine Woche nicht öffnest.', 'In Safari itself, Apple may delete your data if you don’t open BitDM for a week.')),
+       (('SideStore ist zum Basteln', 'SideStore is for tinkerers'), ('Eine Testversion: alle 7 Tage erneuern, keine Benachrichtigungen, noch auf keinem echten iPhone ausprobiert. Zurzeit scheitert dort oft schon die Anmeldung.', 'A test version: renew it every 7 days, no notifications, not yet tried on a real iPhone. Signing in there often fails at the moment.'))])]),
+ 'install-windows': ('d', ('Windows', 'Windows'), ('BitDM auf Windows', 'BitDM on Windows'), ('Ohne Adminrechte, nur für deinen Benutzer. 64 Bit.', 'No admin rights, only for your user. 64-bit.'),
+  'Install BitDM on Windows in three steps, including what to do when SmartScreen shows a warning.', [
+  (K, [('exe', 'Installer herunterladen', 'Download installer'), ('zip', 'Als Zip', 'As a zip')]),
+  (S, [(('Installer öffnen', 'Open the installer'), ('Du findest ihn unter „Downloads“.', 'You’ll find it in “Downloads”.')), (('Windows warnt', 'Windows shows a warning'), ('Klicke auf „Weitere Informationen“, dann auf „Trotzdem ausführen“. BitDM hat kein bezahltes Zertifikat.', 'Click “More info”, then “Run anyway”. BitDM has no paid certificate.')),
+       (('Zwölf Wörter aufschreiben', 'Write down twelve words'), ('Beim ersten Start. Damit kommst du immer zurück.', 'At the first start. They always bring you back.'))]),
+  (D, [(('Es gibt keinen Knopf „Trotzdem ausführen“', 'There is no “Run anyway” button'), ('Dann ist „Smart App Control“ an. Es erlaubt keine Ausnahmen. Nimm <a href="/app/">BitDM im Browser</a>.', 'Then “Smart App Control” is on. It allows no exceptions. Use <a href="/app/">BitDM in the browser</a>.')), pruef('exe', 'certutil -hashfile {} SHA256'), pruef('zip', 'certutil -hashfile {} SHA256')])]),
+ 'install-mac': ('d', ('Mac', 'Mac'), ('BitDM auf dem Mac', 'BitDM on the Mac'), ('Für Apple-Chip und Intel, ab macOS 12.', 'For Apple silicon and Intel, macOS 12 or newer.'),
+  'Install BitDM on a Mac in three steps, including how to open it when macOS shows a warning.', [
+  (K, [('dmg', 'Paket herunterladen', 'Download package')]),
+  (S, [(('In „Programme“ ziehen', 'Drag to “Applications”'), ('Öffne die Datei und zieh BitDM hinüber.', 'Open the file and drag BitDM across.')), (('Einmal öffnen', 'Open it once'), ('macOS warnt, weil wir Apple nichts dafür bezahlen. Klick auf „Fertig“, nicht auf „In den Papierkorb legen“.', 'macOS shows a warning because we don’t pay Apple for this. Click “Done”, not “Move to Trash”.')),
+       (('Erlauben', 'Allow it'), ('Systemeinstellungen › Datenschutz & Sicherheit, ganz unten „Dennoch öffnen“.', 'System Settings › Privacy & Security, at the bottom “Open Anyway”.'))]),
+  (D, [(('Was ist noch nicht ausprobiert?', 'What hasn’t been tried yet?'), ('Getestet ist nur ein Mac mit Apple-Chip und macOS 27. Aufnehmen, QR-Codes scannen und Touch ID hat dort noch niemand ausprobiert. Bluetooth und Sicherheitsschlüssel gehen nicht.', 'We only tested one Mac with Apple silicon and macOS 27. Nobody has tried recording, scanning QR codes or Touch ID there yet. Bluetooth and security keys don’t work.')), pruef('dmg', 'shasum -a 256 {}')])]),
+ 'install-linux': ('d', ('Linux', 'Linux'), ('BitDM auf Linux', 'BitDM on Linux'), ('Entpacken und starten. 64 Bit, mit GTK 3 und libsecret.', 'Unpack and run. 64-bit, with GTK 3 and libsecret.'),
+  'Run BitDM on Linux: download the tar.gz, unpack it and start it.', [
+  (K, [('tar', 'Paket herunterladen', 'Download package')]),
+  (S, [(('Entpacken', 'Unpack'), ('In einen eigenen Ordner.', 'Into its own folder.')), (('Starten', 'Run'), ('Dort <code>./bitdm</code> aufrufen.', 'Run <code>./bitdm</code> there.')), (('Schlüsselbund entsperren', 'Unlock the keyring'), ('Ohne ihn zeigt BitDM „Erneut versuchen“.', 'Without it BitDM shows “Try again”.'))]),
+  (D, [(('Worauf ist es getestet?', 'What was it tested on?'), ('Bisher nur in einem Debian-Container, noch auf keinem echten Rechner. Auch die Benachrichtigungen sind dort noch nicht geprüft. Selbst bauen: <a href="https://github.com/Henner4746/BitDM/blob/main/secure-messenger/docs/LINUX.md">Anleitung</a>.', 'So far only in a Debian container, not on a real computer. Notifications haven’t been checked there either. Build it yourself: <a href="https://github.com/Henner4746/BitDM/blob/main/secure-messenger/docs/LINUX.md">guide</a>.')), pruef('tar', 'sha256sum {}')])]),
+ 'install-browser': ('d', ('Browser', 'Browser'), ('BitDM im Browser', 'BitDM in the browser'), ('Ohne Installation, zum Ausprobieren oder am fremden Rechner.', 'Nothing to install, to try it out or on someone else’s computer.'),
+  'Use BitDM in the browser without installing anything. What works and what doesn’t.', [
+  (K, [('/app/', 'Im Browser öffnen', 'Open in the browser')]),
+  (F, [(('Setz ein App-Passwort', 'Set an app password'), ('Ohne ist deine ID nach dem Neuladen weg. Die zwölf Wörter bringen sie zurück.', 'Without one your ID is gone after a reload. The twelve words bring it back.')), (('Lass den Tab offen', 'Keep the tab open'), ('Nur dann kommen Nachrichten an. Auf Wunsch weckt dich dein Browser.', 'Messages only arrive then. Your browser can wake you if you like.')),
+       (('Was fehlt', 'What’s missing'), ('Sprachnachrichten und Bluetooth.', 'Voice messages and Bluetooth.')), (('In Safari', 'In Safari'), ('Dort kann Apple deine Daten nach einer Woche ohne Besuch löschen.', 'Apple may delete your data there after a week without a visit.'))])]),
+ 'drafts': ('', ('Andere Entwürfe', 'Other designs'), ('So könnte bitdm.net auch aussehen', 'bitdm.net could look like this, too'), ('Sechs Entwürfe zum Durchprobieren, nur auf Deutsch.', 'Six designs to play with, in German only.'), 'Six alternative designs for bitdm.net.', [('entwuerfe', None)]),
+}
+GRUPPEN = [('f', ('Funktionen', 'Features'), []), ('s', ('Sicherheit', 'Security'), []), ('h', ('Hilfe', 'Help'), [('vs', ('Vergleich', 'Comparison')), ('docs', ('Eigener Server', 'Your own server')), ('suche', ('Suche', 'Search'))]), ('d', ('Download', 'Download'), [])]

@@ -102,7 +102,11 @@ void main() {
   test('Die Downloads sind dieselben wie auf der Startseite', () {
     // Steigt die Version, muss die Einladungsseite mit: sonst laedt gerade der
     // Eingeladene eine alte oder gar keine Datei.
-    final start = File('$web/index.html').readAsStringSync();
+    // Seit 27.12.2026 hat jedes System seine eigene Seite.
+    final start = [
+      for (final s in ['android', 'windows', 'linux'])
+        File('$web/install-$s.html').readAsStringSync(),
+    ].join();
     final apk = RegExp(r'bitdm-\d+\.\d+\.\d+\.apk');
     final exe = RegExp(r'bitdm-windows-setup-\d+\.\d+\.\d+\.exe');
     final tar = RegExp(r'bitdm-linux-x64-\d+\.\d+\.\d+\.tar\.gz');

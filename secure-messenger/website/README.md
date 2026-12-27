@@ -27,6 +27,20 @@ website/
 └─ README.md
 ```
 
+## Startseite und Themenseiten werden gebaut (seit 27.12.2026)
+
+`index.html` und die Themenseiten (ein Thema je Seite) baut `python deploy/webseite_bauen.py`.
+Texte und Prüfwerte stehen in `deploy/webseite/inhalt.py`, das Aussehen in `deploy/webseite/stil.css`.
+Das Ergebnis wird mit eingecheckt, der Server liefert nur fertige Dateien. **Bei jeder neuen Version**
+`V` und `WERTE` in `inhalt.py` nachziehen und neu bauen.
+
+Vergleich, Server, Datenschutz, Nutzungsregeln, SideStore-Anleitung und die Ratgeber kommen aus
+`deploy/webseite/alt/`. **Texte dort ändern, nicht in `website/`.** Von Hand gepflegt bleiben nur `add.html` und `404.html`.
+
+**Google:** Die Startseite soll bei „BitDM“ vorn stehen. „BitDM“ bleibt darum in Überschrift, Titel und
+Beschreibung, bestehende Adressen bleiben gültig, und die alten Sprünge (`/#faq` und so weiter) führen
+auf die neuen Seiten.
+
 ## Warum sie so aussieht, wie sie aussieht
 
 Die Gestaltung erbt die Nocturne-Welt aus App und Prototyp und tritt als
@@ -59,6 +73,19 @@ beiden Seiten eine leere Liste — das ist nachprüfbar, nicht behauptet.
 Eine Zusage in der Datenschutzerklärung, die der Server nicht einhält, wäre eine
 falsche Angabe gegenüber Google **und** gegenüber den Nutzern. Punkt 5 ist
 deshalb bereits umgesetzt und nachgewiesen; die Punkte 1 bis 4 stehen noch aus.
+
+## Skripte in den Seiten
+
+Jede Seite nennt oben in einer eigenen CSP die Fingerabdrücke ihrer Skripte.
+**Nach jeder Änderung an einem `<script>`** im Ordner `secure-messenger`:
+
+```bash
+python deploy/webseite_skripte.py website
+```
+
+Sonst steht das Skript still; `app/test/web/webseite_skripte_test.dart` merkt es
+vorher. Warum: `../deploy/webapp/README.md`, „Eine Adresse für Webseite und App“.
+Auch `experimentell/` braucht das, vor dem Packen.
 
 ## Bei jedem Release nachziehen
 

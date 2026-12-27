@@ -1,0 +1,175 @@
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title data-de="Messenger ohne Telefonnummer: So geht es | BitDM" data-en="Messenger without a phone number: how it works | BitDM">Messenger without a phone number: how it works | BitDM</title>
+<meta name="description" content="Use a messenger without a phone number: an ID, an invite link or your public key as the address. What each one reveals and what you give up.">
+<link rel="canonical" href="https://bitdm.net/messenger-without-phone-number.html">
+<meta name="theme-color" content="#0b0c12">
+<meta name="color-scheme" content="dark">
+<meta name="robots" content="index,follow">
+<link rel="icon" href="/favicon.ico?v=2" sizes="48x48">
+<link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="BitDM">
+<meta property="og:url" content="https://bitdm.net/messenger-without-phone-number.html">
+<meta property="og:title" content="Messenger without a phone number: how it works">
+<meta property="og:description" content="An ID, an invite link or your public key as the address. What each way reveals and what you give up for it.">
+<meta property="og:image" content="https://bitdm.net/bilder/vorschau-en.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="BitDM: messenger without a phone number. On the right a chat in the app.">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="de_DE">
+<meta name="twitter:card" content="summary_large_image">
+<!-- Datenblock, kein Skript. Die FAQ-Antworten sind woertlich die englischen
+     Antworten unten auf der Seite — sichtbarer Text und Datenblock duerfen
+     nicht auseinanderlaufen. Beim Aendern beide anfassen. -->
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Article",
+      "@id": "https://bitdm.net/messenger-without-phone-number.html#article",
+      "headline": "Messenger without a phone number: how it works",
+      "description": "Use a messenger without a phone number: an ID, an invite link or your public key as the address. What each one reveals and what you give up.",
+      "inLanguage": ["en", "de"],
+      "datePublished": "2026-10-14",
+      "dateModified": "2026-12-22",
+      "mainEntityOfPage": "https://bitdm.net/messenger-without-phone-number.html",
+      "author": {"@id": "https://bitdm.net/#projekt", "@type": "Organization", "name": "BitDM", "url": "https://bitdm.net/"},
+      "publisher": {"@id": "https://bitdm.net/#projekt", "@type": "Organization", "name": "BitDM", "url": "https://bitdm.net/"},
+      "about": {"@id": "https://bitdm.net/#app", "@type": "SoftwareApplication", "name": "BitDM", "url": "https://bitdm.net/", "applicationCategory": "CommunicationApplication"}
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://bitdm.net/messenger-without-phone-number.html#faq",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Is there a messenger that works without a phone number?",
+          "acceptedAnswer": {"@type": "Answer", "text": "Yes, several. Threema and Session give you an ID, SimpleX uses a separate invite link for each contact, and in BitDM your public key is your ID. BitDM is free and open source under AGPL-3.0."}
+        },
+        {
+          "@type": "Question",
+          "name": "How do I add someone without a phone number?",
+          "acceptedAnswer": {"@type": "Answer", "text": "In BitDM you open the other person's invite link, scan their QR code or paste their 56-character ID. The app doesn't upload anything from your address book."}
+        },
+        {
+          "@type": "Question",
+          "name": "How do I get my account back without a phone number?",
+          "acceptedAnswer": {"@type": "Answer", "text": "There's no account to reset. On a new device you restore your identity with your 12 words, or with the parts you gave to trusted contacts. Old messages only come back from an encrypted backup."}
+        }
+      ]
+    }
+  ]
+}
+</script>
+<!-- INHALT -->
+  <header class="page">
+    <span class="screen screen-lit de">Ratgeber</span>
+    <span class="screen screen-lit en">Guide</span>
+    <h1><span class="de">Messenger ohne Telefonnummer</span><span class="en">Messenger without a phone number</span></h1>
+    <p class="stamp">
+      <span class="de">Welche Wege es ohne Nummer gibt und was du bei jedem hergibst. Stand: 22.&nbsp;Dezember 2026.</span>
+      <span class="en">The ways to do it without a number, and what each one gives away. As of 22&nbsp;December 2026.</span>
+    </p>
+  </header>
+
+  <section>
+    <h2><span class="de">Was an der Telefonnummer stört</span><span class="en">What's wrong with using your number</span></h2>
+    <div class="headline-claim">
+      <p class="de">Ein Messenger ohne Telefonnummer gibt dir statt der Nummer etwas anderes zum Weitergeben, und das <strong>führt nicht auf dich zurück</strong>.</p>
+      <p class="en">A messenger without phone numbers gives you something else to share instead, and it <strong>doesn't lead back to you</strong>.</p>
+    </div>
+    <p class="de">Die meisten Messenger wollen als Erstes deine Telefonnummer und machen sie zu deinem Konto und zu dem Weg, über den andere dich finden. Das ist bequem. Nur läuft eine Nummer oft auf deinen Namen und lässt sich schwer wechseln, und wer sie hat, kann dich anrufen, dir eine SMS schicken oder dich in seinem Adressbuch wiederfinden.</p>
+    <p class="en">Most messengers ask for your phone number first and use it as your account and as the way people find you. That's convenient. But a number is often registered in your name and it's hard to change, and anyone who has it can call or text you, or find you in their own address book.</p>
+  </section>
+
+  <section>
+    <h2><span class="de">Drei Wege ohne Nummer</span><span class="en">Three ways to do without it</span></h2>
+    <ul class="ways">
+      <li>
+        <span class="way-name de">Eine Kennung (Threema, Session)</span>
+        <span class="way-name en">An ID (Threema, Session)</span>
+        <span class="de">Du bekommst eine Kennung (Threema-ID, Session-ID), die du weitergibst wie sonst eine Nummer, nur dass sie nicht verrät, wer du bist.</span>
+        <span class="en">You get an identifier (Threema ID, Session ID) that you share the way you'd share a number, except that it doesn't say who you are.</span>
+      </li>
+      <li>
+        <span class="way-name de">Ein Einladungslink je Kontakt (SimpleX)</span>
+        <span class="way-name en">An invite link per contact (SimpleX)</span>
+        <span class="de">Eine dauerhafte Kennung gibt es hier gar nicht. Jeder Kontakt bekommt einen eigenen Link, und ohne Link von dir findet dich niemand. Dafür hast du auch keine feste Adresse, die du auf eine Karte drucken könntest.</span>
+        <span class="en">There's no permanent identifier at all. Each contact gets its own link, and nobody can find you unless you've given them one. But there's also no fixed address you could print on a card.</span>
+      </li>
+      <li>
+        <span class="way-name de">Der Schlüssel als ID (BitDM)</span>
+        <span class="way-name en">The key as the ID (BitDM)</span>
+        <span class="de">Beim ersten Start erzeugt BitDM auf deinem Telefon ein Schlüsselpaar. Die 56 Zeichen lange ID, die du siehst, ist dessen öffentliche Hälfte plus drei Prüfbytes gegen Tippfehler. Weil die ID der Schlüssel <em>ist</em>, schlägt kein Server ihn in einem Verzeichnis nach, und deshalb kann auch keiner deinen Kontakten einen falschen unterschieben.</span>
+        <span class="en">When you first start BitDM, it creates a key pair on your phone. The 56-character ID it shows is the public half, plus three check bytes to catch typos. Because the ID <em>is</em> the key, there's no directory for a server to look it up in, so no server can give your contacts the wrong one.</span>
+      </li>
+    </ul>
+    <p class="de">Die Tabelle auf der <a href="vs.html">Vergleichsseite</a> stellt Signal, WhatsApp und die drei oben nebeneinander und zeigt, was jeder verlangt und bietet.</p>
+    <p class="en">The table on the <a href="vs.html">comparison page</a> puts Signal, WhatsApp and the three above side by side, with what each one asks for and offers.</p>
+  </section>
+
+  <section>
+    <h2><span class="de">Was du dafür aufgibst</span><span class="en">What you give up</span></h2>
+    <ul class="de">
+      <li><strong>Keine SMS, die dir das Konto zurückholt.</strong> In BitDM sind zwölf Wörter der einzige Weg zurück; mit ihnen stellst du deine Identität auf einem neuen Gerät wieder her. Verlierst du sie, ist die ID weg, und niemand kann sie zurücksetzen. Du kannst die Wörter auch in Teile für Vertrauenspersonen zerlegen; je nach Wahl stellen 2 von 3, 3 von 5 oder 4 von 7 Teilen sie wieder her.</li>
+      <li><strong>Niemand stößt zufällig auf dich.</strong> Weil kein Adressbuch hochgeladen wird, findet dich keiner aus Versehen, gezielt suchen kann dich aber auch keiner. Ihr tauscht eure IDs per Einladungslink, per QR-Code oder durch Einfügen.</li>
+      <li><strong>Deine ID ist eine feste Kennung.</strong> Wer deine BitDM-ID hat, kann dir schreiben, solange du sie benutzt. Eine neue ID ist eine neue Identität, die du allen Kontakten neu geben musst. SimpleX umgeht das mit Links je Kontakt; bei BitDM ist die ID als Schlüssel der Kern des Entwurfs.</li>
+      <li><strong>Namen gibst du selbst.</strong> BitDM kennt keine Namen und zeigt jeden als ID und Muster. Du kannst jedem Kontakt einen Namen geben, den nur du siehst.</li>
+      <li><strong>Wer die zwölf Wörter hat, gilt als du.</strong> Mit denselben Wörtern und einem Code von einem vorhandenen Gerät kommt ein weiteres dazu (bis zu fünf). Ein gestohlenes Telefon meldest du ab; kennt der Dieb aber auch die Wörter, kann er dasselbe mit deinen Geräten tun, und dann hilft nur eine neue Identität.</li>
+    </ul>
+    <ul class="en">
+      <li><strong>No text message to recover your account.</strong> In BitDM, twelve words are the only way back, and they restore your identity on a new device. If you lose them, the ID is gone, and there's nobody who could reset it. You can also split the words into parts for people you trust; depending on what you pick, 2 of 3, 3 of 5 or 4 of 7 parts restore them.</li>
+      <li><strong>Nobody stumbles across you.</strong> Since no address book gets uploaded, people can't find you by accident, but they can't look you up on purpose either. You swap IDs by invite link, by QR code or by pasting them.</li>
+      <li><strong>Your ID is a fixed identifier.</strong> Anyone who has your BitDM ID can write to you for as long as you use it. A new ID means a new identity, which you'd have to hand out to your contacts again. SimpleX gets around this with per-contact links; in BitDM, using the key as the ID is the core of the design.</li>
+      <li><strong>You name people yourself.</strong> BitDM knows no names and shows each contact as an ID and a pattern. You can give each one a name that only you see.</li>
+      <li><strong>Anyone with the twelve words counts as you.</strong> With the same words and a code from a device you already have, you can add another one (up to five). A stolen phone can be signed out; if the thief knows the words too, they can do the same to your devices, and then only a new identity helps.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2><span class="de">Kurze Antworten</span><span class="en">Short answers</span></h2>
+    <dl class="qa de">
+      <dt>Gibt es einen Messenger ohne Telefonnummer?</dt>
+      <dd>Ja, mehrere. Threema und Session geben dir eine Kennung, SimpleX nutzt für jeden Kontakt einen eigenen Einladungslink, und bei BitDM ist dein öffentlicher Schlüssel die ID. BitDM ist kostenlos und quelloffen unter AGPL-3.0.</dd>
+      <dt>Wie füge ich jemanden ohne Telefonnummer hinzu?</dt>
+      <dd>In BitDM öffnest du den Einladungslink der anderen Person, scannst ihren QR-Code oder fügst ihre 56 Zeichen lange ID ein. Die App lädt nichts aus deinem Adressbuch hoch.</dd>
+      <dt>Wie bekomme ich mein Konto ohne Telefonnummer zurück?</dt>
+      <dd>Es gibt kein Konto, das jemand zurücksetzen müsste. Auf einem neuen Gerät holst du deine Identität mit deinen zwölf Wörtern zurück oder mit den Teilen, die du Vertrauenspersonen gegeben hast. Alte Nachrichten kommen nur aus einer verschlüsselten Sicherung zurück.</dd>
+    </dl>
+    <dl class="qa en">
+      <dt>Is there a messenger that works without a phone number?</dt>
+      <dd>Yes, several. Threema and Session give you an ID, SimpleX uses a separate invite link for each contact, and in BitDM your public key is your ID. BitDM is free and open source under AGPL-3.0.</dd>
+      <dt>How do I add someone without a phone number?</dt>
+      <dd>In BitDM you open the other person's invite link, scan their QR code or paste their 56-character ID. The app doesn't upload anything from your address book.</dd>
+      <dt>How do I get my account back without a phone number?</dt>
+      <dd>There's no account to reset. On a new device you restore your identity with your 12 words, or with the parts you gave to trusted contacts. Old messages only come back from an encrypted backup.</dd>
+    </dl>
+  </section>
+
+  <section>
+    <h2><span class="de">Weiterlesen</span><span class="en">Read on</span></h2>
+    <ul class="de">
+      <li><a href="anonymous-messenger-without-account.html">Anonymer Messenger ohne Konto</a>: was der Server trotzdem sieht</li>
+      <li><a href="messaging-without-internet-bluetooth.html">Nachrichten ohne Internet über Bluetooth</a>, falls kein Netz da ist</li>
+      <li><a href="vs.html">BitDM neben anderen Messengern</a> (die Tabelle)</li>
+    </ul>
+    <ul class="en">
+      <li><a href="anonymous-messenger-without-account.html">Anonymous messenger without an account</a>: what the server still sees</li>
+      <li><a href="messaging-without-internet-bluetooth.html">Messaging without internet over Bluetooth</a>, for when there's no network</li>
+      <li><a href="vs.html">BitDM next to other messengers</a> (the table)</li>
+    </ul>
+  </section>
+
+  <!-- Nur der Weg zum Download, kein Knopf direkt in die Web-App: auf dem iPhone
+       muss sie erst auf den Home-Bildschirm, und das steht dort. -->
+  <section class="probier">
+    <h2><span class="de">BitDM ausprobieren</span><span class="en">Try BitDM</span></h2>
+    <p class="de">Kostenlos, ohne Nummer und ohne Konto. Für Android, Windows, Linux und Mac, auf dem iPhone im Browser.</p>
+    <p class="en">Free, no number, no account. For Android, Windows, Linux and Mac; on iPhone it runs in the browser.</p>
+    <div class="probier-knoepfe">
+      <a class="knopf knopf-voll" href="/#download"><span class="de">Herunterladen</span><span class="en">Download</span></a>
+      <a class="knopf" href="/#schritte"><span class="de">So geht es</span><span class="en">How it works</span></a>
+    </div>
+  </section>

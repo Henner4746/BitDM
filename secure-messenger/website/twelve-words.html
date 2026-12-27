@@ -1,0 +1,707 @@
+<!doctype html>
+<html lang="en" data-lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-D+7qq00fcyb+LQO/7jK2jdE2T1wYsT+bk6vMyRDqY4E=' 'sha256-95Ho/8e4soyL4oa46F5r0qR/QN2OrXRpVkbTU0nYNKw=' 'sha256-SejMc7YYnkuMJl0pjO8nK+Ifp0c/1tqt3iWCzwAVwyU=' 'sha256-Lt+Yirk4UVpvB030Dt+D/IiobyqN+PIgFSAwiUZSras='; object-src 'none'; base-uri 'none'">
+<!-- Gebaut von deploy/webseite_bauen.py. Texte dort aendern, nicht hier. -->
+<script>
+(function () {
+  try { var l = localStorage.getItem('bitdm-lang'); } catch (e) {}
+  if (l !== 'de' && l !== 'en') l = /^de/i.test((navigator.language || '')) ? 'de' : 'en';
+  var r = document.documentElement;
+  r.setAttribute('data-lang', l);
+  r.setAttribute('lang', l);
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title data-de="Zwölf Wörter bringen dich zurück | BitDM" data-en="Twelve words bring you back | BitDM">Twelve words bring you back | BitDM</title>
+<meta name="description" content="BitDM has no account and no password reset. Twelve words restore your identity on a new device. How to keep them safe.">
+<link rel="canonical" href="https://bitdm.net/twelve-words.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="BitDM">
+<meta property="og:url" content="https://bitdm.net/twelve-words.html">
+<meta property="og:title" content="Twelve words bring you back | BitDM">
+<meta property="og:description" content="BitDM has no account and no password reset. Twelve words restore your identity on a new device. How to keep them safe.">
+<meta property="og:image" content="https://bitdm.net/bilder/vorschau-en.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="BitDM: messenger without a phone number. On the right a chat in the app.">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="de_DE">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0b0c12">
+<meta name="color-scheme" content="dark">
+<meta name="robots" content="index,follow">
+<link rel="icon" href="/favicon.ico?v=2" sizes="48x48">
+<link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml">
+<style>
+@font-face{font-family:'Doto';src:url('/fonts/Doto.woff2') format('woff2');font-weight:100 900;font-display:swap}
+@font-face{font-family:'Chivo Mono';src:url('/fonts/ChivoMono.woff2') format('woff2');font-weight:100 900;font-display:swap}
+:root{--ground:#0b0c12;--panel:#161826;--panel-2:#12141f;--line:#3f424d;--line-soft:#272a38;--lit-hi:#d2cefd;--lit:#b5abfc;--lit-mid:#9184d9;--unlit:#5d5294;--unlit-deep:#423a6a;--dim:#8a80c2;--ink:#f3f5fe;--body:#cfd3e5;--muted:#9397ab;--rail:clamp(18px,4vw,100px);--sans:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;--mono:'Chivo Mono',ui-monospace,monospace}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-padding-top:74px}
+body{margin:0;background:var(--ground);color:var(--body);font:400 17px/1.55 var(--sans);-webkit-font-smoothing:antialiased}
+html[data-lang="de"] .en,html[data-lang="en"] .de{display:none!important}
+h1,h2{font-family:'Doto',monospace;font-weight:700;letter-spacing:.02em;text-transform:uppercase;color:var(--ink);margin:0;line-height:1.05}
+h1 .dp{font:600 1em/1 var(--mono);margin-left:-.12em}
+h3{margin:0;color:var(--ink);font:600 17px/1.35 var(--sans)}
+p{margin:0}a{color:var(--lit)}code{font-family:var(--mono);font-size:.86em;overflow-wrap:anywhere}
+a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--lit);outline-offset:3px;border-radius:4px}
+.wrap{max-width:2120px;margin:0 auto;padding:0 var(--rail)}
+.screen{font:600 11px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--lit-mid)}
+.bezel{position:sticky;top:0;z-index:40;background:linear-gradient(180deg,#0d0e16,rgba(11,12,18,.94));border-bottom:1px solid var(--line-soft)}
+.bezel-in{display:flex;align-items:center;gap:14px;height:58px}
+.mark{margin-right:auto;padding:12px 0;text-decoration:none;color:var(--ink);font:700 21px/1 'Doto',monospace;letter-spacing:.04em;text-transform:uppercase}
+.btn{display:inline-flex;gap:.7em;align-items:center;justify-content:center;min-height:48px;padding:0 22px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--body);text-decoration:none;font:600 12px/1.2 var(--mono);letter-spacing:.1em;text-transform:uppercase}
+.btn:hover{border-color:var(--unlit);color:var(--lit-hi)}
+.btn-primary{background:var(--unlit-deep);border-color:var(--unlit);color:var(--lit-hi)}.btn-primary:hover{background:#4d4482}
+.lupe{appearance:none;display:grid;place-items:center;flex:none;width:46px;height:44px;border:1px solid var(--line);border-radius:8px;background:var(--panel);cursor:pointer}.lupe .pixel{width:19px;height:19px;margin:0;fill:var(--lit)}.lupe:hover{border-color:var(--unlit)}.lupe:hover .voll{fill:var(--lit-hi)}
+.lupe .pixel{grid-area:1/1}.lupe .pixel:first-child{fill:#3a3d4b}.lupe .voll{transition:clip-path .2s}.lupe.leer{border-color:var(--line-soft);background:var(--panel-2)}.lupe.leer .voll{clip-path:inset(100% 0 0 0)}.lupe.zittert .voll{transition:none}
+.lupe.still:focus,.lupe.leer:focus{outline:0}
+@media(max-width:400px){.bezel-in{gap:8px}.bezel .btn{padding:0 11px!important}.lupe{width:44px}}@media(max-width:359px){.bezel .btn{display:none!important}}
+.bezel .btn{min-height:44px;padding:0 15px;font-size:11px}
+.toggle{display:flex;border:1px solid var(--line);border-radius:99px;background:var(--panel-2)}
+.toggle button{appearance:none;border:0;background:none;cursor:pointer;min-width:44px;height:44px;border-radius:99px;color:var(--muted);font:600 11px/1 var(--mono);letter-spacing:.12em}
+.toggle button[aria-pressed="true"]{background:var(--unlit-deep);color:var(--lit-hi)}
+.display{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:radial-gradient(circle at 1px 1px,rgba(66,58,106,.55) 1px,transparent 1.6px) 0 0/9px 9px,linear-gradient(180deg,#101220,#0c0d16)}
+.start{display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(34px,4vw,60px);padding-top:clamp(26px,3.4vw,56px)}
+.held{display:grid;grid-template-columns:minmax(0,1fr);gap:32px}
+.held h1{font-size:clamp(25px,8vw,54px);line-height:1.02}
+.held h1>span{display:block}.held h1 .screen{margin-bottom:18px;line-height:1.4}
+.held-lede{font-size:clamp(17px,1.5vw,20px);max-width:27em;margin:20px 0 22px}
+.zwei{display:flex;flex-wrap:wrap;gap:12px}
+.held-dl{display:none}.held-dl[data-fuer="android"]{display:contents}
+html[data-karte] .held-dl{display:none}
+html[data-karte="android"] .held-dl[data-fuer="android"],html[data-karte="windows"] .held-dl[data-fuer="windows"],html[data-karte="linux"] .held-dl[data-fuer="linux"],html[data-karte="mac"] .held-dl[data-fuer="mac"],html[data-karte="web"] .held-dl[data-fuer="web"],html[data-karte="chromeos"] .held-dl[data-fuer="chromeos"]{display:contents}
+.held-fakten a{display:inline-block;padding:14px 0;color:inherit;text-decoration:none}.held-fakten a:hover{color:var(--lit-hi);text-decoration:underline;text-underline-offset:5px}
+.held-fakten{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:0 20px;font:600 11px/1.4 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+.gruende{list-style:none;margin:0;padding:0;display:grid;gap:38px 24px}
+.gruende h2{font-size:21px;margin:16px 0 7px}
+.gruende .mehr{display:inline-block;padding:9px 0;text-decoration:none}
+.gb{height:270px;display:grid;place-items:center}
+.gb .app{width:min(316px,92%)}
+.gb img{width:min(380px,92%);height:auto;border-radius:10px;border:1px solid var(--line)}
+.holen{padding-top:clamp(44px,5vw,72px)}
+.holen h2{font-size:clamp(22px,2.4vw,32px);margin-bottom:18px}
+.holen ul{list-style:none;margin:0;padding:0;display:grid;gap:10px;grid-template-columns:1fr 1fr}
+.holen a{display:block;padding:15px 16px;border:1px solid var(--line-soft);border-radius:10px;background:var(--panel-2);color:var(--ink);text-decoration:none;font-weight:600;height:100%}
+.holen a:hover{border-color:var(--unlit);color:var(--lit-hi)}
+.holen small{display:block;margin-top:3px;color:var(--muted);font:400 12.5px/1.45 var(--mono)}
+@media(min-width:700px){.gruende{grid-template-columns:1fr 1fr}.holen ul{grid-template-columns:repeat(3,1fr)}}
+@media(min-width:900px){.held{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,440px);gap:40px;align-items:center}.held h1{font-size:clamp(40px,4.4vw,56px)}}
+@media(min-width:1120px){.gruende{grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}.gb{height:236px}.gruende h2{font-size:19px}.gruende p{font-size:16px}.holen ul{grid-template-columns:repeat(6,1fr)}}
+@media(min-width:1500px){
+ .start{--g:clamp(26px,2.2vw,46px);gap:clamp(40px,5vh,64px);padding-top:clamp(28px,4.6vh,64px)}
+ .held{grid-template-columns:minmax(0,1fr) max(410px,calc((100% - 3*var(--g))/4));gap:var(--g)}
+ .held h1{font-size:clamp(60px,4.35vw,94px)}.held h1 .screen{font-size:13px;margin-bottom:24px}
+ .held-lede{font-size:clamp(20px,1.25vw,25px);margin:28px 0 30px}
+ .held .btn{min-height:56px;padding:0 28px;font-size:13px}.held-fakten{margin-top:14px;font-size:12px}
+ .gruende{gap:var(--g)}.gb{height:264px}.gruende h2{font-size:clamp(20px,1.25vw,25px);margin:20px 0 8px}.gruende p{font-size:17px;max-width:25em}
+ .gut{gap:0 clamp(26px,2.2vw,46px)}}
+.gut{display:none;list-style:none;margin:0 auto}
+@media(min-width:1120px){.gut{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0 24px;padding-top:clamp(34px,4.4vh,60px)}}
+.gut a{display:grid;grid-template-columns:34px minmax(0,1fr);gap:14px;color:var(--body);text-decoration:none}.gut a:hover h3{color:var(--lit)}
+.pixel{width:34px;height:34px;margin-top:3px;fill:var(--lit-mid)}.gut a:hover .pixel{fill:var(--lit)}
+.gut h3{font-size:16px}.gut p{margin-top:3px;font-size:14.5px;line-height:1.45;color:#b3b7ca}
+@media(min-width:2500px){main,.bezel,footer{zoom:1.15}}
+.held-chat{margin:0;padding:18px}.held-chat .screen{display:block;margin:0 0 14px}
+.app{max-width:392px;margin:0 auto;overflow:hidden;background:#161826;border:1px solid var(--line);border-radius:14px;color:#e9e9ed}
+.app-kopf{display:flex;align-items:center;padding:8px 16px;border-bottom:1px solid rgba(233,233,237,.14)}
+.app-knopf{flex:none;width:30px;height:30px;display:grid;place-items:center;border:1px solid var(--line);border-radius:8px;color:#9397ab;font-size:15px;line-height:1}
+.app-info{margin-left:12px;color:var(--lit);font-size:12px}
+.app-ident{flex:none;width:32px;height:32px;margin-left:11px;border-radius:8px;overflow:hidden;display:grid;grid-template-columns:repeat(3,1fr)}
+.app-wer{flex:1;min-width:0;margin-left:9px}
+.app-id{display:block;font:600 14px/1.25 'Doto',monospace;letter-spacing:.8px}
+.app-unter{display:block;font:400 10px/1.4 var(--mono);letter-spacing:.7px;color:#9397ab;text-transform:uppercase;white-space:nowrap}
+.app-verlauf{padding:15px 16px 9px;display:flex;flex-direction:column}
+.app-hinweis,.app-tag{text-align:center;font:400 10.5px/1.5 var(--mono);color:#9397ab;margin-bottom:9px}.app-tag{font-weight:600}
+.blase{align-self:flex-start;max-width:256px;margin:0 0 8px;padding:8px 11px;background:#232532;border-radius:8px 8px 8px 2px;font-size:13.5px;line-height:1.4}
+.blase.ich{align-self:flex-end;background:#2b2741;border:1px solid var(--unlit-deep);border-radius:8px 8px 2px 8px}
+.blase-fuss{display:flex;justify-content:flex-end;align-items:center;margin-top:3px;font:400 9.5px/1 var(--mono);color:#9397ab}
+.direkt{margin-right:6px;padding:4px 5px;border:1px solid var(--unlit-deep);border-radius:4px;font:600 8px/1 var(--mono);letter-spacing:.9px;text-transform:uppercase;color:var(--lit)}
+.haken{margin-left:5px;padding:3px 4px;border-radius:4px;background:var(--lit);color:#161826;letter-spacing:-1px}
+.app-eingabe{display:flex;gap:8px;padding:11px 16px 14px;border-top:1px solid rgba(233,233,237,.14)}
+.app-plus,.app-pfeil{flex:none;width:48px;height:48px;display:grid;place-items:center;border-radius:14px;border:1px solid var(--line);background:#1c1e2c;color:#9397ab;font:300 22px/1 var(--sans)}
+.app-pfeil{background:#9184d9;border-color:#9184d9}.app-pfeil path{fill:#161826}
+.app-feld{flex:1;min-width:0;height:48px;padding:0 14px;background:#1c1e2c;border:1px solid var(--line);border-radius:14px;font:400 14px/46px var(--mono);white-space:nowrap;overflow:hidden}
+.dat{width:236px}.dz{display:flex;gap:10px;align-items:center}.dz b{width:38px;height:38px;border:1px solid var(--line);border-radius:6px;display:grid;place-items:center;font:600 10px/1 var(--mono);color:var(--lit)}
+.dz small{display:block;font:400 10.5px/1.5 var(--mono);color:#9397ab}
+.balken{display:block;height:4px;margin:11px 0 8px;border-radius:2px;background:linear-gradient(90deg,var(--lit) 74%,#1c1e2c 74%)}
+.sperr{padding:24px 26px;text-align:center}.sperr .app-id{font-size:22px}.pw{margin:18px 0 12px;padding:9px 13px;text-align:left;background:#1c1e2c;border:1px solid var(--lit-mid);border-radius:8px;letter-spacing:3px}
+.auf{display:block;padding:11px;border:1px solid var(--lit-mid);border-radius:8px;font:600 11px/1 var(--mono);letter-spacing:1.2px;text-transform:uppercase}
+@media(max-width:480px){.held-chat{padding:12px 8px}.app-kopf{padding:8px 11px}}
+@media(hover:hover) and (pointer:fine){html{scrollbar-gutter:stable}}html.sucht{overflow:hidden}
+.wort{appearance:none;border:0;background:none;padding:0;font:inherit;color:var(--lit);text-decoration:underline;cursor:pointer}
+.themen .wort{display:block;padding:8px 0;color:var(--muted);text-decoration:none;font-size:15.5px;line-height:1.4;text-align:left}.themen .wort:hover{color:var(--lit)}
+#suche{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow-y:auto;overscroll-behavior:contain;color:var(--body);background:none}
+#suche::backdrop{background:rgba(9,10,16,.22);-webkit-backdrop-filter:blur(11px) saturate(1.25);backdrop-filter:blur(11px) saturate(1.25);opacity:0;transition:opacity .28s}
+#suche.fliegt::backdrop,#suche.da::backdrop{opacity:1}#suche.geht::backdrop{opacity:0;transition:opacity .34s .16s}
+#suche canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;transition:opacity .16s}#suche.da:not(.fliegt) canvas{opacity:0}
+.tafel-suche{position:relative;max-width:820px;margin:0 auto;padding:clamp(26px,13vh,150px) var(--rail) 60px}
+#suche h2{display:inline-block;text-shadow:0 0 26px #090a10,0 0 60px #090a10;font-size:clamp(40px,7vw,78px);line-height:1.1;letter-spacing:.02em}
+#suche h2,.feld,.zu{opacity:0;transition:opacity .22s}#suche.da h2,#suche.da .feld,#suche.da .zu{opacity:1}#suche.geht *{transition-duration:.09s}
+.zu{appearance:none;position:absolute;right:var(--rail);top:clamp(26px,13vh,150px);width:48px;height:48px;display:grid;place-items:center;border:0;border-radius:12px;background:none;color:var(--ink);cursor:pointer}.zu:hover{color:var(--lit-hi);background:var(--panel)}
+.feld{margin:18px 0 20px;border-radius:14px;background:#12141ff2;box-shadow:0 0 0 1px var(--unlit),0 24px 70px -20px #000c}
+#suchfeld{appearance:none;width:100%;padding:20px 22px;border:0;outline:0;background:none;color:var(--ink);font:400 clamp(18px,2vw,22px)/1.3 var(--sans);caret-color:var(--lit)}#suchfeld::placeholder{color:var(--muted)}#suchfeld::-webkit-search-cancel-button{display:none}
+#treffer{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+#treffer a{display:block;padding:17px 22px;border-radius:14px;background:#12141ff2;box-shadow:0 14px 44px -22px #000;color:var(--body);text-decoration:none}#treffer a:hover,#treffer a:focus-visible{background:var(--panel);outline:2px solid var(--unlit)}
+#treffer h3{color:var(--lit-hi);font-size:18px}#treffer p{margin-top:3px}.nichts{padding:17px 22px;border-radius:14px;background:#12141ff2}
+@media(prefers-reduced-motion:no-preference){#treffer li{animation:herein .34s cubic-bezier(.33,1,.68,1) backwards}}@keyframes herein{from{opacity:0;transform:translateY(22px)}}
+#treffer{transition:opacity .09s}#suche.geht #treffer{opacity:0}
+.lupe.zittert .pixel{animation:zittern .085s linear infinite alternate}@keyframes zittern{from{transform:translate(-.7px,.4px) rotate(-2.5deg)}to{transform:translate(.7px,-.4px) rotate(2.5deg)}}
+.sperrbild{position:relative;width:min(400px,92%)}.sperrbild img{display:block;width:100%!important}.sperrbild .nach{position:absolute;inset:0;opacity:0}.sperrbild.weg img:not(.nach){opacity:0}.sperrbild.weg .nach{opacity:1;transition:opacity .5s .55s}.sperrbild img:not(.nach){transition:opacity .4s}.sperrbild.weg img:not(.nach){transition:none}
+.held-chat .app{position:relative}input.app-feld{appearance:none;color:#e9e9ed;outline:0}input.app-feld:focus{border-color:var(--lit-mid)}input.app-feld::placeholder{color:#9397ab}@media(pointer:coarse){input.app-feld{font-size:16px}}
+button.app-pfeil{appearance:none;padding:0;cursor:pointer}button.app-pfeil:hover{background:#a196e6}button.app-pfeil:active{transform:scale(.94)}.app-pfeil path{transition:fill .25s}.app-pfeil.leer{background:#1c1e2c!important;border-color:var(--line)}.app-pfeil.leer path{fill:#2f3242}.app-pfeil{transition:background .25s,border-color .25s}
+.blase{transition:opacity .16s}.blase.kommt{opacity:0}
+.app-verlauf.voll{overflow:hidden;justify-content:flex-end}.app-verlauf .blase{flex:none;overflow-wrap:anywhere}
+.app-blatt{position:absolute;left:0;right:0;bottom:0;padding:12px 20px 14px;border-top:1px solid var(--line);border-radius:18px 18px 0 0;background:#1c1e2c;box-shadow:0 -24px 60px 20px rgba(10,11,18,.85);transform:translateY(105%);transition:transform .26s cubic-bezier(.33,1,.68,1)}.app-blatt:focus{outline:0}.app-blatt.da{transform:none}.held-chat .app-unter{overflow:hidden;text-overflow:ellipsis}.held-chat .app-wer{margin-right:8px}
+.app-blatt i{display:block;width:36px;height:3px;margin:0 auto 16px;border-radius:2px;background:var(--line)}.app-blatt strong{color:var(--ink);font-size:19px}.app-blatt p{margin:5px 0 16px;font-size:15px;line-height:1.45}
+.wege{display:grid;gap:9px}.wege .btn{width:100%;min-height:48px!important;padding:0 12px!important;font-size:12px!important}.weiter{appearance:none;display:block;width:100%;min-height:44px;margin-top:4px;border:0;background:none;color:var(--muted);font:500 15px/1 var(--sans);cursor:pointer}.weiter:hover{color:var(--lit-hi)}
+.blase.neu{animation:herein .22s cubic-bezier(.33,1,.68,1)}.regen{position:fixed;inset:0;z-index:80;width:100%;height:100%;pointer-events:none}.gb{position:relative}.scherben{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.seite{display:grid;gap:44px;padding-top:clamp(28px,4vw,62px)}
+.seite h1{font-size:clamp(28px,4.6vw,54px);overflow-wrap:break-word;hyphens:auto}
+.lead{font-size:clamp(18px,1.6vw,22px);line-height:1.5;color:var(--ink);max-width:31em;margin:18px 0 clamp(26px,3vw,42px)}
+.reihen,.antworten,table{margin:0 0 22px;border-radius:14px;background:var(--panel-2)}
+.reihen{padding:10px clamp(18px,2vw,28px)}.reihen div{padding:13px 0}
+.reihen dt{color:var(--ink);font-weight:600}.reihen dd{margin:3px 0 0}
+@media(min-width:640px){.reihen div{display:grid;grid-template-columns:minmax(0,12.5em) minmax(0,1fr);gap:26px}.reihen dd{margin:0}}
+@media(min-width:1280px) and (max-width:1700px){.mit-bild .reihen div{display:block}.mit-bild .reihen dd{margin-top:3px}}
+.inhalt{max-width:920px}.mit-bild{max-width:1420px}
+.themenbild{height:auto;min-height:250px;padding:26px 16px;margin-bottom:34px}.themenbild .app{width:min(340px,100%);zoom:1!important}.themenbild img{width:min(440px,100%)!important}
+@media(min-width:1280px){.mit-bild{display:grid;grid-template-columns:minmax(0,1fr) clamp(350px,25vw,440px);grid-template-rows:auto 1fr;gap:0 clamp(44px,4vw,84px);align-items:start}.mit-bild .oben,.mit-bild .text{grid-column:1}.mit-bild .themenbild{grid-column:2;grid-row:1/span 2;position:sticky;top:88px;min-height:400px;margin:0}}
+.tafel{padding:20px}.tafel .app-id{font-size:17px;text-align:center}
+.woerter{margin:16px 0 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:7px;list-style:none;counter-reset:w}.woerter li{counter-increment:w;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:#1c1e2c;font:400 13px/1.3 var(--mono)}.woerter li::before{content:counter(w,decimal-leading-zero);margin-right:8px;color:var(--dim);font-size:11px}
+.kennung{margin-top:16px;display:grid;grid-template-columns:repeat(4,1fr);gap:7px}.kennung span{padding:9px 0;text-align:center;border-radius:7px;background:#1c1e2c;font:600 14px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--lit-hi)}
+.umfrage{width:230px}.umfrage b,.umfrage span{display:block}.umfrage span{margin-top:9px;font-size:13px}.umfrage em{float:right;font:400 11px/1.7 var(--mono);color:#9397ab}.umfrage .balken{margin:5px 0 2px;background:linear-gradient(90deg,var(--lit) var(--v),#1c1e2c var(--v))}
+.sicht{padding:17px 18px}.sicht+.sicht{border-top:1px solid var(--line)}.sicht p{margin-top:7px;font-size:14.5px}.sicht .salat{font:400 11.5px/1.65 var(--mono);color:var(--dim);overflow-wrap:anywhere}
+.uhr{display:block;margin:14px 0 8px;font:700 46px/1 'Doto',monospace;color:var(--lit-hi)}.sperr .app-unter{margin-bottom:16px}
+.schirm{width:min(360px,100%);aspect-ratio:16/10;padding:13px;border:1px solid var(--line);border-radius:12px;background:#1c1e2c;display:grid;grid-template-columns:1fr 1.7fr;grid-template-rows:1fr 1fr;gap:10px}.schirm span{border-radius:6px;background:#2b2d3a}.schirm b{grid-column:2;grid-row:1/span 2;display:grid;place-items:center;padding:16px;text-align:center;border:1px dashed var(--unlit);border-radius:6px;color:var(--lit-hi);font:500 14px/1.45 var(--sans)}
+.schritte{list-style:none;counter-reset:s;margin:0 0 22px;padding:0;display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:760px){.schritte{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:1280px) and (max-width:1700px){.mit-bild .schritte{grid-template-columns:minmax(0,1fr)}.mit-bild .schritte li{display:grid;grid-template-columns:44px minmax(0,1fr);padding:15px 18px}.mit-bild .schritte li::before{grid-row:1/span 2}}
+.schritte li{counter-increment:s;padding:18px;border-radius:14px;background:var(--panel-2)}
+.schritte li::before{content:counter(s);display:block;margin-bottom:10px;font:700 30px/1 'Doto',monospace;color:var(--lit)}.schritte p{margin-top:5px}
+.antworten+.dritter{margin-top:0}
+.dritter{margin:-20px 0 30px;color:var(--muted);font-size:15px}
+details img{margin-top:12px;border-radius:8px;background:#fff}
+.tun{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 34px}
+table{width:100%;border-collapse:separate;border-spacing:0;padding:10px clamp(18px,2vw,28px)}td{padding:10px 14px 10px 0;vertical-align:top}td:last-child{color:var(--lit-hi);padding-right:0;width:38%}
+.antworten{padding:8px clamp(18px,2vw,28px)}
+summary{cursor:pointer;padding:15px 0;color:var(--ink);font-weight:600}details p{padding:0 0 15px;max-width:46em}
+@media(min-width:1440px){.inhalt:not(.mit-bild):not(.alt){max-width:none}.inhalt:not(.mit-bild) .antworten,.inhalt:not(.mit-bild) .reihen{column-count:2;column-gap:clamp(40px,4vw,76px)}.antworten details,.reihen div{break-inside:avoid}}
+.alt{max-width:none;display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-content:start}
+header.page{padding-bottom:12px}header.page .screen{display:block;margin-bottom:14px}header.page .stamp{margin:15px 0 0;max-width:62em;color:var(--muted);font-size:15.5px}
+.alt section{padding:clamp(20px,2.2vw,32px) clamp(20px,2.2vw,32px) clamp(9px,1.4vw,19px);border-radius:14px;background:var(--panel-2)}
+.alt h2{margin-bottom:16px;font-size:clamp(18px,1.9vw,25px);overflow-wrap:break-word}
+.alt p,.alt ul,.alt ol{margin:0 0 13px;max-width:44em}.alt ul,.alt ol{padding-left:22px}.alt li{margin-bottom:8px}.alt strong{color:var(--lit-hi);font-weight:600}
+.alt .headline-claim{font-size:clamp(17px,1.35vw,20px);line-height:1.5;color:var(--ink);margin-bottom:16px}.alt .headline-claim p{max-width:48em;margin:0}
+.alt .ways{list-style:none;padding:0;max-width:none}.alt .ways li{margin-bottom:15px}.way-name{display:block;color:var(--ink);font-weight:600}.nicht .way-name{color:var(--muted)}
+.qa{margin:0}.qa dt{color:var(--ink);font-weight:600}.qa dd{margin:3px 0 16px;max-width:44em}
+.bild{display:block;width:100%;max-width:620px;height:auto;margin:6px 0 18px;border-radius:8px}
+.adresse{display:block;margin:9px 0;padding:12px 14px;border-radius:8px;background:var(--panel);overflow-wrap:anywhere}
+.plate{margin:0 0 14px}.plate-row{padding:9px 0}.plate dt{color:var(--ink);font-weight:600}.plate dd{margin:2px 0 0;max-width:46em}
+.alt pre{margin:0 0 14px;padding:16px;border-radius:8px;background:var(--panel);overflow-x:auto;font:400 13.5px/1.6 var(--mono)}.alt code{overflow-wrap:anywhere}.alt pre code{overflow-wrap:normal;font-size:1em}
+.probier-knoepfe{display:flex;flex-wrap:wrap;gap:12px;margin-top:16px}
+.knopf{display:inline-flex;align-items:center;min-height:48px;padding:0 20px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--body);text-decoration:none;font:600 12px/1.2 var(--mono);letter-spacing:.1em;text-transform:uppercase}.knopf-voll{background:var(--unlit-deep);border-color:var(--unlit);color:var(--lit-hi)}
+.tbl-scroll{overflow-x:auto;margin:0 0 14px;border-radius:10px}.tbl{min-width:760px;padding:0;margin:0;font-size:15px;line-height:1.45}
+.tbl th,.tbl td{width:auto!important;padding:12px 14px!important;text-align:left;vertical-align:top;color:var(--body)}.tbl th{font-weight:600;color:var(--ink)}
+.tbl tbody tr:nth-child(odd)>*{background:#181a28}.tbl tbody tr:nth-child(even)>*,.tbl thead th{background:var(--panel-2)}.tbl .col-bdm{color:var(--lit-hi)!important;background:#262240!important}
+.tbl tbody th,.tbl thead th:first-child{position:sticky;left:0;z-index:1}.tbl-tipp{display:none;font-size:14px;color:var(--muted)}
+@media(max-width:860px){.tbl-tipp{display:block}.tbl tbody th{min-width:122px;padding:12px 10px!important}}
+@media(min-width:640px){.plate-row{display:grid;grid-template-columns:minmax(0,12.5em) minmax(0,1fr);gap:26px}.plate dd{margin:0}}
+@media(min-width:1440px){.alt{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}.alt>*{grid-column:1/-1}.alt .halb{grid-column:auto}
+ .alt .voll{column-count:2;column-gap:clamp(40px,4vw,76px)}.alt .voll>h2,.alt .voll>.headline-claim,.alt .voll>.tbl-scroll,.alt .voll>.tbl-tipp{column-span:all}.alt li,.alt p,.alt .plate-row,.alt .bild,.alt pre,.qa dd{break-inside:avoid}.qa dt,.way-name{break-after:avoid}}
+.themen{display:grid;gap:26px 24px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.themen .screen{display:block;margin-bottom:7px}
+.themen a{display:block;padding:8px 0;color:var(--muted);text-decoration:none;font-size:15.5px;line-height:1.4}.themen a:hover{color:var(--lit)}.themen a[aria-current]{color:var(--lit-hi);font-weight:600}
+@media(min-width:1120px){.seite{grid-template-columns:210px minmax(0,1fr);gap:clamp(48px,5vw,110px)}.seite .themen{grid-row:1;grid-template-columns:1fr;align-self:start}.seite .inhalt{grid-column:2;grid-row:1}}
+footer{margin-top:clamp(44px,6vw,84px);background:#090a0f}footer .wrap{padding-top:34px;padding-bottom:42px}
+.recht{display:flex;flex-wrap:wrap;gap:0 24px;margin-top:14px}.recht a{color:var(--muted);text-decoration:none;font-size:15px;padding:11px 0}.recht a:hover{color:var(--lit)}
+.klein{margin-top:10px;color:var(--muted);font-size:13.5px;max-width:70em}
+.entwuerfe{list-style:none;margin:0;padding:0;display:grid;gap:22px;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr))}.entwuerfe img{display:block;width:100%;height:auto;border-radius:8px;margin-bottom:8px}
+@media(prefers-reduced-motion:no-preference){.btn,.holen a{transition:border-color .16s,background .16s,color .16s}}
+</style>
+<noscript><style>.toggle,[data-suche]{display:none!important}</style></noscript>
+</head>
+<body>
+<header class="bezel"><div class="wrap bezel-in">
+  <a class="mark" href="/">BitDM</a>
+  <button type="button" class="lupe" data-suche aria-label="Suche / Search"><svg class="pixel" viewBox="0 0 9 9" aria-hidden="true"><path d="M2 0h.82v.82h-.82zM3 0h.82v.82h-.82zM4 0h.82v.82h-.82zM5 0h.82v.82h-.82zM1 1h.82v.82h-.82zM6 1h.82v.82h-.82zM0 2h.82v.82h-.82zM7 2h.82v.82h-.82zM0 3h.82v.82h-.82zM7 3h.82v.82h-.82zM0 4h.82v.82h-.82zM7 4h.82v.82h-.82zM1 5h.82v.82h-.82zM6 5h.82v.82h-.82zM2 6h.82v.82h-.82zM3 6h.82v.82h-.82zM4 6h.82v.82h-.82zM5 6h.82v.82h-.82zM6 7h.82v.82h-.82zM7 7h.82v.82h-.82zM7 8h.82v.82h-.82zM8 8h.82v.82h-.82z"/></svg><svg class="pixel voll" viewBox="0 0 9 9" aria-hidden="true"><path d="M2 0h.82v.82h-.82zM3 0h.82v.82h-.82zM4 0h.82v.82h-.82zM5 0h.82v.82h-.82zM1 1h.82v.82h-.82zM6 1h.82v.82h-.82zM0 2h.82v.82h-.82zM7 2h.82v.82h-.82zM0 3h.82v.82h-.82zM7 3h.82v.82h-.82zM0 4h.82v.82h-.82zM7 4h.82v.82h-.82zM1 5h.82v.82h-.82zM6 5h.82v.82h-.82zM2 6h.82v.82h-.82zM3 6h.82v.82h-.82zM4 6h.82v.82h-.82zM5 6h.82v.82h-.82zM6 7h.82v.82h-.82zM7 7h.82v.82h-.82zM7 8h.82v.82h-.82zM8 8h.82v.82h-.82z"/></svg></button>
+  <a class="btn btn-primary" href="/#download">Download</a>
+  <div class="toggle" role="group" aria-label="Sprache / Language">
+    <button type="button" data-set-lang="de" aria-pressed="false">DE</button>
+    <button type="button" data-set-lang="en" aria-pressed="true">EN</button>
+  </div>
+</div></header>
+<div class="wrap seite">
+<main class="inhalt mit-bild"><div class="oben"><h1><span class="de">Zwölf Wörter bringen dich zurück</span><span class="en">Twelve words bring you back</span></h1><p class="lead"><span class="de">Schreib sie auf Papier. Mit ihnen holst du deine ID auf jedes neue Gerät.</span><span class="en">Write them on paper. With them you get your ID back on any new device.</span></p></div>
+<div class="display gb themenbild" aria-hidden=true><div class="app tafel"><span class="app-id"><span class="de">Deine 12 Wörter</span><span class="en">Your 12 words</span></span><ol class="woerter"><li>village</li><li>mother</li><li>food</li><li>ghost</li><li>jeans</li><li>fish</li><li>banner</li><li>trust</li><li>forest</li><li>cupboard</li><li>depend</li><li>agree</li></ol></div></div>
+<div class="text"><dl class="reihen"><div><dt><span class="de">Es gibt keinen anderen Weg</span><span class="en">There is no other way</span></dt><dd><span class="de">Ohne die Wörter kann dir niemand helfen, auch wir nicht.</span><span class="en">Without the words nobody can help you, not even we.</span></dd></div><div><dt><span class="de">Zeig sie niemandem</span><span class="en">Show them to nobody</span></dt><dd><span class="de">Wer sie kennt, kann sich als du ausgeben und deine Geräte abmelden.</span><span class="en">Whoever knows them can pose as you and sign out your devices.</span></dd></div><div><dt><span class="de">Nachrichten sind extra</span><span class="en">Messages are separate</span></dt><dd><span class="de">Die Wörter bringen deine ID zurück. Für den Verlauf brauchst du eine Sicherung.</span><span class="en">The words bring back your ID. For your history you need a backup.</span></dd></div><div><dt><span class="de">Aufteilen geht auch</span><span class="en">You can split them</span></dt><dd><span class="de">Gib Teile an Vertraute. Zum Beispiel reichen dann zwei von drei.</span><span class="en">Give parts to people you trust. Two of three can be enough, for example.</span></dd></div></dl>
+<div class="antworten"><details id="how-do-they-become-a-key"><summary><span class="de">Wie entsteht daraus der Schlüssel?</span><span class="en">How do they become a key?</span></summary><p><span class="de">Nach BIP39 (PBKDF2-HMAC-SHA512, 2048 Runden), danach leitet HKDF-SHA256 getrennte Schlüssel ab.</span><span class="en">With BIP39 (PBKDF2-HMAC-SHA512, 2048 rounds); HKDF-SHA256 then derives separate keys.</span></p></details></div></div></main>
+<nav class="themen" aria-label="BitDM"><div><span class="screen"><span class="de">Funktionen</span><span class="en">Features</span></span><a href="/messaging-without-internet-bluetooth.html"><span class="de">Ohne Internet</span><span class="en">Without internet</span></a><a href="/large-files.html"><span class="de">Große Dateien</span><span class="en">Large files</span></a><a href="/your-id.html"><span class="de">Deine ID</span><span class="en">Your ID</span></a><a href="/groups.html"><span class="de">Gruppen</span><span class="en">Groups</span></a></div>
+<div><span class="screen"><span class="de">Sicherheit</span><span class="en">Security</span></span><a href="/encryption.html"><span class="de">Verschlüsselung</span><span class="en">Encryption</span></a><a href="/what-the-server-sees.html"><span class="de">Was der Server sieht</span><span class="en">What the server sees</span></a><a href="/twelve-words.html" aria-current=page><span class="de">Zwölf Wörter</span><span class="en">Twelve words</span></a><a href="/lost-phone.html"><span class="de">Handy verloren</span><span class="en">Lost phone</span></a><a href="/panic-word.html"><span class="de">Panik-Wort</span><span class="en">Panic word</span></a><a href="/remote-wipe.html"><span class="de">Fernlöschung</span><span class="en">Remote wipe</span></a><a href="/app-lock.html"><span class="de">App-Sperre</span><span class="en">App lock</span></a><a href="/screenshot-protection.html"><span class="de">Screenshot-Schutz</span><span class="en">Screenshot protection</span></a></div>
+<div><span class="screen"><span class="de">Hilfe</span><span class="en">Help</span></span><a href="/faq.html"><span class="de">Häufige Fragen</span><span class="en">Questions</span></a><a href="/limits.html"><span class="de">Was BitDM nicht kann</span><span class="en">What BitDM can’t do</span></a><a href="/devices.html"><span class="de">Was geht wo?</span><span class="en">What works where</span></a><a href="/vs.html"><span class="de">Vergleich</span><span class="en">Comparison</span></a><a href="/docs.html"><span class="de">Eigener Server</span><span class="en">Your own server</span></a><button type="button" class="wort" data-suche><span class="de">Suche</span><span class="en">Search</span></button></div>
+<div><span class="screen">Download</span><a href="/install-android.html">Android</a><a href="/install-iphone.html">iPhone</a><a href="/install-windows.html">Windows</a><a href="/install-mac.html">Mac</a><a href="/install-linux.html">Linux</a><a href="/install-browser.html">Browser</a></div></nav>
+</div>
+<footer><div class="wrap">
+
+<div class="recht"><a href="/privacy.html"><span class="de">Datenschutz</span><span class="en">Privacy</span></a><a href="/privacy.html#impressum"><span class="de">Impressum</span><span class="en">Imprint</span></a><a href="/terms.html"><span class="de">Nutzungsregeln</span><span class="en">Rules of use</span></a><a href="https://github.com/Henner4746/BitDM"><span class="de">Quellcode</span><span class="en">Source code</span></a><a href="https://www.youtube.com/@BitDM">YouTube</a><a href="/what-bitdm-is-good-for.html"><span class="de">Wofür BitDM gut ist</span><span class="en">What BitDM is good for</span></a><a href="/messenger-without-phone-number.html"><span class="de">Messenger ohne Telefonnummer</span><span class="en">Messenger without a phone number</span></a><a href="/anonymous-messenger-without-account.html"><span class="de">Anonym, ohne Konto</span><span class="en">Anonymous, no account</span></a><a href="/drafts.html"><span class="de">Andere Entwürfe</span><span class="en">Other designs</span></a><!--email_off--><a href="mailto:kontakt@bitdm.net">kontakt@bitdm.net</a><!--/email_off--></div>
+<p class="klein"><span class="de">BitDM hatte noch kein unabhängiges Sicherheitsaudit. Die Chats auf der Startseite sind nachgebaut, die Inhalte erfunden.</span><span class="en">BitDM hasn’t had an independent security audit yet. The chats on the home page are replicas with made-up content.</span></p>
+</div></footer>
+<script>
+(function () {
+  'use strict';
+  var root = document.documentElement, titel = document.querySelector('title');
+  function setLang(l, merken) {
+    root.setAttribute('data-lang', l);
+    root.setAttribute('lang', l);
+    document.title = titel.getAttribute('data-' + l) || document.title;
+    document.querySelectorAll('[data-set-lang]').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(b.dataset.setLang === l));
+    });
+    // Gemerkt wird nur, was jemand selbst umschaltet (privacy.html sagt das zu).
+    if (merken) { try { localStorage.setItem('bitdm-lang', l); } catch (e) {} }
+  }
+  document.querySelectorAll('[data-set-lang]').forEach(function (b) {
+    b.addEventListener('click', function () { setLang(b.dataset.setLang, true); });
+  });
+  setLang(root.getAttribute('data-lang') === 'de' ? 'de' : 'en', false);
+  // Auf grossen Schirmen ist Platz: Antworten gleich offen.
+  if (window.matchMedia('(min-width:1120px)').matches) document.querySelectorAll('details').forEach(function (d) { d.open = true; });
+  // Aus der Suche auf eine einzelne Frage: aufklappen.
+  var ziel = location.hash.length > 1 && document.getElementById(location.hash.slice(1));
+  if (ziel && ziel.tagName === 'DETAILS') { ziel.open = true; ziel.scrollIntoView({block: 'center'}); }
+  // "Herunterladen" auf der Startseite fuehrt hierher mit #laden: Datei holen, Hilfe zeigen.
+  var datei = document.querySelector('[data-laden]');
+  if (datei && location.hash === '#laden') {
+    history.replaceState(null, '', location.pathname);
+    datei.click();
+  }
+})();
+</script>
+<dialog id="suche" aria-label="Suche / Search"><canvas aria-hidden="true"></canvas>
+<div class="tafel-suche"><h2><span class="de">Suche</span><span class="en">Search</span></h2><button type="button" class="zu" aria-label="Schließen / Close"><svg viewBox="0 0 14 14" width="14" height="14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M1 1l12 12M13 1 1 13"/></svg></button>
+<form role="search" class="feld"><input id="suchfeld" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Suche / Search"></form>
+<ul id="treffer" aria-live="polite"></ul></div></dialog>
+<script type="application/json" id="suchdaten">{"feld":["Was suchst du?","What are you looking for?"],"nichts":["Nichts gefunden. Versuch ein einzelnes Wort, etwa „Passwort“.","Nothing found. Try a single word, such as “password”."],"fuell":["a","also","am","an","and","app","are","auch","auf","be","bei","bitdm","bitte","brauche","can","could","da","dafuer","damit","darf","das","dass","dein","deine","dem","den","der","did","die","do","does","du","ein","eine","einem","einen","einfach","es","for","fuer","geht","gibt","habe","hat","have","hier","how","i","ich","if","im","immer","in","ins","is","ist","it","jemand","jetzt","kann","koennen","laesst","lassen","mache","machen","mal","man","me","mehr","mein","meine","meinem","meinen","mich","mir","mit","moechte","muss","my","nach","need","nun","oder","of","on","or","please","should","sich","sind","so","soll","that","the","there","this","to","tun","und","vom","von","wann","war","warum","was","welche","wenn","wer","werden","weshalb","what","when","where","which","who","why","wie","wieso","will","wird","with","wo","wofuer","wurde","you","your","zu","zum"],"seiten":[{"u":"/messaging-without-internet-bluetooth.html","t":["Schreiben ohne Internet","Messaging without internet"],"l":["Zwei Android-Handys in der Nähe schreiben sich direkt über Bluetooth. Kein WLAN, kein Mobilfunk, kein Server.","Two Android phones close together message each other directly over Bluetooth. No Wi-Fi, no mobile data, no server."],"w":["Ohne Internet offline ohne netz kein netz kein empfang funkloch schlechtes internet kein wlan ohne wlan wifi bluetooth blauzahn nähe  nebeneinander flugmodus flugzeug berg wandern festival konzert stromausfall ausland roaming datenvolumen leer aufgebraucht  reichweite meter kein guthaben sim karte","Without internet offline without internet no internet no signal no reception bad connection no wifi bluetooth nearby airplane mode plane  mountain hiking festival concert power cut outage abroad roaming out of data range meters sim card"]},{"u":"/large-files.html","t":["Dateien bis 5 GB","Files up to 5 GB"],"l":["Schick ganze Videos, verschlüsselt und ohne Umweg über eine Cloud.","Send whole videos, encrypted and without a detour through a cloud drive."],"w":["Große Dateien speicher voll speicherplatz lässt sich nicht verschicken foto fotos bild bilder video videos film filme musik lied mp3 pdf dokument datei anhang verschicken schicken senden groß  größe grösse gb mb zu groß maximal wie viel urlaubsvideo zip lädt nicht hoch hochladen qualität","Large files storage full space photo photos picture pictures video videos movie music song mp3 pdf document file attachment send sending big large size gb mb  too large maximum upload quality zip"]},{"u":"/your-id.html","t":["Deine ID statt deiner Nummer","Your ID instead of your number"],"l":["56 Zeichen, auf deinem Gerät erzeugt. Kein Konto, keine Anmeldung.","56 characters, created on your device. No account, no sign-up."],"w":["Deine ID ohne nummer ohne telefonnummer registrieren registrierung meine id wie heiße ich hier neue nummer eigene adresse hinzufügen hinzufuegen adden kontakt kontakte freund freunde freundin kumpel familie mama papa oma opa eltern bruder  schwester kollege leute personen jemand anschreiben einladen einladung link teilen qr code scannen abfotografieren suchen  name nummer telefonnummer handynummer adressbuch telefonbuch benutzername nickname neuer chat starten anfangen","Your ID without number register registration my id what is my name here add adding contact contacts friend friends buddy family mom mum dad grandma parents brother sister colleague people person  someone invite invitation link share qr code scan search name number phone number address book username nickname new chat start"]},{"u":"/groups.html","t":["Gruppen bis 20 Leute","Groups of up to 20"],"l":["Schreiben, abstimmen, Fotos teilen. Auch der Name der Gruppe bleibt unter euch.","Write, vote, share photos. Even the group’s name stays between you."],"w":["Gruppen gruppe gruppenchat klasse verein familie umfrage abstimmen abstimmung doodle rundnachricht rundschreiben rundmail newsletter viele leute gleichzeitig alle auf einmal massennachricht verteiler broadcast  kanal channel ankündigung verein","Groups group chat class club family poll vote survey broadcast newsletter many people at once everyone mass message channel announcement club"]},{"u":"/encryption.html","t":["Nur ihr könnt mitlesen","Only you can read it"],"l":["Jede Nachricht wird auf deinem Gerät verschlüsselt und erst beim Empfänger wieder lesbar.","Every message is encrypted on your device and only readable again at the other end."],"w":["Verschlüsselung verschlüsselt ende zu ende sicher sicherheit krypto quantencomputer signal protokoll abhörsicher knacken hacken gehackt hacker","Encryption encrypted end to end secure security crypto quantum signal protocol crack hack hacked hacker"]},{"u":"/what-the-server-sees.html","t":["Was der Server sieht","What the server sees"],"l":["Deine Texte nicht. Dass du schreibst, schon.","Not your texts. But it does see that you write."],"w":["Was der Server sieht mitlesen liest mit lesen ausspionieren spionieren spion überwachen überwachung abhören sieht jemand wer kann sehen staat polizei nsa  chef datenschutz privat privatsphäre anonym daten metadaten verkaufen ip adresse standort ort google facebook meta","What the server sees read reading spy spying watch surveillance tap who can see government police nsa boss privacy private anonymous data metadata  sell ip address location google facebook meta"]},{"u":"/twelve-words.html","t":["Zwölf Wörter bringen dich zurück","Twelve words bring you back"],"l":["Schreib sie auf Papier. Mit ihnen holst du deine ID auf jedes neue Gerät.","Write them on paper. With them you get your ID back on any new device."],"w":["Zwölf Wörter zwölf 12 worte wörter woerter satz phrase seed wiederherstellung wiederherstellungscode passwort vergessen code vergessen  pin vergessen komme nicht rein nicht mehr rein ausgesperrt ausgeloggt einloggen anmelden login zurücksetzen reset  aufschreiben wohin verloren zettel weg wozu komische englische","Twelve words twelve 12 words phrase sentence seed recovery code password forgotten forgot pin locked out cant get in log in login sign in  reset write down lost paper weird what for"]},{"u":"/lost-phone.html","t":["Handy weg? So geht es weiter","Phone gone? What to do"],"l":["Mit deinen zwölf Wörtern bist du auf einem neuen Gerät schnell wieder da.","With your twelve words you’re quickly back on a new device."],"w":["Handy verloren geklaut gestohlen klauen dieb diebstahl weg verschwunden verlegt liegengelassen taxi zug defekt kaputt hin schrott  display gesprungen runtergefallen heruntergefallen wasser klo wasserschaden tot startet nicht ausgeraubt  smartphone telefon mobiltelefon zurückholen wiederholen retten konto account wo sind meine alten nachrichten hin leer verschwunden umzug umziehen neues handy neues telefon neues smartphone gekauft geschenkt handywechsel wechseln wechsel übertragen  rüberziehen mitnehmen verlauf alte nachrichten alte chats behalten kopieren sichern sicherung backup iphone android samsung","Lost phone stolen steal thief theft gone missing misplaced left taxi train broken broke dead cracked screen dropped water toilet wont  turn on smartphone cell mobile get back recover rescue account where are my old messages gone empty new phone bought switch switching transfer move moving migrate change history old messages old chats keep copy backup back up iphone android samsung"]},{"u":"/panic-word.html","t":["Ein Wort löscht alles","One word erases everything"],"l":["Tipp es statt des Passworts ein, und BitDM löscht still alles auf diesem Gerät.","Type it instead of your password and BitDM silently erases everything on this device."],"w":["Panik-Wort panikwort panikpasswort notfall notfallcode schnell alles löschen vernichten zwingen gezwungen zwang polizei kontrolle grenze  zoll razzia erpressung erpresst überfall geheimcode falsches passwort eltern lehrer","Panic word panic password emergency code quickly delete everything destroy forced force police border customs raid blackmail robbery secret code"]},{"u":"/remote-wipe.html","t":["Freunde können für dich löschen","Friends can wipe it for you"],"l":["Ist dein Handy weg, lösen Menschen, denen du vertraust, gemeinsam die Löschung aus.","If your phone is gone, people you trust trigger the wipe together."],"w":["Fernlöschung vertraute vertrauensperson freunde familie helfen aufteilen teile stücke fernlöschung fernlöschen aus der ferne löschen  orten codewort notfallkontakt","Remote wipe trusted friends family help split parts pieces remote wipe erase from afar locate code word emergency contact"]},{"u":"/app-lock.html","t":["BitDM extra abschließen","Lock BitDM separately"],"l":["Auch wer dein entsperrtes Handy in der Hand hält, kommt nicht an deine Chats.","Even someone holding your unlocked phone can’t get to your chats."],"w":["App-Sperre sperren abschließen abschliessen verschließen zuschließen schloss passwort kennwort pin code muster fingerabdruck finger  gesicht faceid face id touch id entsperren freundin guckt kinder geschwister neugierig in mein handy geheim halten yubikey stick","App lock lock locking password passcode pin code pattern fingerprint finger face faceid face id touch id unlock kids siblings nosy hide secret yubikey stick"]},{"u":"/screenshot-protection.html","t":["Unsichtbar in Aufnahmen","Hidden from recordings"],"l":["Teilst du den Bildschirm, sehen die anderen dein BitDM nicht.","When you share your screen, others don’t see your BitDM."],"w":["Screenshot-Schutz screenshot screenshots screenschot screen bildschirmfoto bildschirm teilen übertragen streamen stream twitch discord obs  teams zoom aufnehmen filmen aufzeichnung schwarz schwarzer bildschirm geht nicht knipsen","Screenshot protection screenshot screenshots screen shot share screen sharing cast stream streaming twitch discord obs teams zoom record recording black screen"]},{"u":"/limits.html","t":["Was BitDM nicht kann","What BitDM can’t do"],"l":["Damit du es vorher weißt.","So you know beforehand."],"w":["Was BitDM nicht kann nachteile nachteil fehlt geht nicht kann nicht einschränkungen sicher sicherheit unsicher gehackt hacker vertrauen seriös  betrug abzocke virus trojaner legal erlaubt audit geprüft anruf anrufen telefonieren telefonat videoanruf videocall facetime sprechen klingeln gruppe gruppen gruppenchat klasse  verein familie mitglieder leute wie viele maximal personen teilnehmer","What BitDM can’t do limits downside missing cant cannot secure security safe unsafe hacked hacker trust legit scam virus malware legal audit call calls calling phone video call facetime talk speak ring group groups group chat class club members people how many maximum"]},{"u":"/devices.html","t":["Was geht auf welchem Gerät?","What works on which device?"],"l":["Android kann alles. Schreiben geht überall.","Android can do everything. Writing works everywhere."],"w":["Was geht wo? auf dem pc sprachnachricht sprachmemo unterschied auf iphone geht das auch am ipad macbook zweites gerät zwei handys zweithandy pc computer rechner laptop notebook tablet ipad windows mac linux browser internet  web gleichzeitig verbinden koppeln synchronisieren whatsapp web abmelden ausloggen","What works where voice message difference on iphone too macbook second device two phones pc computer laptop notebook tablet ipad windows mac linux browser web same time connect link pair sync whatsapp web log out sign out"]},{"u":"/install-android.html","t":["BitDM auf Android","BitDM on Android"],"l":["In einer Minute eingerichtet. Ab Android 9.","Set up in a minute. Android 9 or newer."],"w":["Android runterladen laden holen bekommen kriegen handy samsung xiaomi pixel apk wo gibt es installiert nicht blockiert schädlich warnung aktualisieren aktualisierung version neueste neue neuste update updaten upgrade installieren herunterladen download  veraltet play store playstore app store fdroid","Android get where phone samsung xiaomi pixel apk wont install blocked harmful warning update updates updating upgrade version latest newest new install download outdated play store app store fdroid"]},{"u":"/install-iphone.html","t":["BitDM auf dem iPhone","BitDM on the iPhone"],"l":["Im App Store gibt es BitDM nicht. Du hast zwei Wege.","BitDM isn’t in the App Store. You have two ways."],"w":["iPhone iphone apple ios ipad app store appstore safari sidestore homebildschirm runterladen installieren","iPhone iphone apple ios ipad app store appstore safari sidestore home screen download install"]},{"u":"/install-windows.html","t":["BitDM auf Windows","BitDM on Windows"],"l":["Ohne Adminrechte, nur für deinen Benutzer. 64 Bit.","No admin rights, only for your user. 64-bit."],"w":["Windows windows pc computer rechner laptop exe smartscreen warnung blockiert unbekannter herausgeber virus runterladen installieren","Windows windows pc computer laptop exe smartscreen warning blocked unknown publisher virus download install"]},{"u":"/install-mac.html","t":["BitDM auf dem Mac","BitDM on the Mac"],"l":["Für Apple-Chip und Intel, ab macOS 12.","For Apple silicon and Intel, macOS 12 or newer."],"w":["Mac mac macbook imac macos apple dmg lässt sich nicht öffnen beschädigt papierkorb runterladen installieren","Mac mac macbook imac macos apple dmg cant open damaged trash download install"]},{"u":"/install-linux.html","t":["BitDM auf Linux","BitDM on Linux"],"l":["Entpacken und starten. 64 Bit, mit GTK 3 und libsecret.","Unpack and run. 64-bit, with GTK 3 and libsecret."],"w":["Linux linux ubuntu debian fedora arch tar gz runterladen installieren","Linux linux ubuntu debian fedora arch tar gz download install"]},{"u":"/install-browser.html","t":["BitDM im Browser","BitDM in the browser"],"l":["Ohne Installation, zum Ausprobieren oder am fremden Rechner.","Nothing to install, to try it out or on someone else’s computer."],"w":["Browser browser internet online chrome firefox edge ohne installieren ausprobieren testen webseite öffnen starten","Browser browser online chrome firefox edge without installing try test open start"]},{"u":"/faq.html#what-is-bitdm","t":["Was ist BitDM?","What is BitDM?"],"l":["BitDM ist ein kostenloser, quelloffener Messenger mit Ende-zu-Ende-Verschlüsselung. Du brauchst weder Telefonnummer noch E-Mail.","BitDM is a free, open-source messenger with end-to-end encryption. You need neither a phone number nor an e-mail address."],"w":["",""]},{"u":"/faq.html#what-does-bitdm-cost","t":["Was kostet BitDM?","What does BitDM cost?"],"l":["Nichts. Keine Werbung, kein Tracking, kein Abo.","Nothing. No ads, no tracking, no subscription."],"w":["gemacht entwickler programmiert erfunden entwickelt kostenlos umsonst gratis preis geld bezahlen zahlen abo premium werbung haken an der sache abofalle verdienen wer steckt  dahinter hersteller firma deutsch deutschland quelloffen","developer programmed invented free price money pay cost subscription premium ads advertising catch who made company behind germany open source"]},{"u":"/faq.html#is-it-an-alternative-to-whatsapp-signal-or-threema","t":["Ist es eine Alternative zu WhatsApp, Signal oder Threema?","Is it an alternative to WhatsApp, Signal or Threema?"],"l":["Für den Alltag ja. Die Unterschiede stehen im Vergleich .","For everyday use, yes. The comparison shows the differences."],"w":["",""]},{"u":"/faq.html#can-my-friends-join","t":["Können meine Freunde mitmachen?","Can my friends join?"],"l":["Schick ihnen deinen Link aus der App. Sie brauchen BitDM auf dem Handy, am PC oder im Browser.","Send them your link from the app. They need BitDM on their phone, PC or in the browser."],"w":["meine id wie heiße ich hier neue nummer eigene adresse hinzufügen hinzufuegen adden kontakt kontakte freund freunde freundin kumpel familie mama papa oma opa eltern bruder  schwester kollege leute personen jemand anschreiben einladen einladung link teilen qr code scannen abfotografieren suchen  name nummer telefonnummer handynummer adressbuch telefonbuch benutzername nickname neuer chat starten anfangen","my id what is my name here add adding contact contacts friend friends buddy family mom mum dad grandma parents brother sister colleague people person  someone invite invitation link share qr code scan search name number phone number address book username nickname new chat start"]},{"u":"/faq.html#does-bitdm-work-on-several-devices","t":["Geht BitDM auf mehreren Geräten?","Does BitDM work on several devices?"],"l":["Ja, auf bis zu fünf.","Yes, on up to five."],"w":["auf iphone geht das auch am ipad macbook zweites gerät zwei handys zweithandy pc computer rechner laptop notebook tablet ipad windows mac linux browser internet  web gleichzeitig verbinden koppeln synchronisieren whatsapp web abmelden ausloggen","on iphone too macbook second device two phones pc computer laptop notebook tablet ipad windows mac linux browser web same time connect link pair sync whatsapp web log out sign out"]},{"u":"/faq.html#has-bitdm-been-audited","t":["Wurde BitDM geprüft?","Has BitDM been audited?"],"l":["Nur von uns selbst. Ein unabhängiges Audit gibt es noch nicht.","Only by ourselves. There is no independent audit yet."],"w":["nachteile nachteil fehlt geht nicht kann nicht einschränkungen sicher sicherheit unsicher gehackt hacker vertrauen seriös  betrug abzocke virus trojaner legal erlaubt audit geprüft","limits downside missing cant cannot secure security safe unsafe hacked hacker trust legit scam virus malware legal audit"]},{"u":"/faq.html#why-do-messages-sometimes-arrive-late","t":["Warum kommen Nachrichten manchmal später?","Why do messages sometimes arrive late?"],"l":["Auf Android sieht BitDM ab Werk alle 15 Minuten nach. Schneller stellst du es unter Einstellungen › Meldungen & Empfang. Im Browser muss der Tab offen sein.","On Android, BitDM checks every 15 minutes by default. Make it faster under Settings › Notifications & receiving. In the browser, the tab has to be open."],"w":["benachrichtigung benachrichtigungen nachrichten kommen nicht an zu spät verspätet später push meldung meldungen piept nicht  klingelt nicht vibriert nicht ton töne sound geräusch kein ton leise stumm lautlos still akku batterie strom  energiesparen erst beim öffnen zeigt nichts an sperrbildschirm samsung xiaomi huawei anfrage ausstehend hängt klemmt nicht gesendet geht nicht raus uhr sanduhr annehmen bestätigen angenommen freigeben  kommt nicht an antwortet nicht reagiert nicht keine antwort wartet lädt ewig","notification notifications messages not arriving late delayed push alert alerts no sound ring ringing buzz vibrate vibration  silent quiet mute battery power saving only when opened lock screen samsung xiaomi huawei request pending stuck hangs not sent not going out clock hourglass accept approve not delivered no answer not responding waiting loading forever"]},{"u":"/faq.html#what-do-the-ticks-mean","t":["Was bedeuten die Häkchen?","What do the ticks mean?"],"l":["Uhr: wartet noch. Ein Haken: gesendet. Zwei: angekommen. Zwei im gefüllten Feld: gelesen.","Clock: still waiting. One tick: sent. Two: arrived. Two in a filled box: read."],"w":["sieht der andere dass ich gelesen habe lesebestätigung häkchen haken zwei haken doppelte haken blaue haken ein haken uhr ausrufezeichen zeichen symbol angekommen zugestellt  gelesen gesehen hat er gelesen hat sie gelesen ignoriert","does he know i read it read receipt tick ticks check mark checkmark double two blue one clock exclamation symbol delivered arrived read seen ignored"]},{"u":"/faq.html#how-do-i-get-rid-of-someone","t":["Wie werde ich jemanden los?","How do I get rid of someone?"],"l":["Halte den Chat in der Liste gedrückt und wähle „Blockieren“.","Press and hold the chat in the list and choose “Block”."],"w":["komische sachen schreibt mir seltsam eklig drohung droht mobbing blockieren blocken sperren nervt nerven belästigt belästigung stalker spam fremder unbekannt ex melden loswerden  nicht mehr schreiben ruhe vor kontakt löschen entfernen","weird creepy threat threatening bullying writes me block blocking annoying harass harassment stalker spam stranger unknown ex report get rid of remove delete contact"]},{"u":"/faq.html#how-do-i-delete-everything","t":["Wie lösche ich alles?","How do I delete everything?"],"l":["Einstellungen, ganz unten: „Panik-Modus“. Ein Konto, das übrig bliebe, gibt es nicht.","Settings, at the very bottom: “Panic mode”. There is no account left behind."],"w":["deinstallieren löschen entfernen konto löschen account löschen profil löschen abmelden austragen alles weg neu anfangen von vorne  zurücksetzen handy verkaufen verschenken weitergeben","uninstall delete remove account profile sign off leave start over fresh reset sell phone give away"]},{"u":"/faq.html#who-is-behind-it","t":["Wer steckt dahinter?","Who is behind it?"],"l":["Ein unabhängiges Open-Source-Projekt aus Deutschland. App und Server liegen unter AGPL-3.0 auf GitHub .","An independent open-source project from Germany. App and server are on GitHub under AGPL-3.0."],"w":["gemacht entwickler programmiert erfunden entwickelt kostenlos umsonst gratis preis geld bezahlen zahlen abo premium werbung haken an der sache abofalle verdienen wer steckt  dahinter hersteller firma deutsch deutschland quelloffen","developer programmed invented free price money pay cost subscription premium ads advertising catch who made company behind germany open source"]},{"u":"/faq.html#is-bitdm-related-to-bit-dms-bite-or-bitmanagement","t":["Hat BitDM etwas mit BiT DMS, BITE oder Bitmanagement zu tun?","Is BitDM related to BiT DMS, BITE or Bitmanagement?"],"l":["Nein. Die Namen ähneln sich nur. BitDM ist ein Messenger und hat mit diesen Firmen nichts zu tun.","No. Only the names are similar. BitDM is a messenger and has nothing to do with those companies."],"w":["",""]},{"u":"/vs.html","t":["Vergleich mit anderen Messengern","Compared with other messengers"],"l":["WhatsApp, Signal, Threema, Session und SimpleX.","WhatsApp, Signal, Threema, Session and SimpleX."],"w":["whatsapp signal threema telegram session simplex messenger besser alternative unterschied vergleichen warum nicht","whatsapp signal threema telegram session simplex messenger better alternative difference compare why not"]},{"u":"/docs.html","t":["Den Server selbst betreiben","Run your own server"],"l":["Mit einem Befehl auf der eigenen Maschine.","One command on your own machine."],"w":["eigener server selbst hosten selfhost self hosting raspberry docker vps relay installieren betreiben","own server self host selfhosting raspberry docker vps relay install run"]},{"u":"/privacy.html","t":["Datenschutz","Privacy policy"],"l":["Was gespeichert wird, wo und wie lange.","What is stored, where and for how long."],"w":["dsgvo datenschutzerklärung daten gespeichert cookies tracking cloudflare auskunft","gdpr privacy policy data stored cookies tracking cloudflare"]},{"u":"/privacy.html#impressum","t":["Impressum und Kontakt","Imprint and contact"],"l":["So erreichst du uns.","How to reach us."],"w":["kontakt email mail adresse schreiben fragen melden support hilfe hotline betreiber verantwortlich","contact email mail address write ask report support help hotline operator responsible"]},{"u":"/terms.html","t":["Nutzungsregeln","Rules of use"],"l":["Was erlaubt ist und wie du Missbrauch meldest.","What is allowed and how to report abuse."],"w":["regeln agb erlaubt verboten missbrauch melden belästigung alter kinder","rules terms allowed forbidden abuse report harassment age children"]},{"u":"/iphone/","t":["iPhone-Testversion: Anleitung","iPhone test version: guide"],"l":["Die Testversion fürs iPhone, Schritt für Schritt.","The iPhone test version, step by step."],"w":["sidestore altstore iloader wireguard 503 erneuern entwicklermodus testversion","sidestore altstore iloader wireguard 503 refresh developer mode test version"]}]}</script>
+<script>
+// Die Suche: fliegt ueber die Seite herein, wenn jemand sie ruft, und ist sonst nicht da.
+// Sucht in dem, was in der Seite steht. Nichts wird geladen, gemerkt oder verschickt.
+// Dieselbe Rechnung wie in der App (app/lib/texte/hilfe_suche.dart): seltene Woerter zaehlen mehr.
+(function () {
+  'use strict';
+  var root = document.documentElement, fenster = document.getElementById('suche'), feld = document.getElementById('suchfeld'),
+      aus = document.getElementById('treffer'), titel = fenster.querySelector('h2'), kiste = fenster.querySelector('.feld'), leinwand = fenster.querySelector('canvas');
+  function form(s) {
+    return s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, ' ').trim();
+  }
+  var daten, fuell = {};
+  function lade() {   // erst beim ersten Oeffnen
+    if (daten) return;
+    daten = JSON.parse(document.getElementById('suchdaten').textContent);
+    daten.fuell.forEach(function (w) { fuell[w] = 1; });
+    daten.seiten.forEach(function (s) {
+      s.f = [0, 1].map(function (i) { return { t: form(s.t[i]).split(' '), w: form(s.w[i]).split(' '), a: form(s.l[i]).split(' ') }; });
+    });
+  }
+  function fast(a, b) {   // ein Buchstabe falsch, zu viel, zu wenig oder vertauscht
+    if (Math.abs(a.length - b.length) > 1) return false;
+    var i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++;
+    if (a.length === b.length) return a.slice(i + 1) === b.slice(i + 1) || a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2);
+    return a.length > b.length ? a.slice(i + 1) === b.slice(i) : b.slice(i + 1) === a.slice(i);
+  }
+  function suche(frage, sp, tipp) {
+    var worte = form(frage).split(' ').filter(Boolean), gut = worte.filter(function (w) { return !fuell[w]; });
+    if (gut.length) worte = gut;
+    var punkte = daten.seiten.map(function () { return 0; }), sicher = {}, irgend = false;
+    worte.forEach(function (w) {
+      function passt(x) { return x.indexOf(w) === 0 || x.length >= 5 && w.length - x.length <= 2 && w.indexOf(x) === 0 || w.length >= 4 && x.indexOf(w) > 0; }
+      var je = daten.seiten.map(function (s) {
+        var f = s.f[sp];
+        return f.t.some(passt) ? 4 : f.w.some(passt) ? 3
+          : tipp && w.length >= 5 && f.t.concat(f.w).some(function (x) { return fast(w, x); }) ? 2
+          : w.length >= 4 && f.a.some(function (x) { return x.indexOf(w) === 0; }) ? 1 : 0;
+      });
+      var oft = Math.max(1, je.filter(function (x) { return x > 1; }).length);
+      je.forEach(function (x, i) { punkte[i] += x / oft; if (x > 1) sicher[i] = irgend = true; });
+    });
+    var liste = daten.seiten.map(function (s, i) { return i; }).filter(function (i) { return irgend ? sicher[i] : punkte[i] > 0; });
+    var beste = Math.max.apply(null, liste.map(function (i) { return punkte[i]; }).concat(0));
+    liste = liste.filter(function (i) { return punkte[i] * 2 >= beste; }).sort(function (a, b) { return punkte[b] - punkte[a] || a - b; }).slice(0, 5);
+    return liste.length || tipp ? liste : suche(frage, sp, true);
+  }
+  var ruhig = window.matchMedia('(prefers-reduced-motion: reduce)');
+  function sprache() { return root.getAttribute('data-lang') === 'de' ? 0 : 1; }
+
+  // ---- Die Lupe ----
+  // SIE GIBT IHRE FARBE HER, solange gesucht wird, und bekommt sie mit den Pixeln zurueck.
+  var lupe = document.querySelector('.lupe'), farbe = lupe && lupe.querySelector('.voll');
+  function lupeLeer() { if (lupe) { lupe.classList.add('leer'); farbe.style.clipPath = ''; } }
+  function lupeFuellt(anteil) {
+    farbe.style.clipPath = 'inset(' + (1 - anteil) * 100 + '% 0 0 0)';
+    lupe.classList.toggle('zittert', anteil > 0);
+  }
+  function lupeVoll() {
+    if (!lupe) return;
+    lupe.classList.remove('leer'); farbe.style.clipPath = '';
+    // Der Rahmen fuer die Tastatur erst wieder, wenn jemand wirklich mit Tab hier ist.
+    lupe.classList.add('still');
+    setTimeout(function () { lupe.classList.remove('zittert'); }, 190);
+  }
+  if (lupe) lupe.addEventListener('blur', function () { if (!fenster.open) lupe.classList.remove('still'); });
+
+  // ---- Die Pixel ----
+  // Jeder hat seinen Platz in der Schrift oder am Rand des Felds und kommt von ausserhalb des Bilds.
+  var farben = ['#d2cefd', '#b5abfc', '#9184d9', '#796cbf'], pixel = [], lauf = 0;
+  function sammle() {
+    var b = innerWidth, h = innerHeight, r = titel.getBoundingClientRect(), k = kiste.getBoundingClientRect(), c = document.createElement('canvas'), st = getComputedStyle(titel),
+        punkte = [], schritt = 3;
+    c.width = Math.ceil(r.width) + 4; c.height = Math.ceil(r.height) + 4;
+    var x = c.getContext('2d', { willReadFrequently: true });
+    x.font = st.fontWeight + ' ' + st.fontSize + ' ' + st.fontFamily; x.textBaseline = 'middle'; x.fillStyle = '#fff';
+    if ('letterSpacing' in x) x.letterSpacing = st.letterSpacing;
+    x.fillText(titel.innerText.trim().toUpperCase(), 0, c.height / 2);
+    var bild = x.getImageData(0, 0, c.width, c.height).data;
+    for (var py = 1; py < c.height; py += schritt) for (var px = 1; px < c.width; px += schritt) if (bild[(py * c.width + px) * 4 + 3] > 110) punkte.push([r.left + px, r.top + py, 2.6]);
+    var rand = 2 * (k.width + k.height), abstand = Math.max(7, rand / 260);
+    for (var w = 0; w < rand; w += abstand) {
+      var v = w;
+      punkte.push(v < k.width ? [k.left + v, k.top, 2.2] : (v -= k.width) < k.height ? [k.right, k.top + v, 2.2] : (v -= k.height) < k.width ? [k.right - v, k.bottom, 2.2] : [k.left, k.bottom - (v - k.width), 2.2]);
+    }
+    var q = lupe && lupe.getBoundingClientRect();
+    return punkte.map(function (p) {
+      var win = Math.random() * 6.283, weit = Math.hypot(b, h) * (.42 + Math.random() * .3), ausLupe = q && q.width && Math.random() < .3;   // ein Teil ist die Farbe der Lupe
+      return { x: p[0], y: p[1], g: p[2], vx: ausLupe ? q.left + q.width * Math.random() : p[0] + Math.cos(win) * weit, vy: ausLupe ? q.top + q.height * Math.random() : p[1] + Math.sin(win) * weit * .8,
+        dreh: (Math.random() - .5) * 1.5, wart: (p[0] - k.left) / Math.max(1, k.width) * .16 + Math.random() * .1, f: farben[Math.random() * 4 | 0] };
+    });
+  }
+  function male(anteil) {   // 0: weit draussen, 1: am Platz
+    var d = Math.min(2, devicePixelRatio || 1), x = leinwand.getContext('2d');
+    if (leinwand.width !== innerWidth * d || leinwand.height !== innerHeight * d) { leinwand.width = innerWidth * d; leinwand.height = innerHeight * d; }
+    x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, innerWidth, innerHeight);
+    pixel.forEach(function (p) {
+      var t = Math.max(0, Math.min(1, (anteil - p.wart) / .74)), e = 1 - Math.pow(1 - t, 3), rest = 1 - e, bogen = Math.sin(e * Math.PI) * 46 * p.dreh;
+      if (t <= 0) return;
+      x.globalAlpha = Math.min(1, t * 3); x.fillStyle = p.f;
+      var g = p.g + rest * 3;
+      p.jx = p.x + (p.vx - p.x) * rest + bogen; p.jy = p.y + (p.vy - p.y) * rest - bogen;   // wo er gerade ist
+      x.fillRect(p.jx - g / 2, p.jy - g / 2, g, g);
+    });
+    x.globalAlpha = 1;
+  }
+  function ablauf(dauer, bild, fertig) {
+    var meiner = ++lauf, start = performance.now();
+    (function schritt(jetzt) {
+      if (meiner !== lauf) return;
+      var t = Math.max(0, Math.min(1, (jetzt - start) / dauer));
+      bild(t);
+      if (t < 1) requestAnimationFrame(schritt); else fertig();
+    })(start);
+  }
+
+  // ---- Zurueck in die Lupe ----
+  // Wort, Feld und Treffer zerfallen, und die Lupe neben "Download" saugt die Pixel ein.
+  function zerfalle() {
+    var mitten = fenster.classList.contains('fliegt'), alle = mitten ? pixel : sammle();
+    alle.forEach(function (p) { if (!mitten || p.jx === undefined) { p.jx = p.x; p.jy = p.y; } });
+    if (mitten) return alle;
+    [kiste].concat([].slice.call(aus.children)).forEach(function (el, n) {
+      var r = el.getBoundingClientRect(), weite = Math.max(11, Math.sqrt(r.width * r.height / 420));
+      for (var y = r.top + weite / 2; y < Math.min(r.bottom, innerHeight); y += weite) for (var x = r.left + weite / 2; x < r.right; x += weite)
+        alle.push({ jx: x + (Math.random() - .5) * weite, jy: y + (Math.random() - .5) * weite, g: 2 + Math.random() * 1.6, dreh: (Math.random() - .5) * 1.5, f: farben[1 + Math.random() * 3 | 0] });
+    });
+    return alle;
+  }
+  function sauge(t, ziel, weit) {
+    var d = Math.min(2, devicePixelRatio || 1), x = leinwand.getContext('2d');
+    if (leinwand.width !== innerWidth * d || leinwand.height !== innerHeight * d) { leinwand.width = innerWidth * d; leinwand.height = innerHeight * d; }
+    x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, innerWidth, innerHeight);
+    var da = 0;
+    pixel.forEach(function (p) {
+      if (p.los === undefined) p.los = Math.hypot(p.jx - ziel.x, p.jy - ziel.y) / weit * .26 + Math.random() * .12;   // die naechsten zuerst
+      var u = Math.max(0, Math.min(1, (t - p.los) / .62)), e = u * u * (3 - 2 * u) * (.35 + .65 * u), dx = ziel.x - p.jx, dy = ziel.y - p.jy,
+          bogen = Math.sin(u * Math.PI) * p.dreh * .16, zittern = (1 - u) * Math.min(1, t * 8) * 5 * p.dreh;
+      if (u >= .97) da++;
+      if (u >= 1) return;
+      var g = p.g * (1 - e * .45);
+      x.globalAlpha = u > .92 ? (1 - u) / .08 : 1; x.fillStyle = p.f;
+      x.fillRect(p.jx + dx * e - dy * bogen + zittern - g / 2, p.jy + dy * e + dx * bogen - zittern - g / 2, g, g);
+    });
+    x.globalAlpha = 1;
+    lupeFuellt(da / pixel.length);
+  }
+  function leere() { leinwand.getContext('2d').clearRect(0, 0, leinwand.width, leinwand.height); }
+
+  function auf() {
+    if (fenster.open) return;
+    lade();
+    feld.value = ''; feld.placeholder = daten.feld[sprache()]; zuletzt = ''; aus.textContent = '';
+    lupeLeer(); fenster.className = ''; fenster.showModal(); root.classList.add('sucht'); feld.focus();
+    if (ruhig.matches) { fenster.className = 'da'; return; }
+    var los = function () {
+      pixel = sammle(); fenster.className = 'fliegt';
+      setTimeout(function () { if (fenster.open) fenster.classList.add('da'); }, 430);
+      ablauf(720, male, function () { fenster.classList.remove('fliegt'); setTimeout(leere, 160); });
+    };
+    document.fonts && document.fonts.status !== 'loaded' ? document.fonts.ready.then(los) : los();
+  }
+  function zu() {
+    if (!fenster.open || fenster.classList.contains('geht')) return;
+    var r = lupe && lupe.getBoundingClientRect();
+    var ende = function () { lauf++; leere(); lupeVoll(); fenster.close(); fenster.className = ''; root.classList.remove('sucht'); };
+    if (ruhig.matches || !r || !r.width) return ende();
+    pixel = zerfalle(); fenster.className = 'geht';
+    var ziel = { x: r.left + r.width / 2, y: r.top + r.height / 2 }, weit = Math.hypot(innerWidth, innerHeight);
+    ablauf(860, function (t) { sauge(t, ziel, weit); }, ende);
+  }
+
+  // ---- Treffer: entschluesseln sich, wie Nachrichten in der App ----
+  var zuletzt = '', salat = 'ABCDEFGHJKLMNPQRSTUVWXYZ234567';
+  function entschluessle(el, text, warte) {
+    if (ruhig.matches) { el.textContent = text; return; }
+    var start = performance.now() + warte;
+    (function bild(jetzt) {
+      if (!el.isConnected) return;
+      var n = Math.max(0, Math.floor((jetzt - start) / 300 * text.length)), s = text.slice(0, n);
+      for (var i = n; i < text.length; i++) s += text[i] === ' ' ? ' ' : salat[Math.random() * salat.length | 0];
+      el.textContent = s;
+      if (n < text.length) requestAnimationFrame(bild);
+    })(performance.now());
+  }
+  function zeige() {
+    var sp = sprache(), leer = !form(feld.value), spruch = !leer && window.bitdmSpruch && window.bitdmSpruch(feld.value), l = leer || spruch ? [] : suche(feld.value, sp, false), stand = leer ? '' : spruch ? spruch[0] : l.join() || 'nichts';
+    if (stand === zuletzt) return;
+    zuletzt = stand; aus.textContent = '';
+    l.forEach(function (i, n) {
+      var s = daten.seiten[i], li = document.createElement('li'), a = document.createElement('a'), h = document.createElement('h3'), p = document.createElement('p');
+      a.href = s.u; a.setAttribute('aria-label', s.t[sp]); p.textContent = s.l[sp]; li.style.animationDelay = n * 45 + 'ms';
+      a.append(h, p); li.append(a); aus.append(li); entschluessle(h, s.t[sp], n * 45);
+    });
+    if (spruch) {
+      var o = document.createElement('li'), oh = document.createElement('h3'), op = document.createElement('p');
+      o.className = 'nichts spruch'; op.textContent = spruch[1]; o.append(oh, op); aus.append(o); entschluessle(oh, spruch[0], 0);
+    } else if (!leer && !l.length) { var e = document.createElement('li'); e.className = 'nichts'; e.textContent = daten.nichts[sp]; aus.append(e); }
+  }
+  window.bitdmSuche = function (frage, sp) { lade(); return form(frage) ? suche(frage, sp, false).map(function (i) { return daten.seiten[i].u; }) : []; };
+
+  feld.addEventListener('input', zeige);
+  feld.form.addEventListener('submit', function (e) { e.preventDefault(); var a = aus.querySelector('a'); if (a) a.click(); });
+  aus.addEventListener('click', function (e) { if (e.target.closest('a')) { lauf++; lupeVoll(); fenster.close(); root.classList.remove('sucht'); } });
+  fenster.addEventListener('cancel', function (e) { e.preventDefault(); zu(); });
+  fenster.addEventListener('click', function (e) { if (e.target === fenster || e.target.closest('.zu')) zu(); });
+  // Mit den Pfeilen durch die Treffer.
+  fenster.addEventListener('keydown', function (e) {
+    // Ein Suchfeld leert sich bei Escape sonst nur, statt dass die Suche zugeht.
+    if (e.key === 'Escape') { e.preventDefault(); return zu(); }
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    var alle = [feld].concat([].slice.call(aus.querySelectorAll('a'))), i = alle.indexOf(document.activeElement) + (e.key === 'ArrowDown' ? 1 : -1);
+    if (alle[i]) { e.preventDefault(); alle[i].focus(); }
+  });
+  document.addEventListener('click', function (e) { if (e.target.closest('[data-suche]')) auf(); });
+  document.addEventListener('pointerover', function (e) { if (!daten && e.target.closest && e.target.closest('[data-suche]')) lade(); });   // damit es beim ersten Mal nicht hakt
+  document.addEventListener('keydown', function (e) {
+    if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); auf(); }
+  });
+  if (location.hash === '#suche') { history.replaceState(null, '', location.pathname); auf(); }
+})();
+</script>
+<script>
+// Senden im Chat der Startseite: der Pfeil zerfaellt in Pixel und wird zur Nachricht.
+// NUR AUF KLICK, UND WENIGE (Henrik, 27.12.2026: "nicht sowas was automatisch kommt und nicht so
+// viele"). Es gibt genau drei: die Lupe (suche.js), dies hier und das Panik-Bild (spiel.js).
+(function () {
+  'use strict';
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var farben = ['#d2cefd', '#b5abfc', '#9184d9', '#796cbf'];
+  function zufall(n) { return (Math.random() - .5) * n; }
+
+  /// Jedes Teil: von (x, y) nach (zx, zy), [los] 0 bis .4, [bogen] zur Seite. [hin] true: nur hin.
+  function flug(teile, dauer, fertig, unterwegs) {
+    var c = document.createElement('canvas'), x = c.getContext('2d'), d = Math.min(2, devicePixelRatio || 1), start = performance.now();
+    c.className = 'regen'; c.width = innerWidth * d; c.height = innerHeight * d; document.body.append(c);
+    (function bild(jetzt) {
+      var t = Math.max(0, Math.min(1, (jetzt - start) / dauer)), da = 0;
+      x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, innerWidth, innerHeight);
+      teile.forEach(function (p) {
+        var u = Math.max(0, Math.min(1, (t - p.los) / (1 - p.vor))), e = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2, s = Math.sin(u * Math.PI);
+        if (u >= 1) da++;
+        x.globalAlpha = p.aus ? 1 - u : 1; x.fillStyle = p.f;
+        x.fillRect(p.x + (p.zx - p.x) * e + s * (p.bx || 0) - p.g / 2, p.y + (p.zy - p.y) * e + s * (p.by || 0) - p.g / 2, p.g, p.g);
+      });
+      if (unterwegs) unterwegs(da / teile.length);
+      if (t < 1) return requestAnimationFrame(bild);
+      c.remove(); if (fertig) fertig();
+    })(start);
+  }
+  function teil(x, y, zx, zy, g, extra) {
+    var p = { x: x, y: y, zx: zx, zy: zy, g: g, f: farben[Math.random() * 4 | 0], los: Math.random() * .3, vor: .3 };
+    for (var k in extra) p[k] = extra[k];
+    return p;
+  }
+
+  // ---- Senden: der Pfeil zerfaellt und wird zur Nachricht (chat.js ruft) ----
+  window.bitdmSende = function (knopf, blase) {
+    var a = knopf.querySelector('svg').getBoundingClientRect(), z = blase.getBoundingClientRect(), teile = [], n = 90;
+    for (var i = 0; i < n; i++) {
+      var t = Math.random(), h = (1 - t) * a.height / 2;   // im Dreieck des Pfeils
+      teile.push(teil(a.left + t * a.width, a.top + a.height / 2 + zufall(2 * h), z.left + Math.random() * z.width, z.top + Math.random() * z.height, 2.4 + Math.random() * 1.6, { by: -30 - Math.random() * 40, bx: zufall(50), los: (1 - t) * .22, vor: .26 }));
+    }
+    knopf.classList.add('leer'); blase.classList.add('kommt');
+    flug(teile, 520, function () { blase.classList.remove('kommt'); setTimeout(function () { knopf.classList.remove('leer'); }, 120); });
+  };
+})();
+// Der Chat auf der Startseite: man kann hineinschreiben. Wer abschickt, sieht seine Nachricht und
+// bekommt gesagt, wo es in echt geht (Henrik, 27.12.2026). Nichts davon verlaesst die Seite.
+(function () {
+  'use strict';
+  var chat = document.querySelector('.held-chat .app'), form = chat && chat.querySelector('form'), feld = form && form.querySelector('input'), verlauf = chat && chat.querySelector('.app-verlauf'), blatt = chat && chat.querySelector('.app-blatt');
+  if (!form) return;
+  var root = document.documentElement, gezeigt = false, wartet = false, nr = 0, beruehrt = false;
+  function de() { return root.getAttribute('data-lang') === 'de'; }
+  function text(el) { return el.getAttribute(de() ? 'data-de' : 'data-en'); }
+  function sprache() { if (!beruehrt) feld.value = text(feld); feld.placeholder = de() ? 'Nachricht' : 'Message'; }
+  feld.readOnly = false; sprache();
+  document.querySelectorAll('[data-set-lang]').forEach(function (b) { b.addEventListener('click', sprache); });
+  feld.addEventListener('focus', function () { if (!beruehrt) feld.select(); });
+  feld.addEventListener('input', function () { beruehrt = true; });
+
+  function blase(inhalt, ich) {
+    var b = document.createElement('div'), f = document.createElement('div'), z = new Date();
+    b.className = 'blase neu' + (ich ? ' ich' : ''); b.textContent = inhalt; f.className = 'blase-fuss';
+    f.textContent = ('0' + z.getHours()).slice(-2) + ':' + ('0' + z.getMinutes()).slice(-2); b.append(f);
+    // Die Hoehe bleibt: oben geht hinaus, was unten dazukommt.
+    if (!verlauf.style.height) { verlauf.style.height = verlauf.getBoundingClientRect().height + 'px'; verlauf.classList.add('voll'); }
+    verlauf.append(b);
+    if (ich && window.bitdmSende) { b.classList.remove('neu'); window.bitdmSende(form.querySelector('.app-pfeil'), b); }
+    return f;
+  }
+  function haken(f) { var h = document.createElement('span'); h.className = 'haken'; h.textContent = '✓✓'; f.append(h); }
+
+  // OSTEREI: Wer trotzdem hier weiterschreibt, bekommt Antwort von Mara.
+  var antworten = [['Beeilt euch, sie wird kalt!', 'Hurry, it’s getting cold!'], ['Es gibt auch Nachtisch.', 'There’s dessert, too.'], ['Der Hund hat deine Schüssel gefunden.', 'The dog found your bowl.'],
+    ['Okay, jetzt ist sie leer. Kommt trotzdem.', 'Okay, it’s empty now. Come anyway.'], ['Du weißt, dass ich nur eine Webseite bin?', 'You know I’m just a website, right?']];
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var inhalt = feld.value.trim();
+    if (!inhalt || wartet) return;
+    wartet = beruehrt = true; feld.value = '';
+    var fuss = blase(inhalt, true);
+    if (!gezeigt) {
+      gezeigt = true;
+      setTimeout(function () { wartet = false; auf(); }, 650);
+      return;
+    }
+    setTimeout(function () { haken(fuss); }, 500);
+    setTimeout(function () { blase(antworten[Math.min(nr++, antworten.length - 1)][de() ? 0 : 1], false); wartet = false; if (nr % 5 === 0) auf(); }, 1300);
+  });
+
+  function auf() {
+    // Dieselben zwei Knoepfe wie links, also der Download fuer genau dieses Geraet.
+    var platz = blatt.querySelector('.wege'); platz.textContent = '';
+    [].slice.call(document.querySelectorAll('.held .zwei a')).filter(function (a) { return a.offsetWidth; }).forEach(function (a) { platz.append(a.cloneNode(true)); });
+    blatt.hidden = false; blatt.offsetWidth; blatt.classList.add('da');
+    blatt.focus({ preventScroll: true });   // das Blatt, nicht der erste Knopf: sonst staende der umrandet da
+  }
+  function zu() { blatt.classList.remove('da'); setTimeout(function () { blatt.hidden = true; }, 260); feld.focus({ preventScroll: true }); }
+  blatt.querySelector('.weiter').addEventListener('click', zu);
+  blatt.addEventListener('keydown', function (e) { if (e.key === 'Escape') zu(); });
+})();
+// Das Panik-Bild auf der Startseite, nur auf Klick. Wer weniger Bewegung will, bekommt keine.
+(function () {
+  'use strict';
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  // Das Panik-Wort macht, was es verspricht: der Sperrbildschirm zerfaellt in seine eigenen
+  // Farben, und dahinter steht BitDM wie frisch installiert. Beides sind Bilder der echten App.
+  var bild = document.querySelector('.gruende .sperrbild'), kasten = bild && bild.closest('.gb'), weg = false;
+  function panik() {
+    if (weg) return;
+    var sp = document.documentElement.getAttribute('data-lang') === 'de' ? 'de' : 'en', vorn = bild.querySelector('img.' + sp + ':not(.nach)');
+    if (!vorn.complete || !vorn.naturalWidth) return;
+    weg = true;
+    var k = kasten.getBoundingClientRect(), r = bild.getBoundingClientRect(), c = document.createElement('canvas'), d = Math.min(2, devicePixelRatio || 1), x = c.getContext('2d'), teile = [], s = 6;
+    var klein = document.createElement('canvas'), n = Math.floor(r.width / s), m = Math.floor(r.height / s);
+    klein.width = n; klein.height = m;
+    var kx = klein.getContext('2d', { willReadFrequently: true }); kx.imageSmoothingQuality = 'high'; kx.drawImage(vorn, 0, 0, n, m);
+    var f = kx.getImageData(0, 0, n, m).data;
+    c.width = k.width * d; c.height = k.height * d; c.className = 'scherben'; kasten.append(c); x.scale(d, d);
+    for (var y = 0; y < m; y++) for (var q = 0; q < n; q++) {
+      var o = (y * n + q) * 4, hell = Math.min(1, (f[o] + f[o + 1] + f[o + 2]) / 330);
+      var px = r.left - k.left + q * s, py = r.top - k.top + y * s, dx = px - k.width / 2, dy = py - k.height / 2;
+      teile.push({ x: px, y: py, vx: dx * (.7 + Math.random()) + (Math.random() - .5) * 110, vy: dy * (.5 + Math.random()) - 40 - Math.random() * 90, w: q / n * .22 + Math.random() * .1,
+        f: 'rgb(' + (f[o] + 34 * hell | 0) + ',' + (f[o + 1] + 30 * hell | 0) + ',' + (f[o + 2] + 60 * hell | 0) + ')' });
+    }
+    bild.classList.add('weg');
+    var start = performance.now();
+    (function schritt(jetzt) {
+      var t = (jetzt - start) / 950; x.clearRect(0, 0, k.width, k.height);
+      teile.forEach(function (p) {
+        var u = Math.max(0, t - p.w), g = (s + .4) * Math.max(0, 1 - u * 1.05);
+        if (g <= 0) return;
+        x.globalAlpha = Math.max(0, 1 - u * u); x.fillStyle = p.f; x.fillRect(p.x + p.vx * u, p.y + p.vy * u + 230 * u * u, g, g);
+      });
+      if (t < 1.35) return requestAnimationFrame(schritt);
+      c.remove();
+      setTimeout(function () { bild.classList.remove('weg'); setTimeout(function () { weg = false; }, 700); }, 2200);
+    })(start);
+  }
+  if (kasten) {
+    kasten.style.cursor = 'pointer';
+    kasten.addEventListener('click', panik);
+  }
+})();
+// Ostereier. Wer sie nicht findet, verpasst nichts; keins stoert, keins schickt etwas ab.
+(function () {
+  'use strict';
+  var root = document.documentElement, ruhig = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function de() { return root.getAttribute('data-lang') === 'de'; }
+
+  // 1. Mara antwortet, wenn man im Chat der Startseite weiterschreibt: chat.js.
+
+  // 2. Hoch hoch runter runter links rechts links rechts b a: es regnet Chiffre.
+  var folge = 'ArrowUp ArrowUp ArrowDown ArrowDown ArrowLeft ArrowRight ArrowLeft ArrowRight b a'.split(' '), stelle = 0, regnet = false;
+  document.addEventListener('keydown', function (e) {
+    stelle = e.key === folge[stelle] ? stelle + 1 : e.key === folge[0] ? 1 : 0;
+    if (stelle === folge.length) { stelle = 0; regen(); }
+  });
+  function regen() {
+    if (ruhig || regnet) return;
+    regnet = true;
+    var c = document.createElement('canvas'), x = c.getContext('2d'), b = c.width = innerWidth, h = c.height = innerHeight, s = 18, salat = 'ABCDEFGHJKLMNPQRSTUVWXYZ234567', spalten = [], start = performance.now(), letzt = 0;
+    c.className = 'regen'; document.body.append(c);
+    for (var i = 0; i < b / s; i++) spalten.push(-Math.random() * 26);
+    (function bild(jetzt) {
+      var t = (jetzt - start) / 1000;
+      if (t > 6) { c.remove(); regnet = false; return; }
+      c.style.opacity = Math.min(1, t * 2, (6 - t) / 1.2);
+      if (jetzt - letzt > 45) {
+        letzt = jetzt; x.fillStyle = 'rgba(11,12,18,.17)'; x.fillRect(0, 0, b, h); x.font = '600 15px "Chivo Mono",monospace';
+        spalten.forEach(function (y, n) {
+          x.fillStyle = Math.random() < .1 ? '#f3f5fe' : '#9184d9'; x.fillText(salat[Math.random() * salat.length | 0], n * s, y * s);
+          spalten[n] = y * s > h && Math.random() < .03 ? 0 : y + 1;
+        });
+      }
+      requestAnimationFrame(bild);
+    })(start);
+  }
+
+  // 3. Die Suche hat Humor (suche.js fragt hier nach).
+  var sprueche = [
+    [/^(hallo|hi|hey|moin|servus|hello)$/, 'Hallo du!', 'Hello there!', 'Nur wir zwei hier. Und niemand liest mit.', 'Just the two of us. And nobody reads along.'],
+    [/^42$/, 'Die Antwort.', 'The answer.', 'Aber wie war noch mal die Frage?', 'But what was the question again?'],
+    [/^(suppe|soup)$/, 'Steht auf dem Tisch.', 'Is on the table.', 'Schick Mara auf der Startseite doch mal eine Nachricht.', 'Try sending Mara a message on the home page.'],
+    [/^(geheimnis|secret|osterei|ostereier|easter ?eggs?)$/, 'Pssst.', 'Pssst.', 'Hoch, hoch, runter, runter, links, rechts, links, rechts, B, A.', 'Up, up, down, down, left, right, left, right, B, A.'],
+    [/^(meine nummer|telefonnummer|my number|phone number)$/, 'Wollen wir gar nicht wissen.', 'We don’t want to know.', 'Behalt sie. BitDM fragt nie danach.', 'Keep it. BitDM never asks.'],
+    [/^(nsa|bnd|cia|fbi)$/, 'Schöne Grüße!', 'Say hi!', 'Hier gibt es leider nichts zu sehen.', 'Sadly, there is nothing to see here.']
+  ];
+  window.bitdmSpruch = function (frage) {
+    var f = frage.trim().toLowerCase().replace(/[!?.]+$/, ''), s = sprueche.filter(function (x) { return x[0].test(f); })[0];
+    return s ? (de() ? [s[1], s[3]] : [s[2], s[4]]) : null;
+  };
+
+  // 4. Fuer die, die in die Konsole schauen.
+  try { console.log('%c BitDM %c\n' + (de() ? 'Neugierig? Gut so. Der ganze Quellcode liegt offen:' : 'Curious? Good. All of the source code is open:') + '\nhttps://github.com/Henner4746/BitDM\n' + (de() ? 'Lücke gefunden? kontakt@bitdm.net' : 'Found a hole? kontakt@bitdm.net'), 'background:#423a6a;color:#d2cefd;font:700 22px monospace;padding:4px 10px', ''); } catch (e) {}
+})();
+</script>
+</body>
+</html>

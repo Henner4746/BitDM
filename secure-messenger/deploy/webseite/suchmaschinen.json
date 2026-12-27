@@ -1,0 +1,49 @@
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://bitdm.net/#website",
+      "url": "https://bitdm.net/",
+      "name": "BitDM",
+      "inLanguage": ["de", "en"],
+      "publisher": {"@id": "https://bitdm.net/#projekt"}
+    },
+    {
+      "@type": "Organization",
+      "@id": "https://bitdm.net/#projekt",
+      "name": "BitDM",
+      "url": "https://bitdm.net/",
+      "logo": "https://bitdm.net/bilder/icon-180.png",
+      "sameAs": ["https://github.com/Henner4746/BitDM", "https://www.youtube.com/@BitDM"]
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://bitdm.net/#app",
+      "name": "BitDM",
+      "alternateName": "BitDM Messenger",
+      "url": "https://bitdm.net/",
+      "description": "BitDM is an end-to-end encrypted messenger without phone number, e-mail or username: your ID is your public key. It uses the Signal protocol (PQXDH with Curve25519 and Kyber-1024, Double Ratchet, AES-256) through Signal's official library, libsignal, encrypts attachments with AES-256-GCM, works over a relay, over Tor and directly between nearby phones via Bluetooth without internet. Open source under AGPL-3.0.",
+      "applicationCategory": "CommunicationApplication",
+      "applicationSubCategory": "Encrypted messenger",
+      "operatingSystem": "Android, Windows, Linux, macOS, Web browser",
+      "softwareVersion": "3.0.0",
+      "downloadUrl": "https://github.com/Henner4746/BitDM/releases/latest",
+      "license": "https://www.gnu.org/licenses/agpl-3.0.html",
+      "isAccessibleForFree": true,
+      "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"},
+      "featureList": [
+        "No phone number, no e-mail, no account",
+        "End-to-end encryption with the Signal protocol",
+        "Encrypted attachments, voice messages, groups, polls",
+        "Nearby messaging over Bluetooth without internet",
+        "Optional Tor routing, relay reachable as onion service",
+        "Remote wipe by trusted contacts, panic word",
+        "Window hidden from screenshots, screen recordings and Discord streams (Android, Windows)"
+      ],
+      "keywords": "encrypted messenger, end-to-end encryption, private messenger, no phone number, Signal protocol, open source messenger, Threema alternative, WhatsApp alternative, Bluetooth messenger, Tor",
+      "publisher": {"@id": "https://bitdm.net/#projekt"},
+      "sameAs": ["https://github.com/Henner4746/BitDM"]
+    }
+  ]
+}

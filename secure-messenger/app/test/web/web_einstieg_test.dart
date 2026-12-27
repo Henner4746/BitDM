@@ -240,117 +240,84 @@ void main() {
           reason: 'browserSymbol() sucht genau dieses Element');
     });
 
-    test('Webseite: Browsersprache, gemerkte Wahl zuerst, Kasten, Hilfe, Linux, Etiketten', () {
-      final h = File('${_wurzel()}/website/index.html').readAsStringSync();
+    test('Webseite: Browsersprache, gemerkte Wahl zuerst, eine Hilfeseite je System', () {
+      final h = _seite('index');
       expect(h, contains(r"/^de/i.test((navigator.language || ''))"));
-      // Die Erkennung kommt erst, wenn keine gemerkte Wahl da ist.
-      expect(h.indexOf("l !== 'de' && l !== 'en'"),
-          lessThan(h.indexOf('navigator.language')));
-      // Die Erkennung wird nicht gespeichert.
+      // Die Erkennung kommt erst, wenn keine gemerkte Wahl da ist, und wird nicht gespeichert.
+      expect(h.indexOf("l !== 'de' && l !== 'en'"), lessThan(h.indexOf('navigator.language')));
       expect(h, contains("setLang(root.getAttribute('data-lang') === 'de' ? 'de' : 'en', false)"));
-      expect(h, contains('id="schritte"'));
-      expect(h, contains('So geht es'));
-      expect(h, contains('12 Wörter aufschreiben.'));
-      // So heisst der Schalter auf deutschem Android 17 (22.12.2026).
-      expect(h, contains('„Dieser Quelle vertrauen“'));
-      expect(h, contains('Weitere'));
-      expect(h, contains('Trotzdem ausführen'));
-      // Ob die Datei echt ist, zeigen nur die Pruefwerte; unsigniert ist nur
-      // Windows, die APK ist signiert.
-      expect(h, isNot(contains('nicht weil etwas nicht stimmt')));
-      expect(h, isNot(contains('unsignierten App')));
-      // DIE LINUX-DATEI IN DERSELBEN FASSUNG WIE DIE SEITE. Verglichen wird
-      // die Seite mit sich selbst und nicht mit [appFassung]: die Downloads
-      // ziehen erst NACH dem Release nach, dazwischen ist die App schon
-      // weiter. Fest hineingeschrieben (2.1.0) machte der Test am 21.12.2026
-      // genau das Nachziehen rot.
-      final fassung = RegExp(r'"softwareVersion": "(\d+\.\d+\.\d+)"')
-          .firstMatch(h)
-          ?.group(1);
-      expect(fassung, isNotNull, reason: 'softwareVersion fehlt');
-      final linux = RegExp(r'bitdm-linux-x64-(\d+\.\d+\.\d+)\.tar\.gz')
-          .allMatches(h)
-          .map((m) => m.group(1))
-          .toList();
-      expect(linux, isNotEmpty, reason: 'die Linux-Datei steht nicht da');
-      expect(linux, everyElement(fassung));
-      // Benachrichtigungen unter Linux: dabei, aber ungeprueft, und ohne
-      // Termin (website/README.md).
-      expect(h, contains(RegExp(r'Benachrichtigungen\s+sind dabei, auf einem '
-          r'echten Rechner aber noch nicht\s+geprüft')));
-      expect(h, isNot(contains('kommen erst mit der nächsten Fassung')));
-      for (final e in ['vollständig', 'gut als Zweitgerät', 'zum Ausprobieren']) {
-        expect(h, contains(e));
+      // BEI DER SUCHE NACH "BitDM" SOLL DIESE SEITE VORN STEHEN: der Name gehoert in Titel und
+      // Ueberschrift (seit 25.10.2026; Henrik, 27.12.2026).
+      expect(h, contains('BitDM: encrypted messenger, no phone number, no account</title>'));
+      expect(h, matches(RegExp(r'<h1>(?:(?!</h1>)[\s\S])*BitDM: Messenger ohne Telefonnummer')));
+      expect(h, contains('<link rel="canonical" href="https://bitdm.net/">'));
+      // Alte Spruenge auf der langen Startseite fuehren weiter.
+      for (final alt in ['#faq', '#grenzen', '#desktop', '#adresse', '#experimentell']) {
+        expect(h, contains("'$alt': "), reason: alt);
       }
-      // Pruefwerte bleiben aufklappbar: Android, Windows, Mac, Linux.
-      expect('Prüfwerte</span><span class="en">Check values</span></summary>'
-          .allMatches(h).length, 4);
+      expect(h, contains('id="download"'));
+      for (final s in ['android', 'iphone', 'windows', 'mac', 'linux', 'browser']) {
+        expect(h, contains('href="install-$s.html"'), reason: s);
+      }
+      // Die Dateien in derselben Fassung wie die Seite, je mit Pruefwert.
+      final fassung = RegExp(r'"softwareVersion": "(\d+\.\d+\.\d+)"').firstMatch(h)![1]!;
+      const gh = 'https://github.com/Henner4746/BitDM/releases/download/';
+      final dateien = {
+        'android': 'bitdm-$fassung.apk',
+        'windows': 'bitdm-windows-setup-$fassung.exe',
+        'mac': '${gh}v$fassung/BitDM-$fassung-mac.dmg',
+        'linux': '${gh}v$fassung/bitdm-linux-x64-$fassung.tar.gz',
+      };
+      dateien.forEach((s, d) {
+        final seite = _seite('install-$s');
+        expect(seite, contains('href="$d"'), reason: s);
+        expect(seite, contains(RegExp('<code>[0-9a-f]{64}</code>')), reason: s);
+        expect(seite, contains(d.split('/').last), reason: s);
+      });
+    }, skip: _wurzel() == null ? 'website/ liegt hier nicht' : false);
+
+    test('Webseite: die Suche ist zu sehen, hat keine eigene Seite und schickt nichts ab', () {
+      // KEINE EIGENE SEITE: sie fliegt ueber der herein, auf der man ist (Henrik, 27.12.2026).
+      expect(File('${_wurzel()}/website/search.html').existsSync(), isFalse);
+      for (final s in ['index', 'faq', 'panic-word', 'privacy']) {
+        final h = _seite(s);
+        expect(h, contains('<dialog id="suche"'), reason: s);
+        expect(h, contains('data-suche'), reason: s);
+        // Neben dem Download, nicht versteckt.
+        expect(h.substring(h.indexOf('<header'), h.indexOf('</header>')), contains('data-suche'), reason: s);
+        expect(h, isNot(contains('fetch(')), reason: s);
+        expect(h, isNot(contains('XMLHttpRequest')), reason: s);
+      }
+      expect(_seite('404'), contains('/#suche'));
     }, skip: _wurzel() == null ? 'website/ liegt hier nicht' : false);
 
     test('Webseite: Herunterladen ohne Sackgasse (k3-installation, 22.12.2026)', () {
-      final h = File('${_wurzel()}/website/index.html')
-          .readAsStringSync()
-          .replaceAll(RegExp(r'<!--.*?-->', dotAll: true), '')
-          .replaceAll(RegExp(r'\s+'), ' ');
-      String teil(String von, String bis) {
-        final a = h.indexOf(von);
-        expect(a, isNonNegative, reason: von);
-        return h.substring(a, h.indexOf(bis, a));
-      }
-
-      // Die Warnung steht schon am Knopf im ersten Bildschirm, mit dem Weg zu
-      // den Pruefwerten, in beiden Sprachen.
-      final oben = teil('<div class="held-dl" data-fuer="android">', '</div>');
+      final android = _seite('install-android');
       for (final s in [
-        '„Die Datei könnte schädlich sein“',
-        '„Trotzdem herunterladen“',
-        '“File might be harmful”',
-        '“Download anyway”',
-        'href="#pruefwerte"',
+        '„Trotzdem herunterladen“', '“Download anyway”', '„Dieser Quelle vertrauen“',
+        'Play Protect', '„Weitere Details“', '“More details”',
+        // Ohne F-Droid tut der Knopf nichts; am PC hilft der QR-Code.
+        'Der F-Droid-Knopf tut nichts', 'bilder/fdroid-repo.svg',
       ]) {
-        expect(oben, contains(s));
+        expect(android, contains(s), reason: s);
       }
-      expect(h, contains('<details class="pruef-auf" id="pruefwerte">'));
-
-      // Jeder Knopf, der nach dem Tippen etwas zeigt, hat seinen Satz, und der
-      // ist bis dahin versteckt.
-      final saetze = RegExp('data-(?:laedt|fehlt)="([^"]+)"')
-          .allMatches(h).map((m) => m[1]!).toList();
-      expect(saetze, ['held-laedt', 'dl-laedt', 'fehlt-fdroid', 'fehlt-obtainium']);
-      for (final id in saetze) {
-        expect(h, contains('id="$id" role="status" hidden'), reason: id);
+      expect(android, isNot(matches(RegExp('class="btn[^>]*obtainium:'))));
+      expect(_seite('install-windows'), contains('„Trotzdem ausführen“'));
+      expect(_seite('install-windows'), contains('Smart App Control'));
+      expect(_seite('install-linux'), contains('Benachrichtigungen sind dort noch nicht geprüft'));
+      // VON EINEM DRITTEN LAEDT NICHTS VON SELBST, und es steht am Knopf.
+      for (final s in ['mac', 'linux']) {
+        expect(_seite('install-$s'), contains('Die Datei kommt direkt von GitHub.'), reason: s);
+        expect(_seite('install-$s'), contains('The file comes straight from GitHub.'), reason: s);
+        expect(_seite('install-$s'), isNot(contains(' data-laden>')), reason: s);
       }
-      // F-Droid ist ein Knopf, Obtainium nur noch ein Verweis.
-      expect(h, contains('class="btn" data-fehlt="fehlt-fdroid"'));
-      expect(h, isNot(matches(RegExp('class="btn[^>]*obtainium:'))));
-
-      // Linux: der Knopf laedt die Datei, der Pruefwert steht dabei.
-      final version = RegExp(r'"softwareVersion": "([\d.]+)"').firstMatch(h)![1]!;
-      final datei = 'https://github.com/Henner4746/BitDM/releases/download/'
-          'v$version/bitdm-linux-x64-$version.tar.gz';
-      expect('href="$datei"'.allMatches(h).length, 2);
-      final linux = teil('<article class="dl" data-plattform="linux">', '</article>');
-      expect(linux, matches(RegExp('<code>[0-9a-f]{64}</code> <code class="befehl">'
-          'sha256sum bitdm-linux-x64-${RegExp.escape(version)}\\.tar\\.gz</code>')));
-      // Dass die Datei von GitHub kommt, steht schon am Knopf im ersten
-      // Bildschirm: wer ihn drueckt, spricht mit einem Dritten.
-      final obenLinux = teil('<div class="held-dl" data-fuer="linux">', '</div>');
-      expect(obenLinux, contains('direkt von GitHub'));
-      expect(obenLinux, contains('straight from GitHub'));
-
-      // Play Protect meldet sich nur auf manchen Handys; dann steht hier, was
-      // zu tun ist, mit denselben Worten wie in der Einladung.
-      final android = teil('<article class="dl" data-plattform="android">', '</article>');
-      for (final s in ['Play Protect', '„Weitere Details“', '“More details”']) {
-        expect(android, contains(s));
-      }
-      // Am PC hilft kein F-Droid-Knopf, sondern der QR-Code.
-      final fehlt = teil('id="fehlt-fdroid"', '</p>');
-      expect(fehlt, contains('scanne mit dem Handy den QR-Code'));
-      expect(fehlt, contains('scan the QR code'));
+      expect(android, contains(' data-laden>'));
     }, skip: _wurzel() == null ? 'website/ liegt hier nicht' : false);
   });
 }
+
+String _seite(String name) =>
+    File('${_wurzel()}/website/$name.html').readAsStringSync();
 
 String? _node() {
   for (final name in ['node', 'nodejs']) {
