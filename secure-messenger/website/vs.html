@@ -2,7 +2,7 @@
 <html lang="en" data-lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-D+7qq00fcyb+LQO/7jK2jdE2T1wYsT+bk6vMyRDqY4E=' 'sha256-95Ho/8e4soyL4oa46F5r0qR/QN2OrXRpVkbTU0nYNKw=' 'sha256-L4hGV7aqoBcMRGi+sKD7i54f4WpCgtZUI1dUEjupxL4=' 'sha256-R1w2c/jzRzw2yIK4xvG1qJa1oyhhE6rX8Bxqjuk3qM0='; object-src 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-D+7qq00fcyb+LQO/7jK2jdE2T1wYsT+bk6vMyRDqY4E=' 'sha256-95Ho/8e4soyL4oa46F5r0qR/QN2OrXRpVkbTU0nYNKw=' 'sha256-L4hGV7aqoBcMRGi+sKD7i54f4WpCgtZUI1dUEjupxL4=' 'sha256-ACemOmEV2NCN20D5NnFJUaELfyiErP6mBE98p8PCmkM='; object-src 'none'; base-uri 'none'">
 <!-- Gebaut von deploy/webseite_bauen.py aus webseite/alt/vs.html. Texte dort aendern, nicht hier. -->
 <script>
 (function () {
@@ -796,6 +796,8 @@ footer{margin-top:clamp(44px,6vw,84px);background:#090a0f}footer .wrap{padding-t
     [/\b(drogen|gras|weed|drugs|koks)\b/i, 'Das in der Suppe ist Petersilie. Glaube ich.', 'That’s parsley in the soup. I think.'],
     [/\b(leiche|mord|dead body|murder)\b/i, 'Nicht vor dem Essen.', 'Not before dinner.'],
     [/\b(bier|wein|schnaps|beer|wine)\b/i, 'War da. Der Hund schläft nicht ohne Grund.', 'There was some. There’s a reason the dog’s asleep.'],
+    [/\bminecraft\b/i, 'Hier gibt es auch Pilzsuppe. Aber nicht für dich.', 'We have mushroom stew, too. But not for you.'],
+    [/\b(stiefmutter|schwiegermutter|stepmother|mother.in.law)\b/i, 'Dann koche ich lieber zwei Töpfe.', 'I’d better make two pots, then.'],
     [/\bhenrik\b/i, 'Der hat mich gebaut und mir keinen Nachtisch gegeben.', 'He built me and never gave me dessert.'],
     [/\b(wer bist du|who are you)\b/i, 'Vergleich die Prüfnummer, dann weißt du es.', 'Compare the safety number and you’ll know.'],
     [/\b(anna|otto|reliefpfeiler|lagerregal)\b/i, 'Das liest sich von vorn wie von hinten. Nur die Suppe nicht.', 'That reads the same both ways. The soup doesn’t.'],
@@ -1081,6 +1083,37 @@ footer{margin-top:clamp(44px,6vw,84px);background:#090a0f}footer .wrap{padding-t
     [/^(henrik)$/, 'Seine To-do-Liste ist verschlüsselt.', 'His to-do list is encrypted.', 'Er versteht sie auch nicht mehr.', 'He can’t make sense of it anymore either.', ''],
     [/^(henrik)$/, 'Wollte nur schnell einen Messenger bauen.', 'Just wanted to build a quick messenger.', 'Das ist eine Weile her.', 'That was a while ago.', ''],
     [/^(henrik)$/, 'Hat eine ganze Webseite gebaut.', 'Built a whole website.', 'Die Leute reden nur über die Suppe.', 'People only talk about the soup.', ''],
+    [/^(henrik)$/, 'Hat ein Touchpad repariert und ein Projekt daraus gemacht.', 'Fixed a touchpad and turned it into a project.', 'Andere hätten eine Maus gekauft.', 'Others would have bought a mouse.', ''],
+    [/^(henrik)$/, 'Pflegt Minecraft-Mods, die sonst keiner mehr will.', 'Looks after Minecraft mods nobody else wants.', 'Ein Tierheim, nur mit Blöcken.', 'Like an animal shelter, but with blocks.', ''],
+    [/^(henrik)$/, 'Schreibt Songtexte in den Minecraft-Himmel.', 'Writes song lyrics into the Minecraft sky.', 'Wolken waren ihm zu langweilig.', 'Clouds were too boring for him.', ''],
+    [/^(henrik)$/, 'Hat bei Google die Werbung ausgeblendet.', 'Hid the ads on Google.', 'BitDM hat vorsichtshalber gar keine.', 'BitDM doesn’t have any, just to be safe.', ''],
+    [/^(henrik)$/, 'Hat ein Spiel mit einem dicken Fisch gebaut.', 'Built a game about a chubby fish.', 'Der Fisch weiß noch nichts von der Suppe.', 'The fish doesn’t know about the soup yet.', ''],
+    [/^(henrik)$/, 'Seine Projektseite ist ein Landeanflug aus dem Weltall.', 'His project page is a descent from orbit.', 'Kleiner ging es nicht.', 'He couldn’t do anything smaller.', ''],
+    [/^(henrik)$/, 'Hat ein Programm gebaut, das Codes aus SMS einträgt.', 'Built a program that fills in codes from texts.', 'Aus Faulheit entstehen die besten Sachen.', 'Laziness makes the best things.', ''],
+    [/^(henrik)$/, 'Hat am 25. Juli 2026 mit dem Code angefangen.', 'Started the code on 25 July 2026.', 'Fünf Monate später redet die Webseite über Suppe.', 'Five months later the website talks about soup.', ''],
+    [/^(henrik)$/, 'Hat zwei Handys ganz ohne Netz reden lassen.', 'Got two phones talking with no network at all.', 'Sie hatten sich nicht viel zu sagen.', 'They didn’t have much to say.', ''],
+    [/^(henrik)$/, 'Mitgebaut an einer Erde in Originalgröße.', 'Helped build a life-size Earth.', 'Damit man irgendwo Autos kaputtfahren kann.', 'So there’s somewhere to crash cars.', ''],
+    [/^(lennard)$/, 'Von Lennard kam die Idee zu BitDM.', 'BitDM was Lennard’s idea.', 'Henrik hat sie dann ernst genommen.', 'Then Henrik took it seriously.', ''],
+    [/^(stiefmutter|stepmother|stepmom)$/, '5 GB werden knapp.', '5 GB will be tight.', '', '', ''],
+    [/^(bitdraw)$/, 'Du fragst, und die Antwort zeichnet sich aus Teilchen.', 'You ask, and the answer draws itself from particles.', 'Text wäre auch gegangen. Sagt keiner, der Henrik kennt.', 'Text would have worked, too. Nobody who knows Henrik would say that.', ''],
+    [/^(pixelweb)$/, 'Damit zerfallen auch andere Webseiten.', 'It makes other websites crumble, too.', 'Gern geschehen.', 'You’re welcome.', ''],
+    [/^(lyrics in the sky)$/, 'Schau nach oben.', 'Look up.', 'Mitsingen auf eigene Gefahr.', 'Sing along at your own risk.', ''],
+    [/^(chunky ?fish)$/, 'Der dicke Fisch.', 'The chubby fish.', 'Er ist nicht dick. Er hat nur viel Auftrieb.', 'He’s not chubby. He’s just very buoyant.', ''],
+    [/^(flugbuch)$/, 'Bitte anschnallen.', 'Fasten your seat belt.', 'Henriks Projekte liegen unter den Wolken.', 'Henrik’s projects are below the clouds.', ''],
+    [/^(beamng)$/, 'Totalschaden.', 'Written off.', 'Die Nachrichten sind unverletzt.', 'The messages are unharmed.', ''],
+    [/^(minecraft)$/, 'Creeper im Chat.', 'Creeper in the chat.', 'Ssssss. Keine Sorge, der ist verschlüsselt.', 'Ssssss. Don’t worry, it’s encrypted.', ''],
+    [/^(creeper)$/, 'Ssssss.', 'Ssssss.', 'Schöne Hütte hast du da.', 'Nice hut you’ve got there.', ''],
+    [/^(oma|grandma|opa|grandpa)$/, 'Kriegt das auch hin.', 'Can do it, too.', 'Zwölf Wörter, ein Zettel, keine Telefonnummer.', 'Twelve words, one piece of paper, no phone number.', ''],
+    [/^(bielefeld)$/, 'Gibt es nicht.', 'Doesn’t exist.', 'Und wir dürfen nicht sagen, woher wir das wissen.', 'And we’re not allowed to say how we know.', ''],
+    [/^(hausaufgaben?|homework)$/, 'Hat der Hund gefressen.', 'The dog ate it.', 'Maras Hund. Er ist satt.', 'Mara’s dog. He’s full.', ''],
+    [/^(lehrer(in)?|teacher|schule|school)$/, 'Zettel durchreichen, nur in modern.', 'Passing notes, but modern.', 'Und wenn ihn jemand abfängt, steht nur Buchstabensalat drauf.', 'And if someone grabs it, all they get is gibberish.', ''],
+    [/^(gl(ü|ue)ckskeks|fortune cookie|orakel|oracle)$/, 'Du wirst bald zwölf Wörter aufschreiben.', 'You will soon write down twelve words.', 'Deine Glückszahl hat 60 Stellen.', 'Your lucky number has 60 digits.', ''],
+    [/^(w(ü|ue)rfeln?|dice)$/, 'Vier.', 'Four.', 'Ehrlich gewürfelt. Beim nächsten Mal auch.', 'Fair roll. Next time, too.', ''],
+    [/^(rick ?roll(ed)?|rick)$/, 'Netter Versuch.', 'Nice try.', 'Hier wird niemand reingelegt. Außer bei der Suppe.', 'Nobody gets tricked here. Except about the soup.', ''],
+    [/^(zombies?|zombieapokalypse)$/, 'Kein Netz, keine Server, nur Bluetooth.', 'No network, no servers, just Bluetooth.', 'Du bist vorbereitet. Die Zombies haben iPhones.', 'You’re ready. The zombies have iPhones.', ''],
+    [/^(lambo|lamborghini)$/, 'Steht nicht in der Garage.', 'Not in the garage.', 'Eine Garage steht da auch nicht.', 'There’s no garage either.', ''],
+    [/^(passwort|password|kennwort)$/, 'Schreib es bloß nicht hier rein.', 'Just don’t type it in here.', 'Das ist eine Suche.', 'This is a search box.', 'mit'],
+    [/^(easter ?egg liste|osterei(er)? liste|alle eier|list of easter eggs)$/, 'Netter Versuch.', 'Nice try.', 'Such weiter. Es sind mehr, als du denkst.', 'Keep looking. There are more than you think.', ''],
     [/^(lester)$/, 'Der benutzt BitDM bestimmt schon.', 'He surely uses BitDM already.', 'Fragen können wir ihn nicht. Wir haben ja keine Nummer.', 'We can’t ask him. We don’t have a number.', ''],
     [/^(nsa|bnd|cia|fbi|mi5|mi6|kgb|mossad|gchq)$/, 'Schöne Grüße!', 'Say hi!', 'Hier gibt es leider nichts zu sehen.', 'Sadly, there is nothing to see here.', ''],
     [/^(123456|12345678|passwort ?1(23)?|password ?1(23)?|qwertz|qwerty|hallo123)$/, 'Das errät sogar der Hund von Mara.', 'Even Mara’s dog could guess that.', 'Nimm lieber etwas Langes, das nur du kennst.', 'Pick something long that only you know.', ''],

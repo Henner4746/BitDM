@@ -47,6 +47,8 @@
     [/\b(drogen|gras|weed|drugs|koks)\b/i, 'Das in der Suppe ist Petersilie. Glaube ich.', 'That’s parsley in the soup. I think.'],
     [/\b(leiche|mord|dead body|murder)\b/i, 'Nicht vor dem Essen.', 'Not before dinner.'],
     [/\b(bier|wein|schnaps|beer|wine)\b/i, 'War da. Der Hund schläft nicht ohne Grund.', 'There was some. There’s a reason the dog’s asleep.'],
+    [/\bminecraft\b/i, 'Hier gibt es auch Pilzsuppe. Aber nicht für dich.', 'We have mushroom stew, too. But not for you.'],
+    [/\b(stiefmutter|schwiegermutter|stepmother|mother.in.law)\b/i, 'Dann koche ich lieber zwei Töpfe.', 'I’d better make two pots, then.'],
     [/\bhenrik\b/i, 'Der hat mich gebaut und mir keinen Nachtisch gegeben.', 'He built me and never gave me dessert.'],
     [/\b(wer bist du|who are you)\b/i, 'Vergleich die Prüfnummer, dann weißt du es.', 'Compare the safety number and you’ll know.'],
     [/\b(anna|otto|reliefpfeiler|lagerregal)\b/i, 'Das liest sich von vorn wie von hinten. Nur die Suppe nicht.', 'That reads the same both ways. The soup doesn’t.'],
