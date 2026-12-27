@@ -7,16 +7,18 @@
   // 1. Mara antwortet, wenn man im Chat der Startseite weiterschreibt: chat.js.
 
   // 2. Hoch hoch runter runter links rechts links rechts b a: es regnet Chiffre.
-  var folge = 'ArrowUp ArrowUp ArrowDown ArrowDown ArrowLeft ArrowRight ArrowLeft ArrowRight b a'.split(' '), stelle = 0, regnet = false;
+  // Zaehlt die letzten zehn Tasten: einmal zu oft "hoch" oder die Feststelltaste schaden nicht.
+  var folge = 'arrowup arrowup arrowdown arrowdown arrowleft arrowright arrowleft arrowright b a', tasten = [], regnet = false;
   document.addEventListener('keydown', function (e) {
-    stelle = e.key === folge[stelle] ? stelle + 1 : e.key === folge[0] ? 1 : 0;
-    if (stelle === folge.length) { stelle = 0; regen(); }
+    if (!e.key || e.repeat) return;
+    tasten = tasten.concat(e.key.toLowerCase()).slice(-10);
+    if (tasten.join(' ') === folge) { tasten = []; regen(); }
   });
   function regen() {
     if (ruhig || regnet) return;
     regnet = true;
     var c = document.createElement('canvas'), x = c.getContext('2d'), b = c.width = innerWidth, h = c.height = innerHeight, s = 18, salat = 'ABCDEFGHJKLMNPQRSTUVWXYZ234567', spalten = [], start = performance.now(), letzt = 0;
-    c.className = 'regen'; document.body.append(c);
+    c.className = 'regen'; (document.querySelector('dialog[open]') || document.body).append(c);   // ueber der offenen Suche
     for (var i = 0; i < b / s; i++) spalten.push(-Math.random() * 26);
     (function bild(jetzt) {
       var t = (jetzt - start) / 1000;
@@ -33,18 +35,69 @@
     })(start);
   }
 
-  // 3. Die Suche hat Humor (suche.js fragt hier nach).
+  // 3. Die Suche hat Humor (suche.js fragt hier nach). Letztes Feld: 'mit' zeigt darunter die
+  // echten Treffer, denn danach sucht auch jemand im Ernst; 'regen' gibt einen Knopf dazu.
   var sprueche = [
-    [/^(hallo|hi|hey|moin|servus|hello)$/, 'Hallo du!', 'Hello there!', 'Nur wir zwei hier. Und niemand liest mit.', 'Just the two of us. And nobody reads along.'],
-    [/^42$/, 'Die Antwort.', 'The answer.', 'Aber wie war noch mal die Frage?', 'But what was the question again?'],
-    [/^(suppe|soup)$/, 'Steht auf dem Tisch.', 'Is on the table.', 'Schick Mara auf der Startseite doch mal eine Nachricht.', 'Try sending Mara a message on the home page.'],
-    [/^(geheimnis|secret|osterei|ostereier|easter ?eggs?)$/, 'Pssst.', 'Pssst.', 'Hoch, hoch, runter, runter, links, rechts, links, rechts, B, A.', 'Up, up, down, down, left, right, left, right, B, A.'],
-    [/^(meine nummer|telefonnummer|my number|phone number)$/, 'Wollen wir gar nicht wissen.', 'We don’t want to know.', 'Behalt sie. BitDM fragt nie danach.', 'Keep it. BitDM never asks.'],
-    [/^(nsa|bnd|cia|fbi)$/, 'Schöne Grüße!', 'Say hi!', 'Hier gibt es leider nichts zu sehen.', 'Sadly, there is nothing to see here.']
+    [/^(iaa|fib)$/, 'Michael benutzt BitDM leider noch nicht.', 'Sadly, Michael doesn’t use BitDM yet.', 'Trevor auch nicht. Den hört man aber auch so.', 'Neither does Trevor. But you can hear him anyway.', ''],
+    [/^(fib)$/, 'Das FIB war nie hier.', 'The FIB was never here.', 'Und dieses Gespräch hat nicht stattgefunden.', 'And this conversation didn’t happen.', ''],
+    [/^(fib)$/, 'Akte Michael: leer.', 'File on Michael: empty.', 'Seit er keine Telefonnummer mehr angibt, läuft es schlecht.', 'It’s been going badly since he stopped giving out his number.', ''],
+    [/^(iaa)$/, 'Die IAA fragt höflich nach dem Schlüssel.', 'The IAA politely asks for the key.', 'Wir haben keinen. Der liegt auf deinem Gerät.', 'We don’t have one. It’s on your device.', ''],
+    [/^(iaa)$/, 'Die IAA sucht das FIB. Das FIB sucht die IAA.', 'The IAA is after the FIB. The FIB is after the IAA.', 'Hier findet keiner den anderen.', 'Nobody finds anybody here.', ''],
+    [/^(noose)$/, 'NOOSE steht vor der Tür.', 'NOOSE is at the door.', 'Mit fünf Sternen. Leider ohne Passwort.', 'With five stars. Sadly without the password.', ''],
+    [/^(noose)$/, 'Der Hubschrauber kreist schon.', 'The helicopter is already circling.', 'Von oben sieht man aber auch nur Buchstabensalat.', 'But all you see from up there is gibberish, too.', ''],
+    [/^(lspd|lssd|bcso|sahp)$/, 'Ein Stern für zu viel Neugier.', 'One star for being nosy.', 'Einmal umlackieren, dann ist alles wieder gut.', 'One respray and all is forgiven.', ''],
+    [/^(merryweather)$/, 'Merryweather bewacht hier nichts.', 'Merryweather isn’t guarding anything here.', 'Das macht die Verschlüsselung. Die ist billiger.', 'Encryption does that. It’s cheaper.', ''],
+    [/^(life ?invader|bleeter)$/, 'Wollen alles über dich wissen.', 'Want to know everything about you.', 'Wir nicht mal deine Telefonnummer.', 'We don’t even want your phone number.', ''],
+    [/^(gta ?(5|6|v|vi|online)?|los santos|san andreas)$/, 'Willkommen in Los Santos.', 'Welcome to Los Santos.', 'Probier es mal mit FIB, IAA, NOOSE oder Lester.', 'Try FIB, IAA, NOOSE or Lester.', ''],
+    [/^(cj|big smoke)$/, 'Folge einfach dem Zug.', 'Just follow the train.', 'Und bestell nicht wieder für alle.', 'And don’t order for everyone again.', ''],
+    [/^(niko|roman|bowling)$/, 'Dein Cousin will bowlen gehen.', 'Your cousin wants to go bowling.', 'Zum Glück kann man hier Leute blockieren.', 'Good thing you can block people here.', ''],
+    [/^(wasted|busted)$/, 'Erwischt.', 'Busted.', 'Deine Nachrichten zum Glück nicht.', 'Luckily, your messages weren’t.', ''],
+    [/^(michael|trevor|franklin)$/, 'Kennen wir nicht.', 'Never heard of him.', 'Und wenn doch, würden wir es dem FIB nicht sagen.', 'And if we had, we wouldn’t tell the FIB.', ''],
+    [/^((mein(e|en)? )?ex(freund(in)?)?|my ex)$/, 'Blockieren. Löschen. Atmen.', 'Block. Delete. Breathe.', 'Die ersten beiden kann BitDM.', 'BitDM can do the first two.', ''],
+    [/^(schwiegermutter|mother.in.law)$/, 'Für die gibt es das Panik-Wort.', 'That’s what the panic word is for.', 'Aber sag ihr nicht, dass wir das gesagt haben.', 'But don’t tell her we said so.', ''],
+    [/^((mein )?(chef|boss)|my boss)$/, 'Der liest hier nicht mit.', 'Not reading along here.', 'Du darfst ihn also ruhig beim Namen nennen.', 'So go ahead, call him what he is.', ''],
+    [/^(nudes?|nacktbild(er)?|sex|porno?|dick ?pics?)$/, 'Wir sehen nichts. Zum Glück.', 'We can’t see a thing. Thank goodness.', 'Trotzdem: Erst fragen, dann schicken.', 'Still: ask first, then send.', ''],
+    [/^(drogen|gras|weed|drugs|koks)$/, 'Wir sind ein Messenger, kein Lieferdienst.', 'We’re a messenger, not a delivery service.', 'Versuch es mit Petersilie.', 'Try parsley.', ''],
+    [/^(finanzamt|steuern|taxes|irs)$/, 'Welches Konto in der Schweiz?', 'What account in Switzerland?', 'Wir wissen von nichts. Wirklich, das ist technisch so.', 'We know nothing. Really, that’s how it’s built.', ''],
+    [/^(leiche|mord|dead body)$/, 'Wir fragen nicht.', 'We’re not asking.', 'Aber der Teppich war gestern noch nicht so schwer.', 'But that rug wasn’t so heavy yesterday.', ''],
+    [/^(stasi)$/, 'Hätte uns gehasst.', 'Would have hated us.', 'Kilometerweise Akten, und überall steht nur Buchstabensalat.', 'Miles of files, and all of them gibberish.', ''],
+    [/^(bundestrojaner|staatstrojaner)$/, 'Bitte in dreifacher Ausfertigung.', 'In triplicate, please.', 'Im Ernst: Ist dein Gerät verwanzt, hilft auch BitDM nicht.', 'Seriously: if your device is bugged, BitDM can’t help either.', ''],
+    [/^(schei(ß|ss)e?|fuck|arsch(loch)?|shit|kacke)$/, 'Na, na.', 'Now, now.', 'Verschlüsselt darfst du das.', 'Encrypted, you’re allowed to.', ''],
+    [/^(henrik)$/, 'Henrik ist gerade beschäftigt.', 'Henrik is busy right now.', 'Er baut noch schnell ein Easter Egg ein.', 'He’s just adding one more easter egg.', ''],
+    [/^(henrik)$/, 'Henrik schläft bestimmt schon.', 'Henrik must be asleep by now.', 'Ach nein, es ist ja erst fünf Uhr morgens.', 'Oh wait, it’s only five in the morning.', ''],
+    [/^(henrik)$/, 'Der hat BitDM gebaut.', 'He built BitDM.', 'Und kommt trotzdem nicht an deine Nachrichten.', 'And still can’t get at your messages.', ''],
+    [/^(lester)$/, 'Der benutzt BitDM bestimmt schon.', 'He surely uses BitDM already.', 'Fragen können wir ihn nicht. Wir haben ja keine Nummer.', 'We can’t ask him. We don’t have a number.', ''],
+    [/^(nsa|bnd|cia|fbi|mi5|mi6|kgb|mossad|gchq)$/, 'Schöne Grüße!', 'Say hi!', 'Hier gibt es leider nichts zu sehen.', 'Sadly, there is nothing to see here.', ''],
+    [/^(123456|12345678|passwort ?1(23)?|password ?1(23)?|qwertz|qwerty|hallo123)$/, 'Das errät sogar der Hund von Mara.', 'Even Mara’s dog could guess that.', 'Nimm lieber etwas Langes, das nur du kennst.', 'Pick something long that only you know.', ''],
+    [/^(hunter2)$/, 'Wir sehen nur *******.', 'All we see is *******.', 'Ehrlich.', 'Honest.', ''],
+    [/^(007|bond|james bond)$/, 'Der Name reicht uns nicht.', 'The name is not enough.', 'Wir brauchen deine ID. Geschüttelt, nicht gerührt.', 'We need your ID. Shaken, not stirred.', ''],
+    [/^(mission impossible|ethan hunt)$/, 'Dieser Text zerstört sich in fünf Sekunden.', 'This text will self-destruct in five seconds.', 'Den Rauch musst du dir denken.', 'You’ll have to imagine the smoke.', ''],
+    [/^(alice|bob|alice (und|and|&) bob)$/, 'Alice und Bob lassen grüßen.', 'Alice and Bob say hi.', 'Eve hat mitgehört und kein Wort verstanden.', 'Eve was listening and didn’t get a word.', ''],
+    [/^(eve)$/, 'Na, wieder am Lauschen?', 'Eavesdropping again?', 'Alice und Bob reden gerade. Du verstehst nur Buchstabensalat.', 'Alice and Bob are talking. All you get is gibberish.', ''],
+    [/^(rot ?13|c(ä|ae?)sar)$/, 'Nhpu qh, Oehghf?', 'Rg gh, Oehgr?', 'Jeder Buchstabe um 13 verschoben. BitDM nimmt etwas Stärkeres.', 'Every letter moved by 13. BitDM uses something stronger.', ''],
+    [/^(enigma)$/, 'Wurde geknackt.', 'Got cracked.', 'Auch, weil im Funk ständig dieselben Sätze standen.', 'Partly because the same phrases kept coming up on the radio.', ''],
+    [/^(aluhut|tinfoil( hat)?)$/, 'Steht dir gut.', 'Looks good on you.', 'Zum Schreiben brauchst du ihn hier nicht.', 'You don’t need it to write here.', ''],
+    [/^(area ?51|aliens?|ufos?)$/, 'Dazu sagen wir nichts.', 'No comment.', 'Die Grünen haben uns ihre ID gegeben, nicht ihre Adresse.', 'The green ones gave us their ID, not their address.', ''],
+    [/^(sudo.*|root|admin)$/, 'Netter Versuch.', 'Nice try.', 'Einen Hauptschlüssel gibt es hier nicht.', 'There is no master key here.', ''],
+    [/^(hintert(ü|ue)r|backdoor)$/, 'Suchst du die Hintertür?', 'Looking for the back door?', 'Wir haben keine eingebaut. Der Quellcode liegt offen, schau nach.', 'We didn’t build one. The source code is open, go and look.', 'mit'],
+    [/^(matrix|regen|rain)$/, 'Folge dem weißen Kaninchen.', 'Follow the white rabbit.', 'Und nimm einen Schirm mit.', 'And bring an umbrella.', 'regen'],
+    [/^(geheimnis|secret|osterei(er)?|easter ?eggs?|konami|cheats?|cheat ?codes?)$/, 'Pssst.', 'Pssst.', 'Auf der Tastatur: ↑ ↑ ↓ ↓ ← → ← → B A. Oder hier drücken:', 'On your keyboard: ↑ ↑ ↓ ↓ ← → ← → B A. Or press here:', 'regen'],
+    [/^(hallo|hi|hey|moin|servus|hello)$/, 'Hallo du!', 'Hello there!', 'Nur wir zwei hier. Und niemand liest mit.', 'Just the two of us. And nobody reads along.', ''],
+    [/^(42)$/, 'Die Antwort.', 'The answer.', 'Aber wie war noch mal die Frage?', 'But what was the question again?', ''],
+    [/^(1337|leet)$/, 'D31N3 N4CHR1CHT3N.', 'Y0UR M3554G35.', 'D31N3 1D3NT1TÄT.', 'Y0UR 1D3NT1TY.', ''],
+    [/^(suppe|soup)$/, 'Steht auf dem Tisch.', 'Is on the table.', 'Schick Mara auf der Startseite doch mal eine Nachricht.', 'Try sending Mara a message on the home page.', ''],
+    [/^(mara)$/, 'Die wartet mit der Suppe.', 'She’s waiting with the soup.', 'Schreib ihr auf der Startseite.', 'Write to her on the home page.', ''],
+    [/^(katze|cat)$/, 'Miau.', 'Meow.', 'Verschlüsselt: Zvnh.', 'Encrypted: Zrbj.', ''],
+    [/^(mama|mutti|mum|mom)$/, 'Meld dich mal wieder bei ihr.', 'Drop her a line.', 'Sie freut sich. Auch ohne Telefonnummer.', 'She’ll be happy. Even without a phone number.', ''],
+    [/^(meine nummer|telefonnummer|my number|phone number)$/, 'Wollen wir gar nicht wissen.', 'We don’t want to know.', 'Behalt sie. BitDM fragt nie danach.', 'Keep it. BitDM never asks.', 'mit']
   ];
+  var letzte = '', dran = {};
   window.bitdmSpruch = function (frage) {
-    var f = frage.trim().toLowerCase().replace(/[!?.]+$/, ''), s = sprueche.filter(function (x) { return x[0].test(f); })[0];
-    return s ? (de() ? [s[1], s[3]] : [s[2], s[4]]) : null;
+    var f = frage.trim().toLowerCase().replace(/[!?.]+$/, ''), alle = sprueche.filter(function (x) { return x[0].test(f); }), s;
+    // Gibt es mehrere, kommt bei jeder Suche der naechste.
+    if (f !== letzte) { letzte = f; if (alle.length) dran[f] = f in dran ? dran[f] + 1 : 0; }
+    s = alle[(dran[f] || 0) % (alle.length || 1)];
+    return s ? { titel: s[de() ? 1 : 2], text: s[de() ? 3 : 4], mit: s[5] === 'mit', tun: s[5] === 'regen' && !ruhig ? regen : null, knopf: de() ? 'Regnen lassen' : 'Let it rain' } : null;
   };
 
   // 4. Fuer die, die in die Konsole schauen.

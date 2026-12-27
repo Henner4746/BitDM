@@ -182,7 +182,7 @@
     })(performance.now());
   }
   function zeige() {
-    var sp = sprache(), leer = !form(feld.value), spruch = !leer && window.bitdmSpruch && window.bitdmSpruch(feld.value), l = leer || spruch ? [] : suche(feld.value, sp, false), stand = leer ? '' : spruch ? spruch[0] : l.join() || 'nichts';
+    var sp = sprache(), leer = !form(feld.value), spruch = window.bitdmSpruch && window.bitdmSpruch(feld.value), l = leer || spruch && !spruch.mit ? [] : suche(feld.value, sp, false), stand = leer ? '' : (spruch ? spruch.titel : '') + l.join() || 'nichts';
     if (stand === zuletzt) return;
     zuletzt = stand; aus.textContent = '';
     l.forEach(function (i, n) {
@@ -192,7 +192,8 @@
     });
     if (spruch) {
       var o = document.createElement('li'), oh = document.createElement('h3'), op = document.createElement('p');
-      o.className = 'nichts spruch'; op.textContent = spruch[1]; o.append(oh, op); aus.append(o); entschluessle(oh, spruch[0], 0);
+      o.className = 'nichts spruch'; op.textContent = spruch.text; o.append(oh, op); aus.prepend(o); entschluessle(oh, spruch.titel, 0);
+      if (spruch.tun) { var k = document.createElement('button'); k.type = 'button'; k.className = 'btn'; k.textContent = spruch.knopf; k.addEventListener('click', spruch.tun); o.append(k); }
     } else if (!leer && !l.length) { var e = document.createElement('li'); e.className = 'nichts'; e.textContent = daten.nichts[sp]; aus.append(e); }
   }
   window.bitdmSuche = function (frage, sp) { lade(); return form(frage) ? suche(frage, sp, false).map(function (i) { return daten.seiten[i].u; }) : []; };

@@ -2,7 +2,7 @@
 <html lang="en" data-lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-6Mykb5b+ydVcy6x0tcPWNmF1J3/5/r+0w6GfcMMAdF8=' 'sha256-95Ho/8e4soyL4oa46F5r0qR/QN2OrXRpVkbTU0nYNKw=' 'sha256-SejMc7YYnkuMJl0pjO8nK+Ifp0c/1tqt3iWCzwAVwyU=' 'sha256-Lt+Yirk4UVpvB030Dt+D/IiobyqN+PIgFSAwiUZSras='; object-src 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-6Mykb5b+ydVcy6x0tcPWNmF1J3/5/r+0w6GfcMMAdF8=' 'sha256-95Ho/8e4soyL4oa46F5r0qR/QN2OrXRpVkbTU0nYNKw=' 'sha256-L4hGV7aqoBcMRGi+sKD7i54f4WpCgtZUI1dUEjupxL4=' 'sha256-wd+lLm4f9cULd7KHNszOp8yyLqe7Mojqe2uEesJTRWI='; object-src 'none'; base-uri 'none'">
 <!-- Gebaut von deploy/webseite_bauen.py. Texte dort aendern, nicht hier. -->
 <script>
 (function () {
@@ -286,6 +286,10 @@ footer{margin-top:clamp(44px,6vw,84px);background:#090a0f}footer .wrap{padding-t
 .klein{margin-top:10px;color:var(--muted);font-size:13.5px;max-width:70em}
 .entwuerfe{list-style:none;margin:0;padding:0;display:grid;gap:22px;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr))}.entwuerfe img{display:block;width:100%;height:auto;border-radius:8px;margin-bottom:8px}
 @media(prefers-reduced-motion:no-preference){.btn,.holen a{transition:border-color .16s,background .16s,color .16s}}
+.spruch .btn{margin-top:14px}
+.held-chat :is(.app-ident,.app-plus,.app-knopf){cursor:pointer}
+.held-chat{position:relative}.app.fort{visibility:hidden}.staub{position:absolute;z-index:30;pointer-events:none}
+.beleidigt{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:18px;padding:24px;text-align:center;outline:0}.beleidigt p{max-width:26ch;margin:0;color:var(--lit-hi);font-size:18px}
 </style>
 <noscript><style>.toggle,[data-suche]{display:none!important}</style></noscript>
 </head>
@@ -557,7 +561,7 @@ footer{margin-top:clamp(44px,6vw,84px);background:#090a0f}footer .wrap{padding-t
     })(performance.now());
   }
   function zeige() {
-    var sp = sprache(), leer = !form(feld.value), spruch = !leer && window.bitdmSpruch && window.bitdmSpruch(feld.value), l = leer || spruch ? [] : suche(feld.value, sp, false), stand = leer ? '' : spruch ? spruch[0] : l.join() || 'nichts';
+    var sp = sprache(), leer = !form(feld.value), spruch = window.bitdmSpruch && window.bitdmSpruch(feld.value), l = leer || spruch && !spruch.mit ? [] : suche(feld.value, sp, false), stand = leer ? '' : (spruch ? spruch.titel : '') + l.join() || 'nichts';
     if (stand === zuletzt) return;
     zuletzt = stand; aus.textContent = '';
     l.forEach(function (i, n) {
@@ -567,7 +571,8 @@ footer{margin-top:clamp(44px,6vw,84px);background:#090a0f}footer .wrap{padding-t
     });
     if (spruch) {
       var o = document.createElement('li'), oh = document.createElement('h3'), op = document.createElement('p');
-      o.className = 'nichts spruch'; op.textContent = spruch[1]; o.append(oh, op); aus.append(o); entschluessle(oh, spruch[0], 0);
+      o.className = 'nichts spruch'; op.textContent = spruch.text; o.append(oh, op); aus.prepend(o); entschluessle(oh, spruch.titel, 0);
+      if (spruch.tun) { var k = document.createElement('button'); k.type = 'button'; k.className = 'btn'; k.textContent = spruch.knopf; k.addEventListener('click', spruch.tun); o.append(k); }
     } else if (!leer && !l.length) { var e = document.createElement('li'); e.className = 'nichts'; e.textContent = daten.nichts[sp]; aus.append(e); }
   }
   window.bitdmSuche = function (frage, sp) { lade(); return form(frage) ? suche(frage, sp, false).map(function (i) { return daten.seiten[i].u; }) : []; };
@@ -668,19 +673,130 @@ footer{margin-top:clamp(44px,6vw,84px);background:#090a0f}footer .wrap{padding-t
   // OSTEREI: Wer trotzdem hier weiterschreibt, bekommt Antwort von Mara.
   var antworten = [['Beeilt euch, sie wird kalt!', 'Hurry, it’s getting cold!'], ['Es gibt auch Nachtisch.', 'There’s dessert, too.'], ['Der Hund hat deine Schüssel gefunden.', 'The dog found your bowl.'],
     ['Okay, jetzt ist sie leer. Kommt trotzdem.', 'Okay, it’s empty now. Come anyway.'], ['Du weißt, dass ich nur eine Webseite bin?', 'You know I’m just a website, right?']];
+  // Auf manches hat sie eine eigene Antwort.
+  var eigene = [
+    [/\b(fib|iaa|fbi|cia|nsa|bnd)\b/i, 'Pssst. Die Wände haben Ohren. Unser Chat zum Glück nicht.', 'Shh. The walls have ears. Luckily our chat doesn’t.'],
+    [/passwor[td]/i, 'Schreib mir bloß nicht dein Passwort!', 'Don’t you dare send me your password!'],
+    [/\b(hund|dog)\b/i, 'Der schläft. Neben deiner Schüssel.', 'He’s asleep. Next to your bowl.'],
+    [/\b(suppe|soup)\b/i, 'Kartoffelsuppe. Das Rezept ist streng geheim.', 'Potato soup. The recipe is top secret.'],
+    [/\b(rezept|recipe)\b/i, 'Kriegst du nicht. Auch nicht verschlüsselt.', 'Not telling. Not even encrypted.'],
+    [/\b(liebe dich|love you)\b/i, 'Ich dich auch. Bring trotzdem Brot mit.', 'Love you too. Bring bread anyway.'],
+    [/\b(ex|exfreund|exfreundin)\b/i, 'Schreib dem Hund. Nicht deinem Ex.', 'Text the dog. Not your ex.'],
+    [/(nudes?\b|nacktbild|dick ?pic|\bsex\b)/i, 'Nein. Schick mir lieber ein Bild vom Brot.', 'No. Send me a picture of the bread instead.'],
+    [/\b(chef|boss)\b/i, 'Dein Chef sitzt neben mir. Er isst deine Suppe.', 'Your boss is sitting next to me. Eating your soup.'],
+    [/(schei(ß|ss)|\bfuck|\barsch|\bshit\b)/i, 'So redest du mit der Frau, die den Schlüssel zur Hütte hat?', 'Is that how you talk to the woman with the key to the hut?'],
+    [/\b(drogen|gras|weed|drugs|koks)\b/i, 'Das in der Suppe ist Petersilie. Glaube ich.', 'That’s parsley in the soup. I think.'],
+    [/\b(leiche|mord|dead body|murder)\b/i, 'Nicht vor dem Essen.', 'Not before dinner.'],
+    [/\b(bier|wein|schnaps|beer|wine)\b/i, 'War da. Der Hund schläft nicht ohne Grund.', 'There was some. There’s a reason the dog’s asleep.'],
+    [/\bhenrik\b/i, 'Der hat mich gebaut und mir keinen Nachtisch gegeben.', 'He built me and never gave me dessert.'],
+    [/\b(wer bist du|who are you)\b/i, 'Vergleich die Prüfnummer, dann weißt du es.', 'Compare the safety number and you’ll know.']
+  ];
+  function antwort(inhalt) {
+    var e = eigene.filter(function (x) { return x[0].test(inhalt); })[0];
+    return e ? e[de() ? 1 : 2] : antworten[Math.min(nr++, antworten.length - 1)][de() ? 0 : 1];
+  }
+  // OSTEREI: Wer Maras Suppe schlechtmacht, dem loest sich das Fenster in Luft auf (Henrik,
+  // 27.12.2026). Zurueck kommt es erst nach einer Entschuldigung.
+  function schlecht(t) {
+    if (!/supp|soup/i.test(t) || /nicht (so |ganz )?(schlecht|übel|eklig)|not (so |too |that )?bad/i.test(t)) return false;
+    return /schlecht|eklig|ekel|widerlich|scheu(ß|ss)lich|furchtbar|schrecklich|grausam|mies|übel|kotz|bäh|igitt|versalzen|fade?\b|schei(ß|ss)|hasse|nicht|kein(en)? (appetit|hunger)|bad|awful|terrible|horrible|disgusting|gross|nasty|yuck|hate|sucks|worst|salty|(don.?t|doesn.?t|not) /i.test(t);
+  }
+  var kasten = chat.parentNode, ruhig = window.matchMedia('(prefers-reduced-motion: reduce)');
+  function beleidigt(t) {
+    if (!schlecht(t)) return false;
+    setTimeout(function () { blase(de() ? 'Wie bitte?' : 'Excuse me?', false); }, 800);
+    setTimeout(function () {
+      var teile = ruhig.matches ? [] : staub();
+      chat.classList.add('fort');
+      flieg(teile, false, function () {
+        var weg = document.createElement('div'), satz = document.createElement('p'), knopf = document.createElement('button');
+        weg.className = 'beleidigt'; weg.tabIndex = -1; weg.setAttribute('role', 'status'); knopf.type = 'button'; knopf.className = 'btn';
+        satz.textContent = de() ? 'Mara ist gegangen. Die Suppe hat sie mitgenommen.' : 'Mara has left. She took the soup with her.';
+        knopf.textContent = de() ? 'Entschuldigung, Mara' : 'Sorry, Mara'; weg.append(satz, knopf); kasten.append(weg); weg.focus({ preventScroll: true });
+        knopf.addEventListener('click', function () {
+          weg.remove();
+          flieg(teile, true, function () { chat.classList.remove('fort'); blase(de() ? 'Na gut. Aber du isst auf.' : 'Fine. But you’re finishing your bowl.', false); wartet = false; });
+        });
+      });
+    }, 2100);
+    return true;
+  }
+  // Staub in den Farben des Fensters: jedes Teil im Bild gibt seine Farbe her.
+  function staub() {
+    var r = chat.getBoundingClientRect(), v = verlauf.getBoundingClientRect(), k = 5, breit = Math.ceil(r.width / k), hoch = Math.ceil(r.height / k), feld = [], teile = [];
+    function fuell(q, farbe, dicht, g) {   // g: nur innerhalb davon (oben hinausgeschobene Nachrichten)
+      for (var y = Math.round((Math.max(q.top, g.top) - r.top) / k); y < Math.min(hoch, Math.round((Math.min(q.bottom, g.bottom) - r.top) / k)); y++)
+        for (var x = Math.max(0, Math.round((q.left - r.left) / k)); x < Math.min(breit, Math.round((q.right - r.left) / k)); x++) if (Math.random() < dicht) feld[y * breit + x] = farbe;
+    }
+    function text(el, farbe, g) {   // die Zeilen, wie sie dastehen
+      var w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), z = document.createRange();
+      while (w.nextNode()) { z.selectNodeContents(w.currentNode); [].slice.call(z.getClientRects()).forEach(function (q) { fuell({ left: q.left, right: q.right, top: q.top + q.height * .28, bottom: q.bottom - q.height * .22 }, farbe, .5, g); }); }
+    }
+    [].slice.call(chat.querySelectorAll('.blase')).forEach(function (el) { fuell(el.getBoundingClientRect(), getComputedStyle(el).backgroundColor, 1, v); text(el, '#b9bbd2', v); });
+    [['.app-ident', '#9184d9', 1], ['.app-knopf,.app-plus,.app-feld', '#262939', 1], ['.app-pfeil', '#9184d9', 1]].forEach(function (t) {
+      [].slice.call(chat.querySelectorAll(t[0])).forEach(function (el) { fuell(el.getBoundingClientRect(), t[1], t[2], r); });
+    });
+    text(chat.querySelector('.app-kopf'), '#8f93ab', r);
+    for (var y = 0; y < hoch; y++) for (var x = 0; x < breit; x++) {
+      var i = y * breit + x;
+      teile.push({ x: x * k, y: y * k, g: k, f: feld[i] || '#191b28', w: (1 - y / hoch) * .3 + Math.random() * .16, vx: (Math.random() - .3) * 190, vy: -60 - Math.random() * 230, d: (Math.random() - .5) * 34 });
+    }
+    return teile;
+  }
+  function flieg(teile, heim, fertig) {
+    if (!teile.length) return fertig();
+    var r = chat.getBoundingClientRect(), links = Math.min(130, r.left), rechts = Math.min(190, document.documentElement.clientWidth - r.right), oben = Math.min(240, r.top + scrollY);
+    var c = document.createElement('canvas'), x = c.getContext('2d'), d = Math.min(2, devicePixelRatio || 1), b = r.width + links + rechts, h = r.height + oben, start = performance.now();
+    c.className = 'staub'; c.width = b * d; c.height = h * d;
+    c.style.cssText = 'left:' + (r.left + scrollX - links) + 'px;top:' + (r.top + scrollY - oben) + 'px;width:' + b + 'px;height:' + h + 'px';
+    document.body.append(c); x.scale(d, d);
+    (function bild(jetzt) {
+      var t = Math.max(0, Math.min(1, (jetzt - start) / 1500)), s = heim ? 1 - t : t;
+      x.clearRect(0, 0, b, h);
+      teile.forEach(function (p) {
+        var u = Math.max(0, Math.min(1, (s - p.w) / .54)), e = u * u * (3 - 2 * u);
+        if (u >= 1) return;
+        x.globalAlpha = 1 - e * e; x.fillStyle = p.f;
+        var g = p.g * (1 - e * .72) + (u ? 0 : .5);
+        x.fillRect(links + p.x + p.vx * e + Math.sin(u * 7) * p.d * e, oben + p.y + p.vy * e, g, g);
+      });
+      if (t < 1) requestAnimationFrame(bild); else { c.remove(); fertig(); }
+    })(start);
+  }
+
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     var inhalt = feld.value.trim();
     if (!inhalt || wartet) return;
     wartet = beruehrt = true; feld.value = '';
     var fuss = blase(inhalt, true);
+    if (beleidigt(inhalt)) return;
     if (!gezeigt) {
       gezeigt = true;
       setTimeout(function () { wartet = false; auf(); }, 650);
       return;
     }
     setTimeout(function () { haken(fuss); }, 500);
-    setTimeout(function () { blase(antworten[Math.min(nr++, antworten.length - 1)][de() ? 0 : 1], false); wartet = false; if (nr % 5 === 0) auf(); }, 1300);
+    setTimeout(function () { var vorher = nr; blase(antwort(inhalt), false); wartet = false; if (nr !== vorher && nr % 5 === 0) auf(); }, 1300);
+  });
+
+  // OSTEREI: Die Knoepfe im Bild tun nichts. Mara merkt es trotzdem, wenn jemand darauf drueckt.
+  var stups = [
+    ['.app-ident', [['Ja?', 'Yes?'], ['Das ist mein Gesicht.', 'That’s my face.'], ['Finger weg.', 'Hands off.'], ['Noch einmal, und ich blockiere dich.', 'Once more and I’ll block you.'], ['Du bist blockiert.', 'You’re blocked.'], ['Spaß. Die Suppe wird kalt.', 'Kidding. The soup’s getting cold.']]],
+    ['.app-plus', [['Kein Foto. Du weißt genau, warum.', 'No photos. You know exactly why.'], ['Auch kein Video.', 'No videos either.'], ['Und zieh dir was an.', 'And put something on.']]],
+    ['.app-info', [['Neugierig? Das FIB auch.', 'Curious? So is the FIB.'], ['Mehr erfährst du nur mit Suppe.', 'You’ll only learn more over soup.']]],
+    ['.app-knopf:not(.app-info):not(:first-child)', [['Selbstlöschend? Gute Idee, nach dem, was du gestern geschrieben hast.', 'Disappearing messages? Good idea, after what you wrote yesterday.'], ['Ich habe es trotzdem gelesen.', 'I still read it.']]],
+    ['.app-knopf:first-child', [['Hiergeblieben!', 'You’re staying right here!'], ['Du kommst hier nicht raus.', 'There’s no way out.']]]
+  ], gestupst = stups.map(function () { return 0; });
+  chat.addEventListener('click', function (e) {
+    if (wartet || !blatt.hidden) return;
+    stups.some(function (s, i) {
+      if (!e.target.closest(s[0])) return false;
+      wartet = true;
+      var satz = s[1][gestupst[i]++ % s[1].length][de() ? 0 : 1];
+      setTimeout(function () { blase(satz, false); wartet = false; }, 260);
+      return true;
+    });
   });
 
   function auf() {
@@ -747,16 +863,18 @@ footer{margin-top:clamp(44px,6vw,84px);background:#090a0f}footer .wrap{padding-t
   // 1. Mara antwortet, wenn man im Chat der Startseite weiterschreibt: chat.js.
 
   // 2. Hoch hoch runter runter links rechts links rechts b a: es regnet Chiffre.
-  var folge = 'ArrowUp ArrowUp ArrowDown ArrowDown ArrowLeft ArrowRight ArrowLeft ArrowRight b a'.split(' '), stelle = 0, regnet = false;
+  // Zaehlt die letzten zehn Tasten: einmal zu oft "hoch" oder die Feststelltaste schaden nicht.
+  var folge = 'arrowup arrowup arrowdown arrowdown arrowleft arrowright arrowleft arrowright b a', tasten = [], regnet = false;
   document.addEventListener('keydown', function (e) {
-    stelle = e.key === folge[stelle] ? stelle + 1 : e.key === folge[0] ? 1 : 0;
-    if (stelle === folge.length) { stelle = 0; regen(); }
+    if (!e.key || e.repeat) return;
+    tasten = tasten.concat(e.key.toLowerCase()).slice(-10);
+    if (tasten.join(' ') === folge) { tasten = []; regen(); }
   });
   function regen() {
     if (ruhig || regnet) return;
     regnet = true;
     var c = document.createElement('canvas'), x = c.getContext('2d'), b = c.width = innerWidth, h = c.height = innerHeight, s = 18, salat = 'ABCDEFGHJKLMNPQRSTUVWXYZ234567', spalten = [], start = performance.now(), letzt = 0;
-    c.className = 'regen'; document.body.append(c);
+    c.className = 'regen'; (document.querySelector('dialog[open]') || document.body).append(c);   // ueber der offenen Suche
     for (var i = 0; i < b / s; i++) spalten.push(-Math.random() * 26);
     (function bild(jetzt) {
       var t = (jetzt - start) / 1000;
@@ -773,18 +891,69 @@ footer{margin-top:clamp(44px,6vw,84px);background:#090a0f}footer .wrap{padding-t
     })(start);
   }
 
-  // 3. Die Suche hat Humor (suche.js fragt hier nach).
+  // 3. Die Suche hat Humor (suche.js fragt hier nach). Letztes Feld: 'mit' zeigt darunter die
+  // echten Treffer, denn danach sucht auch jemand im Ernst; 'regen' gibt einen Knopf dazu.
   var sprueche = [
-    [/^(hallo|hi|hey|moin|servus|hello)$/, 'Hallo du!', 'Hello there!', 'Nur wir zwei hier. Und niemand liest mit.', 'Just the two of us. And nobody reads along.'],
-    [/^42$/, 'Die Antwort.', 'The answer.', 'Aber wie war noch mal die Frage?', 'But what was the question again?'],
-    [/^(suppe|soup)$/, 'Steht auf dem Tisch.', 'Is on the table.', 'Schick Mara auf der Startseite doch mal eine Nachricht.', 'Try sending Mara a message on the home page.'],
-    [/^(geheimnis|secret|osterei|ostereier|easter ?eggs?)$/, 'Pssst.', 'Pssst.', 'Hoch, hoch, runter, runter, links, rechts, links, rechts, B, A.', 'Up, up, down, down, left, right, left, right, B, A.'],
-    [/^(meine nummer|telefonnummer|my number|phone number)$/, 'Wollen wir gar nicht wissen.', 'We don’t want to know.', 'Behalt sie. BitDM fragt nie danach.', 'Keep it. BitDM never asks.'],
-    [/^(nsa|bnd|cia|fbi)$/, 'Schöne Grüße!', 'Say hi!', 'Hier gibt es leider nichts zu sehen.', 'Sadly, there is nothing to see here.']
+    [/^(iaa|fib)$/, 'Michael benutzt BitDM leider noch nicht.', 'Sadly, Michael doesn’t use BitDM yet.', 'Trevor auch nicht. Den hört man aber auch so.', 'Neither does Trevor. But you can hear him anyway.', ''],
+    [/^(fib)$/, 'Das FIB war nie hier.', 'The FIB was never here.', 'Und dieses Gespräch hat nicht stattgefunden.', 'And this conversation didn’t happen.', ''],
+    [/^(fib)$/, 'Akte Michael: leer.', 'File on Michael: empty.', 'Seit er keine Telefonnummer mehr angibt, läuft es schlecht.', 'It’s been going badly since he stopped giving out his number.', ''],
+    [/^(iaa)$/, 'Die IAA fragt höflich nach dem Schlüssel.', 'The IAA politely asks for the key.', 'Wir haben keinen. Der liegt auf deinem Gerät.', 'We don’t have one. It’s on your device.', ''],
+    [/^(iaa)$/, 'Die IAA sucht das FIB. Das FIB sucht die IAA.', 'The IAA is after the FIB. The FIB is after the IAA.', 'Hier findet keiner den anderen.', 'Nobody finds anybody here.', ''],
+    [/^(noose)$/, 'NOOSE steht vor der Tür.', 'NOOSE is at the door.', 'Mit fünf Sternen. Leider ohne Passwort.', 'With five stars. Sadly without the password.', ''],
+    [/^(noose)$/, 'Der Hubschrauber kreist schon.', 'The helicopter is already circling.', 'Von oben sieht man aber auch nur Buchstabensalat.', 'But all you see from up there is gibberish, too.', ''],
+    [/^(lspd|lssd|bcso|sahp)$/, 'Ein Stern für zu viel Neugier.', 'One star for being nosy.', 'Einmal umlackieren, dann ist alles wieder gut.', 'One respray and all is forgiven.', ''],
+    [/^(merryweather)$/, 'Merryweather bewacht hier nichts.', 'Merryweather isn’t guarding anything here.', 'Das macht die Verschlüsselung. Die ist billiger.', 'Encryption does that. It’s cheaper.', ''],
+    [/^(life ?invader|bleeter)$/, 'Wollen alles über dich wissen.', 'Want to know everything about you.', 'Wir nicht mal deine Telefonnummer.', 'We don’t even want your phone number.', ''],
+    [/^(gta ?(5|6|v|vi|online)?|los santos|san andreas)$/, 'Willkommen in Los Santos.', 'Welcome to Los Santos.', 'Probier es mal mit FIB, IAA, NOOSE oder Lester.', 'Try FIB, IAA, NOOSE or Lester.', ''],
+    [/^(cj|big smoke)$/, 'Folge einfach dem Zug.', 'Just follow the train.', 'Und bestell nicht wieder für alle.', 'And don’t order for everyone again.', ''],
+    [/^(niko|roman|bowling)$/, 'Dein Cousin will bowlen gehen.', 'Your cousin wants to go bowling.', 'Zum Glück kann man hier Leute blockieren.', 'Good thing you can block people here.', ''],
+    [/^(wasted|busted)$/, 'Erwischt.', 'Busted.', 'Deine Nachrichten zum Glück nicht.', 'Luckily, your messages weren’t.', ''],
+    [/^(michael|trevor|franklin)$/, 'Kennen wir nicht.', 'Never heard of him.', 'Und wenn doch, würden wir es dem FIB nicht sagen.', 'And if we had, we wouldn’t tell the FIB.', ''],
+    [/^((mein(e|en)? )?ex(freund(in)?)?|my ex)$/, 'Blockieren. Löschen. Atmen.', 'Block. Delete. Breathe.', 'Die ersten beiden kann BitDM.', 'BitDM can do the first two.', ''],
+    [/^(schwiegermutter|mother.in.law)$/, 'Für die gibt es das Panik-Wort.', 'That’s what the panic word is for.', 'Aber sag ihr nicht, dass wir das gesagt haben.', 'But don’t tell her we said so.', ''],
+    [/^((mein )?(chef|boss)|my boss)$/, 'Der liest hier nicht mit.', 'Not reading along here.', 'Du darfst ihn also ruhig beim Namen nennen.', 'So go ahead, call him what he is.', ''],
+    [/^(nudes?|nacktbild(er)?|sex|porno?|dick ?pics?)$/, 'Wir sehen nichts. Zum Glück.', 'We can’t see a thing. Thank goodness.', 'Trotzdem: Erst fragen, dann schicken.', 'Still: ask first, then send.', ''],
+    [/^(drogen|gras|weed|drugs|koks)$/, 'Wir sind ein Messenger, kein Lieferdienst.', 'We’re a messenger, not a delivery service.', 'Versuch es mit Petersilie.', 'Try parsley.', ''],
+    [/^(finanzamt|steuern|taxes|irs)$/, 'Welches Konto in der Schweiz?', 'What account in Switzerland?', 'Wir wissen von nichts. Wirklich, das ist technisch so.', 'We know nothing. Really, that’s how it’s built.', ''],
+    [/^(leiche|mord|dead body)$/, 'Wir fragen nicht.', 'We’re not asking.', 'Aber der Teppich war gestern noch nicht so schwer.', 'But that rug wasn’t so heavy yesterday.', ''],
+    [/^(stasi)$/, 'Hätte uns gehasst.', 'Would have hated us.', 'Kilometerweise Akten, und überall steht nur Buchstabensalat.', 'Miles of files, and all of them gibberish.', ''],
+    [/^(bundestrojaner|staatstrojaner)$/, 'Bitte in dreifacher Ausfertigung.', 'In triplicate, please.', 'Im Ernst: Ist dein Gerät verwanzt, hilft auch BitDM nicht.', 'Seriously: if your device is bugged, BitDM can’t help either.', ''],
+    [/^(schei(ß|ss)e?|fuck|arsch(loch)?|shit|kacke)$/, 'Na, na.', 'Now, now.', 'Verschlüsselt darfst du das.', 'Encrypted, you’re allowed to.', ''],
+    [/^(henrik)$/, 'Henrik ist gerade beschäftigt.', 'Henrik is busy right now.', 'Er baut noch schnell ein Easter Egg ein.', 'He’s just adding one more easter egg.', ''],
+    [/^(henrik)$/, 'Henrik schläft bestimmt schon.', 'Henrik must be asleep by now.', 'Ach nein, es ist ja erst fünf Uhr morgens.', 'Oh wait, it’s only five in the morning.', ''],
+    [/^(henrik)$/, 'Der hat BitDM gebaut.', 'He built BitDM.', 'Und kommt trotzdem nicht an deine Nachrichten.', 'And still can’t get at your messages.', ''],
+    [/^(lester)$/, 'Der benutzt BitDM bestimmt schon.', 'He surely uses BitDM already.', 'Fragen können wir ihn nicht. Wir haben ja keine Nummer.', 'We can’t ask him. We don’t have a number.', ''],
+    [/^(nsa|bnd|cia|fbi|mi5|mi6|kgb|mossad|gchq)$/, 'Schöne Grüße!', 'Say hi!', 'Hier gibt es leider nichts zu sehen.', 'Sadly, there is nothing to see here.', ''],
+    [/^(123456|12345678|passwort ?1(23)?|password ?1(23)?|qwertz|qwerty|hallo123)$/, 'Das errät sogar der Hund von Mara.', 'Even Mara’s dog could guess that.', 'Nimm lieber etwas Langes, das nur du kennst.', 'Pick something long that only you know.', ''],
+    [/^(hunter2)$/, 'Wir sehen nur *******.', 'All we see is *******.', 'Ehrlich.', 'Honest.', ''],
+    [/^(007|bond|james bond)$/, 'Der Name reicht uns nicht.', 'The name is not enough.', 'Wir brauchen deine ID. Geschüttelt, nicht gerührt.', 'We need your ID. Shaken, not stirred.', ''],
+    [/^(mission impossible|ethan hunt)$/, 'Dieser Text zerstört sich in fünf Sekunden.', 'This text will self-destruct in five seconds.', 'Den Rauch musst du dir denken.', 'You’ll have to imagine the smoke.', ''],
+    [/^(alice|bob|alice (und|and|&) bob)$/, 'Alice und Bob lassen grüßen.', 'Alice and Bob say hi.', 'Eve hat mitgehört und kein Wort verstanden.', 'Eve was listening and didn’t get a word.', ''],
+    [/^(eve)$/, 'Na, wieder am Lauschen?', 'Eavesdropping again?', 'Alice und Bob reden gerade. Du verstehst nur Buchstabensalat.', 'Alice and Bob are talking. All you get is gibberish.', ''],
+    [/^(rot ?13|c(ä|ae?)sar)$/, 'Nhpu qh, Oehghf?', 'Rg gh, Oehgr?', 'Jeder Buchstabe um 13 verschoben. BitDM nimmt etwas Stärkeres.', 'Every letter moved by 13. BitDM uses something stronger.', ''],
+    [/^(enigma)$/, 'Wurde geknackt.', 'Got cracked.', 'Auch, weil im Funk ständig dieselben Sätze standen.', 'Partly because the same phrases kept coming up on the radio.', ''],
+    [/^(aluhut|tinfoil( hat)?)$/, 'Steht dir gut.', 'Looks good on you.', 'Zum Schreiben brauchst du ihn hier nicht.', 'You don’t need it to write here.', ''],
+    [/^(area ?51|aliens?|ufos?)$/, 'Dazu sagen wir nichts.', 'No comment.', 'Die Grünen haben uns ihre ID gegeben, nicht ihre Adresse.', 'The green ones gave us their ID, not their address.', ''],
+    [/^(sudo.*|root|admin)$/, 'Netter Versuch.', 'Nice try.', 'Einen Hauptschlüssel gibt es hier nicht.', 'There is no master key here.', ''],
+    [/^(hintert(ü|ue)r|backdoor)$/, 'Suchst du die Hintertür?', 'Looking for the back door?', 'Wir haben keine eingebaut. Der Quellcode liegt offen, schau nach.', 'We didn’t build one. The source code is open, go and look.', 'mit'],
+    [/^(matrix|regen|rain)$/, 'Folge dem weißen Kaninchen.', 'Follow the white rabbit.', 'Und nimm einen Schirm mit.', 'And bring an umbrella.', 'regen'],
+    [/^(geheimnis|secret|osterei(er)?|easter ?eggs?|konami|cheats?|cheat ?codes?)$/, 'Pssst.', 'Pssst.', 'Auf der Tastatur: ↑ ↑ ↓ ↓ ← → ← → B A. Oder hier drücken:', 'On your keyboard: ↑ ↑ ↓ ↓ ← → ← → B A. Or press here:', 'regen'],
+    [/^(hallo|hi|hey|moin|servus|hello)$/, 'Hallo du!', 'Hello there!', 'Nur wir zwei hier. Und niemand liest mit.', 'Just the two of us. And nobody reads along.', ''],
+    [/^(42)$/, 'Die Antwort.', 'The answer.', 'Aber wie war noch mal die Frage?', 'But what was the question again?', ''],
+    [/^(1337|leet)$/, 'D31N3 N4CHR1CHT3N.', 'Y0UR M3554G35.', 'D31N3 1D3NT1TÄT.', 'Y0UR 1D3NT1TY.', ''],
+    [/^(suppe|soup)$/, 'Steht auf dem Tisch.', 'Is on the table.', 'Schick Mara auf der Startseite doch mal eine Nachricht.', 'Try sending Mara a message on the home page.', ''],
+    [/^(mara)$/, 'Die wartet mit der Suppe.', 'She’s waiting with the soup.', 'Schreib ihr auf der Startseite.', 'Write to her on the home page.', ''],
+    [/^(katze|cat)$/, 'Miau.', 'Meow.', 'Verschlüsselt: Zvnh.', 'Encrypted: Zrbj.', ''],
+    [/^(mama|mutti|mum|mom)$/, 'Meld dich mal wieder bei ihr.', 'Drop her a line.', 'Sie freut sich. Auch ohne Telefonnummer.', 'She’ll be happy. Even without a phone number.', ''],
+    [/^(meine nummer|telefonnummer|my number|phone number)$/, 'Wollen wir gar nicht wissen.', 'We don’t want to know.', 'Behalt sie. BitDM fragt nie danach.', 'Keep it. BitDM never asks.', 'mit']
   ];
+  var letzte = '', dran = {};
   window.bitdmSpruch = function (frage) {
-    var f = frage.trim().toLowerCase().replace(/[!?.]+$/, ''), s = sprueche.filter(function (x) { return x[0].test(f); })[0];
-    return s ? (de() ? [s[1], s[3]] : [s[2], s[4]]) : null;
+    var f = frage.trim().toLowerCase().replace(/[!?.]+$/, ''), alle = sprueche.filter(function (x) { return x[0].test(f); }), s;
+    // Gibt es mehrere, kommt bei jeder Suche der naechste.
+    if (f !== letzte) { letzte = f; if (alle.length) dran[f] = f in dran ? dran[f] + 1 : 0; }
+    s = alle[(dran[f] || 0) % (alle.length || 1)];
+    return s ? { titel: s[de() ? 1 : 2], text: s[de() ? 3 : 4], mit: s[5] === 'mit', tun: s[5] === 'regen' && !ruhig ? regen : null, knopf: de() ? 'Regnen lassen' : 'Let it rain' } : null;
   };
 
   // 4. Fuer die, die in die Konsole schauen.

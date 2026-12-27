@@ -197,3 +197,7 @@ footer{margin-top:clamp(44px,6vw,84px);background:#090a0f}footer .wrap{padding-t
 .klein{margin-top:10px;color:var(--muted);font-size:13.5px;max-width:70em}
 .entwuerfe{list-style:none;margin:0;padding:0;display:grid;gap:22px;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr))}.entwuerfe img{display:block;width:100%;height:auto;border-radius:8px;margin-bottom:8px}
 @media(prefers-reduced-motion:no-preference){.btn,.holen a{transition:border-color .16s,background .16s,color .16s}}
+.spruch .btn{margin-top:14px}
+.held-chat :is(.app-ident,.app-plus,.app-knopf){cursor:pointer}
+.held-chat{position:relative}.app.fort{visibility:hidden}.staub{position:absolute;z-index:30;pointer-events:none}
+.beleidigt{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:18px;padding:24px;text-align:center;outline:0}.beleidigt p{max-width:26ch;margin:0;color:var(--lit-hi);font-size:18px}
