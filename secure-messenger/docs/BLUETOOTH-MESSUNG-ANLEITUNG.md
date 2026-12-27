@@ -148,7 +148,7 @@ Kommt dann immer noch nichts an, ist das ein Ergebnis: bitte mit Protokoll und
 ## Was danach ins README gehört
 
 Die Zeile „Zwei aktuelle Telefone gegeneinander sind seit 1.8.x nicht neu
-gemessen“ (README.md und README.de.md, „Bekannte Lücken“) durch das Ergebnis
+gemessen“ (LIMITS.md und LIMITS.de.md, „Bekannte Lücken“, dazu ein Satz in beiden README) durch das Ergebnis
 ersetzen: Datum, beide Telefonmodelle, Fassung, Abstand, Zeit je Richtung und
 ob das Zeichen „Direkt“ zu sehen war. Dazu in der Tabelle „Nahbereich, zweite
 Richtung“ den Telefon↔Telefon-Lauf eintragen.

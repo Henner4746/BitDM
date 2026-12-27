@@ -70,7 +70,7 @@ SEITEN = {
   (F, [(('Signals Technik', 'Signal’s technology'), ('BitDM benutzt libsignal, die offene Bibliothek von Signal.', 'BitDM uses libsignal, Signal’s open library.')),
        (('Jede Nachricht ein neuer Schlüssel', 'A new key per message'), ('Wer heute einen Schlüssel stiehlt, kann damit nicht lesen, was du gestern geschrieben hast.', 'Someone who steals a key today can’t use it to read what you wrote yesterday.')),
        (('Selbst nachprüfen', 'Check it yourselves'), ('Vergleicht die 60-stellige Prüfnummer. Ist sie gleich, sitzt niemand dazwischen.', 'Compare the 60-digit safety number. If it matches, nobody is in between.')),
-       (('Noch kein Audit', 'No audit yet'), ('Von außen hat BitDM noch niemand geprüft. Der Quellcode ist offen.', 'Nobody has audited BitDM from outside yet. The source code is open.'))]),
+       (('Offener Quellcode', 'Open source'), ('App und Server liegen auf <a href="https://github.com/Henner4746/BitDM">GitHub</a>. Jeder kann nachsehen.', 'App and server are on <a href="https://github.com/Henner4746/BitDM">GitHub</a>. Anyone can check.'))]),
   (T, [(('Aufbau der Sitzung', 'Session setup'), 'PQXDH: X3DH (Curve25519) + Kyber-1024'), (('Laufendes Gespräch', 'Ongoing chat'), 'Double Ratchet'), (('Nachricht', 'Message'), 'AES-256-CBC + HMAC-SHA256'),
        (('Unterschriften', 'Signatures'), 'XEdDSA'), (('Auffüllen der Länge', 'Length padding'), ('Vielfache von 256 Byte', 'Multiples of 256 bytes')), (('Datenbank auf dem Gerät', 'Database on the device'), 'ChaCha20-Poly1305')])]),
  'what-the-server-sees': ('s', ('Was der Server sieht', 'What the server sees'), ('Was der Server sieht', 'What the server sees'),
@@ -139,7 +139,7 @@ SEITEN = {
        (('Hat BitDM etwas mit BiT DMS, BITE oder Bitmanagement zu tun?', 'Is BitDM related to BiT DMS, BITE or Bitmanagement?'), ('Nein. Die Namen ähneln sich nur. BitDM ist ein Messenger und hat mit diesen Firmen nichts zu tun.', 'No. Only the names are similar. BitDM is a messenger and has nothing to do with those companies.'))]), ('suche', ('Nicht dabei? Durchsuche alle Seiten.', 'Not here? Search all pages.'))]),
  'limits': ('h', ('Was BitDM nicht kann', 'What BitDM can’t do'), ('Was BitDM nicht kann', 'What BitDM can’t do'),
   ('Damit du es vorher weißt.', 'So you know beforehand.'),
-  'The limits of BitDM: no calls, groups of up to 20, visible metadata, no password reset, no independent audit yet.', [
+  'The limits of BitDM: no calls, groups of up to 20, visible metadata, no password reset.', [
   (F, [(('Keine Anrufe', 'No calls'), ('BitDM ist zum Schreiben da.', 'BitDM is for writing.')), (('Gruppen bis 20', 'Groups of up to 20'), ('Größere gibt es nicht.', 'There are no larger ones.')),
        (('Der Server sieht, wer wann schreibt', 'The server sees who writes when'), ('Nur nicht, was. <a href="what-the-server-sees.html">Mehr dazu</a>.', 'Just not what. <a href="what-the-server-sees.html">More</a>.')),
        (('Kein Zurücksetzen', 'No reset'), ('Ohne die zwölf Wörter ist deine ID verloren.', 'Without the twelve words your ID is lost.')), (('Kein Audit', 'No audit'), ('Unabhängig geprüft ist BitDM noch nicht.', 'BitDM hasn’t been audited independently yet.')),
