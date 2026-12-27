@@ -2,7 +2,7 @@
 <html lang="en" data-lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-D+7qq00fcyb+LQO/7jK2jdE2T1wYsT+bk6vMyRDqY4E=' 'sha256-95Ho/8e4soyL4oa46F5r0qR/QN2OrXRpVkbTU0nYNKw=' 'sha256-L4hGV7aqoBcMRGi+sKD7i54f4WpCgtZUI1dUEjupxL4=' 'sha256-ACemOmEV2NCN20D5NnFJUaELfyiErP6mBE98p8PCmkM='; object-src 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-D+7qq00fcyb+LQO/7jK2jdE2T1wYsT+bk6vMyRDqY4E=' 'sha256-95Ho/8e4soyL4oa46F5r0qR/QN2OrXRpVkbTU0nYNKw=' 'sha256-L4hGV7aqoBcMRGi+sKD7i54f4WpCgtZUI1dUEjupxL4=' 'sha256-00nbvaYQOUmcy8uDSmcS7MRjIwU9cVQEx4CuXQgSSDE='; object-src 'none'; base-uri 'none'">
 <!-- Gebaut von deploy/webseite_bauen.py aus webseite/alt/vs.html. Texte dort aendern, nicht hier. -->
 <script>
 (function () {
@@ -1064,6 +1064,21 @@ footer{margin-top:clamp(44px,6vw,84px);background:#090a0f}footer .wrap{padding-t
     [/^(stasi)$/, 'Hätte uns gehasst.', 'Would have hated us.', 'Kilometerweise Akten, und überall steht nur Buchstabensalat.', 'Miles of files, and all of them gibberish.', ''],
     [/^(bundestrojaner|staatstrojaner)$/, 'Bitte in dreifacher Ausfertigung.', 'In triplicate, please.', 'Im Ernst: Ist dein Gerät verwanzt, hilft auch BitDM nicht.', 'Seriously: if your device is bugged, BitDM can’t help either.', ''],
     [/^(schei(ß|ss)e?|fuck|arsch(loch)?|shit|kacke)$/, 'Na, na.', 'Now, now.', 'Verschlüsselt darfst du das.', 'Encrypted, you’re allowed to.', ''],
+    [/^(henrik)$/, '„Kann nicht sein, die habe ich vor zwei Tagen gekauft!“', '“Can’t be, I bought it two days ago!”', 'Henrik über eine Festplatte. Gebraucht. Ohne Rücknahme.', 'Henrik about a drive. Second-hand. No returns.', ''],
+    [/^(henrik)$/, '„Ich Vollidiot.“', '“I’m such an idiot.”', 'Henriks kürzeste Fehleranalyse. Er hatte vergessen, F8 zu drücken.', 'Henrik’s shortest error analysis. He forgot to press F8.', ''],
+    [/^(henrik)$/, '„Der Absturz war meine Schuld, weil ich immer aus Versehen das Kabel ziehe.“', '“The crash was my fault, because I keep pulling the cable by accident.”', 'Henrik über seinen Bastelrechner. Sein Fazit: „Das ist egal.“', 'Henrik about his tinkering PC. His conclusion: “Doesn’t matter.”', ''],
+    [/^(henrik)$/, '„Die Festplatte hatte einen kleinen Aussetzer.“', '“The drive had a little hiccup.”', 'Henrik, im selben Satz: „Ich habe aus Versehen den Strom abgestellt.“', 'Henrik, same sentence: “I accidentally turned off the power.”', ''],
+    [/^(henrik)$/, 'Henrik wollte nur eine Festplatte einbauen.', 'Henrik just wanted to install a drive.', 'Dabei hat er die andere abgerissen. „Dafür haben wir jetzt eine mit 1 TB.“', 'He ripped off the other one. “But now we have one with 1 TB.”', ''],
+    [/^(henrik)$/, '„Das war die schlechteste Idee des Planeten.“', '“That was the worst idea on the planet.”', 'Henrik hat einen Mac zerlegt und wieder zusammengebaut. Er ging nie wieder an.', 'Henrik took a Mac apart and put it back together. It never turned on again.', ''],
+    [/^(henrik)$/, '„Ich gehe jetzt wirklich schlafen. Ich habe morgen eine super tolle Idee.“', '“I’m really going to bed now. I’ll have a super great idea tomorrow.”', 'Henrik weiß so etwas vorher.', 'Henrik knows these things in advance.', ''],
+    [/^(henrik)$/, '„Windows 98 läuft! Problem ist: Meine Tastatur und meine Maus gehen nicht.“', '“Windows 98 is running! Problem is, my keyboard and my mouse don’t work.”', 'Henrik, kurz vor dem Ziel.', 'Henrik, so close.', ''],
+    [/^(henrik)$/, '„Da war tatsächlich eine Festplatte drin. Ich bin ein bisschen dumm.“', '“There actually was a drive in there. I’m a bit stupid.”', 'Henrik, nachdem er in die Tüte geschaut hat.', 'Henrik, after looking inside the bag.', ''],
+    [/^(henrik)$/, '„ICH WILL ES HEUTE ABEND NOCH BENUTZEN, MANN!“', '“I WANT TO USE IT TONIGHT, MAN!”', 'Es ging um einen Laptop mit Windows 98.', 'It was about a laptop with Windows 98.', ''],
+    [/^(henrik)$/, '„30 Stunden? Digga, das sind 1,3 GB!“', '“30 hours? Dude, that’s 1.3 GB!”', 'Henrik lernt ein Kabel aus den Neunzigern kennen.', 'Henrik meets a cable from the nineties.', ''],
+    [/^(henrik)$/, '„Kann nicht sein, dass schon wieder nur noch 2 GB frei sind!“', '“Can’t be that there are only 2 GB left again!”', 'Konnte sein.', 'Could be.', ''],
+    [/^(henrik)$/, '„Die Stimme ist so unfassbar scheiße.“', '“The voice is so unbelievably shit.”', 'Henrik über BitDraw. BitDraw ist von Henrik.', 'Henrik about BitDraw. Henrik made BitDraw.', ''],
+    [/^(henrik)$/, '„JUNGE, DAS IST 1 ZEILE CODE! MACH DAS JETZT SOFORT!“', '“DUDE, THAT’S 1 LINE OF CODE! DO IT RIGHT NOW!”', 'Es war nicht 1 Zeile Code.', 'It was not 1 line of code.', ''],
+    [/^(henrik)$/, '„Warum ist er so dumm?“', '“Why is he so stupid?”', 'Henrik über seinen Computer. Der Computer hat dasselbe gefragt.', 'Henrik about his computer. The computer asked the same thing.', ''],
     [/^(henrik)$/, 'Henrik ist gerade beschäftigt.', 'Henrik is busy right now.', 'Er baut noch schnell ein Easter Egg ein.', 'He’s just adding one more easter egg.', ''],
     [/^(henrik)$/, 'Der hat BitDM gebaut.', 'He built BitDM.', 'Und kommt trotzdem nicht an deine Nachrichten.', 'And still can’t get at your messages.', ''],
     [/^(henrik)$/, 'Wird in drei Städten gesucht.', 'Wanted in three cities.', 'Los Santos, Vice City und Liberty City.', 'Los Santos, Vice City and Liberty City.', ''],
