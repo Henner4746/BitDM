@@ -275,7 +275,7 @@ def start():
     gruende = [(('Nur ihr könnt mitlesen', 'Only you can read it'), ('Jede Nachricht ist Ende-zu-Ende verschlüsselt. Auch unser Server kann sie nicht lesen.', 'Every message is end-to-end encrypted. Even our server can’t read it.'), B['encryption'], 'encryption'),
                (('Schreiben ohne Internet', 'Messaging without internet'), ('Zwei Android-Handys in der Nähe schreiben sich direkt über Bluetooth.', 'Two Android phones close together message each other over Bluetooth.'), B['messaging-without-internet-bluetooth'], 'messaging-without-internet-bluetooth'),
                (('Dateien bis 5 GB', 'Files up to 5 GB'), ('Auch der ganze Urlaubsfilm kommt verschlüsselt an.', 'Even the whole holiday film arrives encrypted.'), B['large-files'], 'large-files'),
-               (('Panik-Wort', 'Panic word'), ('Gib es beim Entsperren ein, und BitDM löscht alles auf diesem Gerät.', 'Type it when unlocking and BitDM erases everything on this device.'), B['start-panik'], 'panic-word')]
+               (('Panik-Wort', 'Panic word'), ('Ein geheimes Wort beim Entsperren löscht deine lokalen BitDM-Daten. Sonst nichts.', 'A secret word at unlock erases your local BitDM data. Nothing else.'), B['start-panik'], 'panic-word')]
     g = '\n'.join(f'<li><div class="display gb"{"" if "<img" in x else " aria-hidden=true"}>{x}</div><h2>{z(t)}</h2><p>{z(p)}</p><a class="mehr" href="{d}.html" aria-label="Mehr dazu / More: {t[0]} / {t[1]}">{z(("Mehr dazu ›", "More ›"))}</a></li>' for t, p, x, d in gruende)
     dl = lambda f, seite, de, en: f'<span class="held-dl" data-fuer="{f}"><a class="btn btn-primary" href="{seite}">{z((de, en))}</a>'
     aus = lambda p=False: f'<a class="btn{" btn-primary" if p else ""}" href="/app/">{z(("Im Browser ausprobieren", "Try it in the browser"))}</a></span>'
@@ -283,7 +283,7 @@ def start():
                + dl('windows', 'install-windows.html#laden', 'Für Windows herunterladen', 'Download for Windows') + aus()
                + dl('mac', 'install-mac.html', 'Für den Mac herunterladen', 'Download for Mac') + aus()
                + dl('linux', 'install-linux.html', 'Für Linux herunterladen', 'Download for Linux') + aus()
-               + dl('web', 'install-iphone.html', 'In Safari einrichten', 'Set up in Safari') + f'<a class="btn btn-primary" href="/iphone/">{z(("Mit SideStore installieren", "Install with SideStore"))}</a></span>'
+               + dl('web', 'install-iphone.html', 'Auf dem iPhone einrichten', 'Set up on iPhone') + f'<a class="nebenweg" href="/iphone/">{z(("Experimentelle iOS-App für Fortgeschrittene", "Experimental iOS app for advanced users"))}</a></span>'
                + '<span class="held-dl" data-fuer="chromeos">' + aus(True))
     # MEHR INFO NUR BEI GENUG PLATZ (Henrik, 27.12.2026): auf schmalen Schirmen fuehren die Themen im Fuss dorthin.
     gut = [(('Was der Server sieht', 'What the server sees'), ('Wer wann wem schreibt, aber nie was.', 'Who writes to whom and when, but never what.'), 'what-the-server-sees'),
@@ -292,15 +292,13 @@ def start():
            (('Bis zu fünf Geräte', 'Up to five devices'), ('Handy, PC und Browser mit derselben ID.', 'Phone, PC and browser with the same ID.'), 'devices'),
            (('Unsichtbar beim Teilen', 'Hidden when sharing'), ('In Discord, OBS und Teams fehlt das BitDM-Fenster.', 'Discord, OBS and Teams don’t show the BitDM window.'), 'screenshot-protection')]
     info = ''.join(f'<li><a href="{d}.html">{pixel(d)}<div><h3>{z(t)}</h3><p>{z(p)}</p></div></a></li>' for t, p, d in gut)
-    holen = [('android', ('Android', 'Android'), (f'ab Android 9 · {WERTE["apk"][1]}', f'Android 9+ · {WERTE["apk"][1]}')), ('iphone', ('iPhone', 'iPhone'), ('Browser oder SideStore', 'Browser or SideStore')), ('windows', ('Windows', 'Windows'), (f'64 Bit · {WERTE["exe"][1]}', f'64-bit · {WERTE["exe"][1]}')),
+    holen = [('android', ('Android', 'Android'), (f'ab Android 9 · {WERTE["apk"][1]}', f'Android 9+ · {WERTE["apk"][1]}')), ('iphone', ('iPhone', 'iPhone'), ('läuft in Safari', 'runs in Safari')), ('windows', ('Windows', 'Windows'), (f'64 Bit · {WERTE["exe"][1]}', f'64-bit · {WERTE["exe"][1]}')),
              ('mac', ('Mac', 'Mac'), (f'ab macOS 12 · {WERTE["dmg"][1]}', f'macOS 12+ · {WERTE["dmg"][1]}')), ('linux', ('Linux', 'Linux'), (f'64 Bit · {WERTE["tar"][1]}', f'64-bit · {WERTE["tar"][1]}')), ('browser', ('Browser', 'Browser'), ('ohne Installation', 'nothing to install'))]
     h = ''.join(f'<li><a href="install-{d}.html">{z(t)}<small>{z(x)}</small></a></li>' for d, t, x in holen)
-    # Wohin die drei Woerter fuehren (Henrik, 27.12.2026). In einem neuen Tab und ohne zu sagen, woher man kommt.
-    aussen = lambda k, u, w: f'<a class="{k}" href="{u}" target="_blank" rel="noopener noreferrer">{w}</a>'
-    fakten = ''.join(f'<li>{aussen("de", de_, d)}{aussen("en", en_, e)}</li>' for d, e, de_, en_ in (
-        ('Kostenlos', 'Free', 'https://de.wikipedia.org/wiki/Gratis', 'https://en.wikipedia.org/wiki/Free_software'),
-        ('Quelloffen', 'Open source', 'https://github.com/Henner4746/BitDM', 'https://github.com/Henner4746/BitDM'),
-        ('Aus Deutschland', 'Made in Germany', 'https://www.gesetze-im-internet.de/bdsg_2018/', 'https://www.gesetze-im-internet.de/englisch_bdsg/')))
+    # Wohin die drei Woerter fuehren: eigene kurze Seiten, nur der Quellcode liegt woanders.
+    fakten = (f'<li><a href="free.html">{z(("Kostenlos", "Free"))}</a></li>'
+              f'<li><a href="https://github.com/Henner4746/BitDM" target="_blank" rel="noopener noreferrer">{z(("Quelloffen", "Open source"))}</a></li>'
+              f'<li><a href="made-in-germany.html">{z(("Aus Deutschland", "Made in Germany"))}</a></li>')
     t = 'BitDM: encrypted messenger, no phone number, no account'
     return kopf('index', ('BitDM: Messenger ohne Telefonnummer, ohne Konto', t),
                 'BitDM: no account, no phone number. An end-to-end encrypted messenger that also works over Bluetooth without internet. Free and open source.', ld, GERAET) + f'''<main id="top">

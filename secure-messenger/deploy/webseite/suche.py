@@ -25,6 +25,8 @@ SEITEN_WORTE = {
     'install-windows': ([], 'windows pc computer rechner laptop exe smartscreen warnung blockiert unbekannter herausgeber virus runterladen installieren', 'windows pc computer laptop exe smartscreen warning blocked unknown publisher virus download install'),
     'install-mac': ([], 'mac macbook imac macos apple dmg lässt sich nicht öffnen beschädigt papierkorb runterladen installieren', 'mac macbook imac macos apple dmg cant open damaged trash download install'),
     'install-linux': ([], 'linux ubuntu debian fedora arch tar gz runterladen installieren', 'linux ubuntu debian fedora arch tar gz download install'),
+    'free': (['kosten'], 'finanzierung finanziert spenden spende investor investoren einnahmen kostenpflichtig', 'cost price free paid pay money funding donate donation investor catch'),
+    'made-in-germany': ([], 'deutschland deutsch herkunft land serverstandort standort eu europa bundesdatenschutzgesetz', 'germany german country origin server location europe eu'),
     'install-browser': ([], 'browser internet online chrome firefox edge ohne installieren ausprobieren testen webseite öffnen starten', 'browser online chrome firefox edge without installing try test open start'),
 }
 # Seiten mit eigenem, altem Text: Titel, ein Satz, Woerter
