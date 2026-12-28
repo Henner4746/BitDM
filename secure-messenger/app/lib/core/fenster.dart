@@ -68,6 +68,23 @@ class Fenster {
     }
   }
 
+  /// Nur iPhone: in welcher Sprache iOS seine eigenen Teile in BitDM zeigt. Das Menue am
+  /// Schreibfeld ("Einsetzen") zeichnet iOS selbst und blieb sonst in der Sprache des Handys,
+  /// wenn man sie in BitDM umstellte (AP-042). GILT AB DEM NAECHSTEN START, frueher nimmt iOS es
+  /// nicht. Wirft nie.
+  ///
+  /// null nimmt die Wahl zurueck: nach dem Loeschen soll nichts mehr sagen, welche es war.
+  static Future<void> sprache(String? code) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) return;
+    try {
+      await _kanal.invokeMethod<void>('setzeSprache', {'code': code ?? ''});
+    } on MissingPluginException {
+      // Ein Test.
+    } on PlatformException {
+      // Dann bleibt es bei der Sprache des Handys.
+    }
+  }
+
   /// Ob das System selbst zeigt, was gerade kopiert wurde (ab Android 13).
   /// Dann sagt BitDM es nicht noch einmal. Wirft nie.
   static Future<bool> zeigtKopiertes() async {
@@ -240,22 +257,6 @@ class FremdeApp {
       return await _kanal.invokeMethod<bool>('oeffneAkkuEinstellungen') ?? false;
     } catch (_) {
       return false;
-    }
-  }
-}
-
-/// Die Akzentfarbe des Systems (Material You, ab Android 12), oder null.
-///
-/// Wirft nie: auf dem Rechner, im Test und unter Android 12 gibt es sie
-/// nicht, und das Thema "Material" nimmt dann seine eigene Grundfarbe.
-class SystemFarbe {
-  static const _kanal = MethodChannel('bitdm/fenster');
-
-  static Future<int?> akzent() async {
-    try {
-      return await _kanal.invokeMethod<int>('systemAkzent');
-    } catch (_) {
-      return null;
     }
   }
 }

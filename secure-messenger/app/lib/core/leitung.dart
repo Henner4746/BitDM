@@ -22,6 +22,9 @@ class _Leitungsstand {
 
   /// IDs, zu denen der Relay kein Buendel hat (404).
   final unbekannt = <String>{};
+
+  /// Wann nach einer davon zuletzt gefragt wurde (serverwechsel.dart).
+  final gefragt = <String, DateTime>{};
   Timer? fragtWieder;
   Duration unbekannteAlle = const Duration(minutes: 10);
 
@@ -31,6 +34,7 @@ class _Leitungsstand {
     fragtWieder?.cancel();
     fragtWieder = null;
     unbekannt.clear();
+    gefragt.clear();
   }
 
   Future<void> schliesse() async {
@@ -150,7 +154,10 @@ extension Leitung on RealMessengerCore {
 
   void _merkeUnbekannt(String an, bool unbekannt) {
     final l = _leitung;
-    if (unbekannt) _planeUnbekannte();
+    if (unbekannt) {
+      _planeUnbekannte();
+      l.gefragt[an] = DateTime.now();
+    }
     final neu = unbekannt ? l.unbekannt.add(an) : l.unbekannt.remove(an);
     if (neu && !l.wechsel.isClosed) l.wechsel.add(null);
   }
@@ -161,6 +168,8 @@ extension Leitung on RealMessengerCore {
     _leitung.fragtWieder = null;
     final chats = _chats;
     if (chats == null || _conn != ConnectionState.online) return;
+    unawaited(_frageFehlendeNach());
+    if (_leitung.unbekannt.isNotEmpty) _planeUnbekannte();
     final ruhen = chats.ruhendeAnfragen();
     for (final k in chats.alleKontakte()) {
       if (k.state == ContactState.outgoingPending &&

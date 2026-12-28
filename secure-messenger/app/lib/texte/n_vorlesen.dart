@@ -18,6 +18,8 @@ const Map<String, Map<String, String>> texteNVorlesen = {
     'n_vorlesen.menue': 'open the menu',
     // Der Reiter CHATS: "Chats, 2 new"
     'n_vorlesen.reiterNeu': '{n} new',
+    // Nur am Mac, der Wert eines gewaehlten Knopfs
+    'n_vorlesen.gewaehlt': 'selected',
     'n_vorlesen.qrMeineId': 'QR code with my BitDM ID',
     'n_vorlesen.qrPruefnummer': 'QR code with the safety number',
     'n_vorlesen.qrWallet': 'QR code with the receiving address',
@@ -32,6 +34,7 @@ const Map<String, Map<String, String>> texteNVorlesen = {
     'n_vorlesen.minuten': '{m} Min. {n} Sek.',
     'n_vorlesen.menue': 'Menü öffnen',
     'n_vorlesen.reiterNeu': '{n} neu',
+    'n_vorlesen.gewaehlt': 'ausgewählt',
     'n_vorlesen.qrMeineId': 'QR-Code mit meiner BitDM-ID',
     'n_vorlesen.qrPruefnummer': 'QR-Code mit der Prüfnummer',
     'n_vorlesen.qrWallet': 'QR-Code mit der Empfangsadresse',

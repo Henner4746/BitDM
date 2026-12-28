@@ -64,7 +64,7 @@ const _fensterspalte = 560.0;
 /// bewusst NICHT hier: die haben ihr eigenes Geruest und sind fertig. Der
 /// Sperrbildschirm auch nicht, der ist ein eigener Fall.
 const _abfolgeSchirme = {
-  'onboard', 'creating', 'phrase', 'secure', 'restore', 'test', 'nahHilfe',
+  'onboard', 'creating', 'phrase', 'erstkontakt', 'secure', 'restore', 'test',
   'add', 'hilfe',
 };
 
@@ -80,16 +80,13 @@ const _abfolgeSchirme = {
 /// liest sich dort wie 10 pt in der Hand; mehr liess die Zeilen in der
 /// Spalte umbrechen, die vorher in eine Zeile passten (30.07.2026, 984 px
 /// Fenster, 24-Zoll-Schirm).
-///
-/// Die 36-pt-Ueberschrift auf 'onboard' waechst NICHT mit — sie ist dort
-/// gegengerechnet kleiner gesetzt, siehe [onboardScreen].
 const _schriftFaktor = 1.15;
 
 /// Hoechstbreite eines Knopfes im Fenster.
 ///
 /// In der 560er Spalte bleiben 516 px Innenbreite. Ein Knopf darueber ist
 /// ein Banner — er sieht aus wie eine Kopfzeile mit Rahmen. 320 ist an den
-/// laengsten Knopfbeschriftungen gemessen ('CREATE IDENTITY',
+/// laengsten Knopfbeschriftungen gemessen (
 /// 'WIEDERHERSTELLEN', 'ANFRAGE SENDEN' bei 13 pt mal 1.15): sie passen
 /// ohne Umbruch hinein, und der Knopf sieht noch wie einer aus (30.07.2026).
 const _knopfBreiteMax = 320.0;
@@ -242,8 +239,11 @@ extension _Rahmen on _HomeState {
   // getrennt gepflegt werden muesste, und kein zweiter Ort, an dem ein Fehler
   // behoben werden muss.
 
-  bool get _zweiSpalten =>
-      _imFenster &&
+  bool get _zweiSpalten => _m3 != null || _retro != null
+      // MATERIAL AUF JEDEM GERAET, auch auf dem Tablet (Googles "expanded"). Ein Handy quer ist
+      // breit genug, aber zu niedrig.
+      ? MediaQuery.sizeOf(context).width >= 840 && MediaQuery.sizeOf(context).height >= 480
+      : _imFenster &&
       // Ein Handy quer im Browser ist breit genug, im Thema "Glas" aber ein Handy.
       !(_apple != null && appleHand) &&
       MediaQuery.sizeOf(context).width >= _zweiSpaltenAb;
@@ -341,9 +341,12 @@ extension _Rahmen on _HomeState {
     // offener Tastatur gibt es ihn nicht (genau wie dort).
     final tastatur = mq.viewInsets.bottom;
     final system = tastatur > 0 ? 0.0 : mq.viewPadding.bottom;
-    final links = _amSchreibtisch ? _listenbreite + 1 : 0.0;
+    final links = _m3 != null && _m3ImInneren && _m3MitSchiene
+        ? _m3Schienenbreite +
+            (_zweiSpalten && const {'chats', 'chat'}.contains(screen) ? _M3Rahmen._m3Listenbreite + 12 : 0)
+        : _amSchreibtisch ? _listenbreite + 1 : 0.0;
     final seite = math.max(15.0, (mq.size.width - links - _meldungMax) / 2);
-    final double boden;
+    double boden;
     if (screen == 'chat') {
       // UEBER DER ZEILE "1 geplante Nachricht", wenn es sie gibt: nach dem
       // Planen lag die Meldung sieben Sekunden genau darauf, und jeder Klick
@@ -354,10 +357,24 @@ extension _Rahmen on _HomeState {
           Masse.eingabeHoehe + 23, platz >= 200 ? _geplantOben : 0.0);
     } else if (!_amSchreibtisch && reiter.contains(screen)) {
       boden = math.max(0.0, _navHoehe - system);
+    } else if (const {'onboard', 'phrase', 'erstkontakt'}.contains(screen) &&
+        !_einstiegBreit &&
+        mq.size.height - system - _fussOben >= 120) {
+      // UEBER DEN KNOEPFEN DES EINSTIEGS: "Im Passwortmanager gespeichert" lag
+      // sonst acht Sekunden auf "Weiter".
+      boden = _fussOben;
     } else {
       boden = 0;
     }
-    if (tastatur > 0 && _apple != null && appleHand) {
+    // NIE OBEN AUS DEM BILD: gleich nach dem Drehen gelten Tastatur und "… geplante Nachricht"
+    // noch vom Hochformat, quer blieb fuer die Meldung dann kein Platz.
+    boden = math.min(
+        boden,
+        math.max(
+            0.0,
+            mq.size.height - tastatur - system - mq.viewPadding.top -
+                mq.textScaler.scale(60) - 15));
+    if (tastatur > 0 && (_apple != null && appleHand || _m3 != null)) {
       // DORT WEICHT DAS SCAFFOLD DER TASTATUR NICHT AUS (home.dart, resizeToAvoidBottomInset), und
       // die Meldung laege dahinter. Vom Systemrand rueckt es sie trotzdem ab. Die Reiterleiste ist
       // dann selbst verdeckt.
@@ -377,17 +394,24 @@ extension _Rahmen on _HomeState {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final hoehe = _navSchluessel.currentContext?.size?.height ?? _navHoehe;
-      final oben = _messeGeplant();
-      if (hoehe == _navHoehe && (oben - _geplantOben).abs() < 1) return;
+      final oben = _messeOben(_geplantOrt);
+      final fuss = _messeOben(_fussSchluessel.currentContext);
+      if (hoehe == _navHoehe &&
+          (oben - _geplantOben).abs() < 1 &&
+          (fuss - _fussOben).abs() < 1) {
+        return;
+      }
       setState(() {
         _navHoehe = hoehe;
         _geplantOben = oben;
+        _fussOben = fuss;
       });
     });
   }
 
-  double _messeGeplant() {
-    final ort = _geplantOrt;
+  /// Wie weit die Oberkante von [ort] ueber dem unteren Rand liegt; 0, wenn es
+  /// ihn gerade nicht gibt.
+  double _messeOben(BuildContext? ort) {
     if (ort == null || !ort.mounted) return 0;
     final zeile = ort.findRenderObject();
     if (zeile is! RenderBox || !zeile.hasSize) return 0;

@@ -14,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../support/einst.dart';
 import '../support/n_dialoge_hilfe.dart';
+import '../support/zeichen_finder.dart';
 
 void main() {
   // ── Zahl der Mitglieder ───────────────────────────────────────────────────
@@ -148,12 +149,16 @@ void main() {
       await tester.runAsync(() => st.setzeGeprueft(demoId(st, demoEins), true));
       await oeffneDemoChat(tester);
       final zeile = tester.renderObject<RenderParagraph>(
-          find.descendant(of: textMit('VERSCHLÜSSELT · DETAILS'), matching: find.byType(RichText)));
+          find.descendant(of: find.byKey(const ValueKey('kopf-unterzeile')), matching: find.byType(RichText)));
       expect(zeile.maxLines, 1);
+      // PASST NICHT ALLES HIN, FAELLT "DETAILS" GANZ WEG, statt als "VERSCHLÜSSELT · …" dazustehen.
+      final steht = zeile.text.toPlainText();
+      expect(steht, anyOf('VERSCHLÜSSELT · DETAILS', 'VERSCHLÜSSELT'));
+      if (steht.contains('·')) expect(zeile.didExceedMaxLines, isFalse);
       final abzeichen = find.byKey(const ValueKey('kopf-geprueft'));
       expect(abzeichen, findsOneWidget);
       final breitGenug = groesse.width > 400 && schrift == 'normal' && system == 1.0;
-      expect(find.descendant(of: abzeichen, matching: find.text('✓')),
+      expect(find.descendant(of: abzeichen, matching: zeichen('✓')),
           breitGenug ? findsNothing : findsOneWidget);
       expect(find.bySemanticsLabel(RegExp('geprüft', caseSensitive: false)), findsWidgets,
           reason: 'vorgelesen wird das ganze Wort');

@@ -13,8 +13,23 @@ extension _UpdateKarten on _HomeState {
   /// naechsten Start.
   Widget updateKarte(UpdateKarte k) {
     final (knopf, weg) = (_updateKnopf(k), _updateWeg(k));
+    final key = ValueKey(k == UpdateKarte.hinweis ? 'update-hinweis' : 'update-${k.name}');
+    if (_m3 != null) {
+      return _m3Zettel(
+          key,
+          switch (k) {
+            UpdateKarte.misslungen || UpdateKarte.verworfen => 'exclamationmark.triangle.fill',
+            UpdateKarte.fertig => 'checkmark',
+            _ => 'arrow.clockwise',
+          },
+          _updateText(k),
+          knoepfe: [
+            if (knopf != null) M3Knopf(gross(knopf.$1), knopf.$2, ansage: knopf.$1),
+            M3Knopf(gross(weg.$1), weg.$2, ansage: weg.$1, art: M3Art.text),
+          ]);
+    }
     return Container(
-      key: ValueKey(k == UpdateKarte.hinweis ? 'update-hinweis' : 'update-${k.name}'),
+      key: key,
       margin: const EdgeInsets.fromLTRB(17, 8, 17, 0),
       padding: const EdgeInsets.all(11),
       decoration: _deko(

@@ -19,6 +19,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../support/einst.dart';
 import '../support/woerter_probe_hilfe.dart';
+import '../support/zeichen_finder.dart';
 
 class FunkAttrappe implements Nahfunk {
   @override
@@ -113,16 +114,10 @@ void main() {
     await tester.runAsync(() async => st.boot());
     await tester.pumpWidget(BitApp(state: st));
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('CREATE IDENTITY'));
+    await tester.tap(find.text('GET STARTED'));
     await tester.pump(const Duration(milliseconds: 600));
     await warte(tester, 600);
-    await woerterNotiert(tester);
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('SKIP FOR NOW'));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.byKey(const ValueKey('ohne-schutz-weiter')));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('CHATS'));
+    await bisInDieChats(tester);
     await warte(tester);
   }
 
@@ -238,7 +233,7 @@ void main() {
             await zurUebersicht(tester);
             await tester.tap(find.text('CHATS').first, warnIfMissed: false);
             await warte(tester);
-            expect(find.text('OBEN'), findsWidgets,
+            expect(find.text(inMaterial || inRetro ? 'EINSTELLUNGEN' : 'OBEN'), findsWidgets,
                 reason: 'die Liste ist nicht auf Deutsch');
           }
 

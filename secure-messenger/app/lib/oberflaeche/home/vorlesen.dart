@@ -32,6 +32,10 @@ extension _Vorlesen on _HomeState {
         container: true,
         label: _werSagt(cid, m),
         onLongPress: () => nachrichtMenue(cid, m),
+        // AM MAC GEHOERT DEM MENUE AUCH DAS DRUECKEN: langes Halten und eigene Aktionen reicht
+        // Flutter dort nicht weiter, und Antworten oder Loeschen waren mit VoiceOver nicht zu
+        // finden (AP-033). Ein Spoiler wird dadurch ein eigener Halt.
+        onTap: _amMac ? () => nachrichtMenue(cid, m) : null,
         onLongPressHint: t('n_vorlesen.menue'),
         // In einer Gruppe fuehrt der Name oben in der Blase zum Mitglied. Als
         // eigener Halt stuende er doppelt da, deshalb hier als Aktion.
@@ -43,6 +47,11 @@ extension _Vorlesen on _HomeState {
               },
         child: blase,
       );
+
+  /// "ausgewählt" als Wort, nur am Mac: Flutter reicht `selected` dort nicht an macOS weiter, und
+  /// Reiter, Themen, Fristen und Filter klangen alle gleich (AP-031). Der WERT eines Knopfs kommt
+  /// an, deshalb gehoert `button: true` dazu.
+  String? _gewaehltAmMac(bool an) => _amMac && an ? t('n_vorlesen.gewaehlt') : null;
 
   /// Eine Laenge zum Anhoeren: "0:10" klaenge wie eine Uhrzeit.
   String _dauerAnsage(Duration d) => d.inMinutes == 0
@@ -138,6 +147,7 @@ extension _Vorlesen on _HomeState {
         button: true,
         enabled: true,
         selected: gewaehlt,
+        value: _gewaehltAmMac(gewaehlt),
         label: neu == 0
             ? name
             : '$name, ${t('n_vorlesen.reiterNeu').replaceFirst('{n}', '$neu')}',

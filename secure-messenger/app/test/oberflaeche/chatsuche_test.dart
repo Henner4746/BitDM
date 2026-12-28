@@ -18,6 +18,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../support/einst.dart';
 import '../support/woerter_probe_hilfe.dart';
+import '../support/zeichen_finder.dart';
 
 class FunkAttrappe implements Nahfunk {
   @override
@@ -90,16 +91,10 @@ void main() {
     await tester.runAsync(() async => st.boot());
     await tester.pumpWidget(BitApp(state: st));
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('CREATE IDENTITY'));
+    await tester.tap(find.text('GET STARTED'));
     await tester.pump(const Duration(milliseconds: 600));
     await warte(tester, 600);
-    await woerterNotiert(tester);
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('SKIP FOR NOW'));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.byKey(const ValueKey('ohne-schutz-weiter')));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('CHATS'));
+    await bisInDieChats(tester);
     await warte(tester);
   }
 
@@ -136,7 +131,7 @@ void main() {
     await warte(tester);
     expect(st.offeneUnterhaltung, a);
     // Zurueck steht wieder die ganze Liste da, nicht die alte Suche.
-    await tester.tap(find.text('‹').first, warnIfMissed: false);
+    await tester.tap(zeichen('‹').first, warnIfMissed: false);
     await warte(tester);
     expect(zeile(a), findsOneWidget);
     expect(zeile(b), findsOneWidget);
@@ -251,17 +246,19 @@ void main() {
     final a = st.aktiveKontakte[0].id;
     await tester.runAsync(() => st.setzeOrdnung(a, archiviert: true));
     await warte(tester);
-    await tester.scrollUntilVisible(find.text('ARCHIVED (1)'), 100,
-        scrollable: find.byType(Scrollable).last);
-    await tester.ensureVisible(find.text('ARCHIVED (1)'));
+    await tester.scrollUntilVisible(find.text(inMaterial ? 'Archived (1)' : 'ARCHIVED (1)'), 100,
+        scrollable: inMaterial || inRetro
+            ? find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first
+            : find.byType(Scrollable).last);
+    await tester.ensureVisible(find.text(inMaterial ? 'Archived (1)' : 'ARCHIVED (1)'));
     await tester.pump();
-    await tester.tap(find.text('ARCHIVED (1)'));
+    await tester.tap(find.text(inMaterial ? 'Archived (1)' : 'ARCHIVED (1)'));
     await warte(tester);
-    expect(find.text('‹ Back to chats'), findsOneWidget);
+    expect((inMaterial || inRetro ? find.text('ARCHIVED') : find.text('‹ Back to chats')), findsOneWidget);
     expect(darfHeraus(tester), isFalse);
     await tester.binding.handlePopRoute();
     await warte(tester);
-    expect(find.text('‹ Back to chats'), findsNothing);
+    expect((inMaterial || inRetro ? find.text('ARCHIVED') : find.text('‹ Back to chats')), findsNothing);
   });
 
   for (final sprache in ['EN', 'DE']) {

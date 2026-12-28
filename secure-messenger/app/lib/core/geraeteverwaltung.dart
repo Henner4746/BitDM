@@ -41,6 +41,9 @@ const Duration _listenNachfrage = Duration(minutes: 1);
 /// weil sie mit einer veralteten Epoche schrieb (§12.3 Regel 4).
 const Duration _nachschickAbstand = Duration(minutes: 10);
 
+/// Wie viele abgemeldete Geraeteschluessel je Adresse gemerkt bleiben.
+const int _abgemeldeteHoechstens = 100;
+
 extension Geraeteverwaltung on RealMessengerCore {
   // ═══════════════════════════════════════════════════════ fuer die Oberflaeche
 
@@ -125,10 +128,12 @@ extension Geraeteverwaltung on RealMessengerCore {
 
   /// Nur noch dieses Geraet bleibt.
   Future<void> meldeAlleAnderenAb() async {
-    await _veroeffentliche((alt) => [
-          for (final e in alt.geraete)
-            if (e.id == geraetId) e,
-        ]);
+    await _veroeffentliche(
+        (alt) => [
+              for (final e in alt.geraete)
+                if (e.id == geraetId) e,
+            ],
+        zweck: zweckZuruecksetzen);
   }
 
   /// Dieses Geraet geht — etwa vor dem Verkauf. Danach ist es abgemeldet wie
@@ -195,6 +200,15 @@ extension Geraeteverwaltung on RealMessengerCore {
     final liste = _nimmListe(myId, await relay.holeGeraeteliste(myId));
     if (liste == null) throw const RelayException('keine Geraeteliste');
     await _sorgeFuerFreieKennung(relay, liste);
+    // JEDER WEITERE BEITRITT MIT EINEM NEUEN SCHLUESSEL: war dieses Geraet
+    // schon einmal aufgenommen und wieder abgemeldet, ohne es zu merken, gilt
+    // der alte nirgends mehr (§13).
+    if (_db!.meta('beitritt_versucht') != null) {
+      _loescheMeta('geraeteschluessel');
+      _geraeteSchluessel = null;
+      relay.geraeteSchluessel = null;
+    }
+    _setzeMeta('beitritt_versucht', '1');
     final anfrage = Beitrittsanfrage.unterschreibe(
       identitaet: store.identity,
       geraeteschluessel: await _gibGeraeteschluessel(),
@@ -249,18 +263,26 @@ extension Geraeteverwaltung on RealMessengerCore {
     final relay = _httpRelay();
     brichBeitrittAb();
     for (var versuch = 0; versuch < 2; versuch++) {
-      final alt = _nimmListe(myId, await relay.holeGeraeteliste(myId));
-      if (alt != null) await _sorgeFuerFreieKennung(relay, alt);
+      final roh = await relay.holeGeraeteliste(myId);
+      final alt = _nimmListe(myId, roh);
       final gs = await _gibGeraeteschluessel();
+      // Wer schon darin steht, behaelt seine Kennung und mit ihr alle
+      // Sitzungen (§13: der Relay hat Daten verloren).
+      if (alt != null && !alt.enthaelt(geraetId, rohOeffentlich(gs))) {
+        await _sorgeFuerFreieKennung(relay, alt);
+      }
+      // UEBER ALLES, WAS BEKANNT IST, auch ueber den Beleg: nur so nehmen die
+      // Kontakte sie an, die ihn kennen.
+      final hoechste = max(alt?.epoche ?? 0, _belegIn(roh)?.epoche ?? 0);
       final neu = Geraeteliste.unterschreibe(
         identitaet: store.identity,
         geraeteschluessel: gs,
-        epoche: (alt?.epoche ?? 0) + 1,
+        epoche: hoechste + 1,
         geraete: [GeraeteEintrag(geraetId, rohOeffentlich(gs), _eigeneInfo())],
         unterzeichner: geraetId,
       );
       try {
-        await relay.setzeGeraeteliste(neu);
+        await relay.setzeGeraeteliste(neu, zweck: zweckZuruecksetzen);
       } on RelayException catch (e) {
         if (e.statusCode == 409 && versuch == 0) continue;
         rethrow;
@@ -268,6 +290,7 @@ extension Geraeteverwaltung on RealMessengerCore {
       _uebernimmEigeneListe(neu);
       _wirdMitglied(neu);
       _abgewiesen = false;
+      _listeBeimServerAelter = false;
       // Laut, und zwar Ende-zu-Ende (§12.3): jedes andere Geraet und jeder
       // Kontakt erfaehrt es, auch wenn der Relay es verschwiege. Ueber den
       // Ausgang — die Nachrichten gehen nach dem Verbinden hinaus.
@@ -313,30 +336,27 @@ extension Geraeteverwaltung on RealMessengerCore {
     // Neu angelegt wird nur, wenn dieses Geraet noch nie eine kannte. Sonst
     // gilt unten die gemerkte weiter, und "Geraete verwalten" sagt, dass der
     // Relay sie nicht ausliefert ([_vergleicheMitRelay]).
-    final gemerkt = _listeVon(myId);
-    if (roh == null && gemerkt != null) {
-      roh = await _reicheListeNach(relay, gemerkt);
-    } else if (roh == null) {
+    if (roh == null && _listeVon(myId) == null) {
       final angelegt = await _legeListeAn(relay);
       if (angelegt == null) return _ohneListe();
       if (angelegt) return true;
       roh = await relay.holeGeraeteliste(myId);
       if (roh == null) return _ohneListe();
     }
-    final liste = _nimmListe(myId, roh);
-    if (liste == null) {
+    if (_nimmListe(myId, roh) == null) {
       // Kaputt oder zurueckgedreht — weder abmelden noch anmelden. Die
       // Verbindung scheitert und wird spaeter neu versucht.
       throw const RelayException('Geraeteliste nicht pruefbar');
     }
-    _vergleicheMitRelay(roh);
+    // HAT DER RELAY DATEN VERLOREN, bekommt er sie hier wieder (§13).
+    final danach = await _stelleListeWiederHer(relay, roh);
+    if (!identical(danach, roh)) _nimmListe(myId, danach);
+    final liste = _listeVon(myId)!;
+    _vergleicheMitRelay(danach);
     final gs = _eigenerSchluesselOderNull();
-    // DER RELAY STEHT NOCH BEI EINER AELTEREN FASSUNG, etwa ein Ersatz mit dem
-    // Stand von vorhin. Ein Geraet, das seither dazukam, liesse er nicht herein.
-    // Also bekommt er die gemerkte; er nimmt sie, wenn sie seine naechste ist.
-    if (_relayVerschweigt != null && roh != null) {
-      final danach = await _reicheListeNach(relay, liste);
-      if (danach != null) _vergleicheMitRelay(danach);
+    if (gs != null && liste.enthaelt(geraetId, gs) && _belegOhneMich(danach)) {
+      _haltAnNachVerlust();
+      return false;
     }
     if (gs != null && liste.enthaelt(geraetId, gs)) {
       _wirdMitglied(liste);
@@ -348,6 +368,7 @@ extension Geraeteverwaltung on RealMessengerCore {
       await _wirdAbgemeldet(liste);
       return false;
     }
+    _listeBeimServerAelter = false;
     if (_geraeteStand != ListenStand.wartetAufBestaetigung) {
       _setzeListenStand(ListenStand.beitrittNoetig);
       _abgleich.vorstellung = _stelleDichVor(liste);
@@ -359,27 +380,186 @@ extension Geraeteverwaltung on RealMessengerCore {
     return false;
   }
 
-  /// Der Relay kennt die gemerkte Liste [gemerkt] nicht (neue Datenbank, ein
-  /// anderer Relay): er bekommt sie wieder, Zeichen fuer Zeichen dieselbe —
-  /// auch eine spaetere als Fassung 1 (§8.3). Ein aelterer Relay nimmt nur
-  /// Fassung 1; dann gilt die gemerkte, und "Geraete verwalten" warnt.
-  /// Rueckgabe: was er danach ausliefert, oder null.
-  Future<Map<String, Object?>?> _reicheListeNach(
-      RelayClient relay, Geraeteliste gemerkt) async {
+  // ═══════════════════════════════════════════════ Der Relay hat Daten verloren
+  //
+  // docs/GERAETEABMELDUNG.md §13. DREI REGELN:
+  //   * Nur vorwaerts. Dieses Geraet geht nie hinter seine Fassung zurueck.
+  //   * Von selbst nur, wenn der Relay gar keine Liste hat oder dieses Geraet
+  //     in seiner steht. Sonst entscheidet der Nutzer ([setzeZurueck]).
+  //   * Von selbst kommt nie ein Geraet DAZU, es faellt hoechstens eines weg.
+
+  /// Bringt den Relay auf die Fassung, die dieses Geraet kennt, oder auf die
+  /// naechste. [roh]: was er eben auslieferte. Rueckgabe: was er danach
+  /// ausliefert — [roh] selbst, wenn nichts zu tun war oder er nichts nimmt.
+  Future<Map<String, Object?>?> _stelleListeWiederHer(
+      RelayClient relay, Map<String, Object?>? roh) async {
+    final eigene = _listeVon(myId);
     final gs = _eigenerSchluesselOderNull();
-    if (gs == null || !gemerkt.enthaelt(geraetId, gs)) return null;
-    // Von einem Geraet unterschrieben, das sich damit selbst abmeldete: ohne
-    // die Fassung davor kann der Relay sie nicht pruefen und nimmt sie nicht.
-    if (gemerkt.schluesselVon(gemerkt.unterzeichner) == null) return null;
+    if (eigene == null || gs == null || !eigene.enthaelt(geraetId, gs)) return roh;
+    final dort = _gelesen(roh);
+    if (roh != null && dort == null) return roh;
+
+    final List<GeraeteEintrag> bleiben;
+    if (dort == null) {
+      // GAR KEINE: die gemerkte, Zeichen fuer Zeichen (§8.3). Hat sich ihr
+      // Unterzeichner damit selbst abgemeldet, kann der Relay sie ohne die
+      // Fassung davor nicht pruefen; dann unterschreibt dieses die naechste.
+      if (!eigene.nenntAbgemeldete &&
+          eigene.schluesselVon(eigene.unterzeichner) != null) {
+        return await _reicheEin(relay, eigene)
+            ? relay.holeGeraeteliste(myId)
+            : roh;
+      }
+      bleiben = eigene.geraete;
+    } else if (dort.roh == eigene.roh) {
+      if (!eigene.nenntAbgemeldete) return roh;
+      bleiben = eigene.geraete;
+    } else if (dort.epoche > eigene.epoche) {
+      return roh; // Nicht angenommen, also auch kein Massstab.
+    } else {
+      final ichDort = dort.enthaelt(geraetId, gs);
+      if (dort.epoche < eigene.epoche && !eigene.nenntAbgemeldete) {
+        // EINE AELTERE. Unterschrieb die gemerkte ein Geraet, das dort steht,
+        // nimmt er sie. Sonst ist sie nur ein Beleg.
+        if (dort.darfAendern(eigene)) {
+          if (await _reicheEin(relay, eigene)) return relay.holeGeraeteliste(myId);
+        } else if (!ichDort) {
+          if (roh!.containsKey('beleg')) {
+            await _reicheEin(relay, eigene, zweck: zweckBeleg);
+          }
+          return roh;
+        }
+      }
+      if (!ichDort) return roh;
+      // GLEICHE NUMMER, ANDERER INHALT: was in beiden steht. Ein Geraet, das
+      // nur eine nennt, kann dort abgemeldet worden sein.
+      bleiben = dort.epoche < eigene.epoche
+          ? eigene.geraete
+          : [
+              for (final e in eigene.geraete)
+                if (dort.enthaelt(e.id, e.schluessel)) e,
+            ];
+    }
+
+    final jetzt = DateTime.now();
+    final zuletzt = _listeErneuert;
+    if (zuletzt != null && jetzt.difference(zuletzt) < _nachschickAbstand) {
+      return roh;
+    }
+    final neu = Geraeteliste.unterschreibe(
+      identitaet: _store!.identity,
+      geraeteschluessel: await _gibGeraeteschluessel(),
+      epoche: eigene.epoche + 1,
+      geraete: bleiben,
+      unterzeichner: geraetId,
+    );
+    if (!await _reicheEin(relay, neu)) {
+      // Ein anderes Geraet war schneller: dann gilt seine.
+      return dort == null ? relay.holeGeraeteliste(myId) : roh;
+    }
+    _listeErneuert = jetzt;
+    _uebernimmEigeneListe(neu);
+    unawaited(_verbreiteListe(neu, alt: eigene));
+    return relay.holeGeraeteliste(myId);
+  }
+
+  /// Rueckgabe: ob der Relay sie genommen hat.
+  Future<bool> _reicheEin(RelayClient relay, Geraeteliste l, {String? zweck}) async {
     try {
-      await relay.setzeGeraeteliste(gemerkt);
+      await relay.setzeGeraeteliste(l, zweck: zweck);
     } on RelayException {
       // Kennt er keine Listen, nimmt er sie nicht oder war jemand schneller:
       // die gemerkte gilt.
+      return false;
+    }
+    if (l.adresse == myId) _meldeSchluesselNeuAn();
+    return true;
+  }
+
+  /// Was der Relay auslieferte, fuer sich geprueft — ohne es zu uebernehmen.
+  Geraeteliste? _gelesen(Object? roh, {String? adresse}) {
+    if (roh == null) return null;
+    try {
+      return Geraeteliste.pruefe(roh, adresse: adresse ?? myId);
+    } on GeraetelisteUngueltig {
       return null;
     }
-    _meldeSchluesselNeuAn();
-    return relay.holeGeraeteliste(myId);
+  }
+
+  Geraeteliste? _belegIn(Map<String, Object?>? roh, {String? adresse}) =>
+      _gelesen(roh?['beleg'], adresse: adresse);
+
+  /// Hat der Relay einen Beleg fuer eine neuere eigene Liste, die dieses
+  /// Geraet NICHT nennt? Dann ist es nicht bestaetigt, auch wenn es in der
+  /// Liste des Relays steht.
+  ///
+  /// NENNT ER ES, AENDERT ER NICHTS: wie es zu ihm kam, hat der Relay nicht
+  /// geprueft. Aus einem Beleg wird nie ein Geraet uebernommen.
+  bool _belegOhneMich(Map<String, Object?>? roh) {
+    final beleg = _belegIn(roh);
+    final gs = _eigenerSchluesselOderNull();
+    return beleg != null &&
+        gs != null &&
+        beleg.epoche > (_listeVon(myId)?.epoche ?? 0) &&
+        !beleg.enthaelt(geraetId, gs);
+  }
+
+  /// Nichts geht verloren und nichts mehr hinaus, bis der Nutzer entschieden
+  /// hat, welches Geraet bleibt.
+  void _haltAnNachVerlust() {
+    beendeHinzufuegen();
+    _listeBeimServerAelter = true;
+    _abgewiesen = true;
+    _setzeListenStand(ListenStand.beitrittNoetig);
+  }
+
+  /// Reicht die bekannte Liste einer Gegenstelle ein, weil der Relay eine
+  /// aeltere auslieferte. Best effort, hoechstens alle [_nachschickAbstand].
+  Future<void> _reicheBelegEin(String adresse) async {
+    final relay = _relay;
+    final jetzt = DateTime.now();
+    final zuletzt = _belegGereicht[adresse];
+    if (relay == null ||
+        (zuletzt != null && jetzt.difference(zuletzt) < _nachschickAbstand)) {
+      return;
+    }
+    _belegGereicht[adresse] = jetzt;
+    try {
+      final roh = await relay.holeGeraeteliste(adresse);
+      final dort = _gelesen(roh, adresse: adresse);
+      final bekannt = _listeVon(adresse);
+      // Ohne das Feld kennt der Relay keine Belege.
+      if (dort == null || bekannt == null || !roh!.containsKey('beleg')) return;
+      final da = max(dort.epoche, _belegIn(roh, adresse: adresse)?.epoche ?? 0);
+      if (bekannt.epoche > da) {
+        await relay.setzeGeraeteliste(bekannt, zweck: zweckBeleg);
+      }
+    } catch (_) {
+      // Eine Hilfe fuer die andere Seite; hier gilt die bekannte weiter.
+    }
+  }
+
+  /// Eine Erstnachricht kam mit einem Geraeteschluessel, der nicht zur
+  /// bekannten Liste von [von] passt: gibt es eine neuere?
+  Future<bool> _listeWurdeNeuer(String von, int geraet) async {
+    final relay = _relay;
+    final bekannt = _listeVon(von);
+    if (relay == null || bekannt == null) return false;
+    if (von != myId && _chats?.kontakt(von) == null) return false;
+    final jetzt = DateTime.now();
+    final zuletzt = _fremdGefragt[von];
+    if (zuletzt != null && jetzt.difference(zuletzt) < const Duration(seconds: 10)) {
+      return false;
+    }
+    _fremdGefragt[von] = jetzt;
+    return _amNetzFuer(von, geraet, () async {
+      try {
+        final neu = _nimmListe(von, await relay.holeGeraeteliste(von));
+        return neu != null && neu.epoche > bekannt.epoche;
+      } catch (_) {
+        return false;
+      }
+    });
   }
 
   /// Beim naechsten Verbinden (oder gleich, wenn es gerade laeuft) die
@@ -455,10 +635,20 @@ extension Geraeteverwaltung on RealMessengerCore {
     if (relay == null || _store == null) return;
     try {
       final roh = await relay.holeGeraeteliste(myId);
-      final liste = _nimmListe(myId, roh);
-      if (liste == null) return;
-      _vergleicheMitRelay(roh);
+      final vorher = _nimmListe(myId, roh);
+      if (vorher == null) return;
+      // Nennt die neue Fassung ein abgemeldetes Geraet, kommt gleich die
+      // naechste ohne es (§13).
+      if (vorher.nenntAbgemeldete) await _stelleListeWiederHer(relay, roh);
+      final liste = _listeVon(myId) ?? vorher;
+      if (identical(liste, vorher)) _vergleicheMitRelay(roh);
       final gs = _eigenerSchluesselOderNull();
+      if (_geraeteStand == ListenStand.mitglied && _belegOhneMich(roh)) {
+        _haltAnNachVerlust();
+        await _raeumeVerbindungAb();
+        _setzeVerbindung(ConnectionState.error);
+        return;
+      }
       if (gs != null && liste.enthaelt(geraetId, gs)) {
         _meldeGeraete();
         unawaited(_frischeEigeneGeraeteAuf());
@@ -510,6 +700,7 @@ extension Geraeteverwaltung on RealMessengerCore {
     _vergissKontaktwissen();
     _vergissFruehere();
     _trenneNebenher();
+    _eigener = null;
 
     db.transaction((raw) {
       raw.execute('DELETE FROM sessions');
@@ -663,7 +854,7 @@ extension Geraeteverwaltung on RealMessengerCore {
   /// und es wird nachgesehen, ob der Relay sie auch ausliefert (§12.4).
   Future<Geraeteliste> _veroeffentliche(
       List<GeraeteEintrag> Function(Geraeteliste alt) aendere,
-      {bool verteilungAbwarten = false}) async {
+      {bool verteilungAbwarten = false, String? zweck}) async {
     final store = _store;
     if (store == null) throw const NotInitializedException();
     final relay = _relay ?? _httpRelay();
@@ -679,11 +870,15 @@ extension Geraeteverwaltung on RealMessengerCore {
         unterzeichner: geraetId,
       );
       try {
-        await relay.setzeGeraeteliste(neu);
+        await relay.setzeGeraeteliste(neu, zweck: zweck);
       } on RelayException catch (e) {
         if (e.statusCode == 409 && versuch == 0) continue;
         rethrow;
       }
+      // DER RELAY HAT SIE, UND HIER IST INZWISCHEN ZU: gesperrt, oder dieses Geraet hat seine
+      // eigene Abmeldung schon von nebenan erfahren. Dann ist hier nichts mehr zu merken. Ein
+      // Fehler hiesse fuer den Nutzer, es haette nicht geklappt.
+      if (!identical(_store, store)) return neu;
       _uebernimmEigeneListe(neu);
       if (roh == null) _meldeSchluesselNeuAn();
       if (neu.kennungen.contains(geraetId)) _wirdMitglied(neu);
@@ -708,6 +903,9 @@ extension Geraeteverwaltung on RealMessengerCore {
   /// gesehene Epoche: sonst koennte ein Relay eine alte Fassung wieder
   /// einspielen und ein abgemeldetes Geraet zurueckholen.
   ///
+  /// ZUM GELTEN GEHOERT AUCH, wen sie nicht mehr nennen darf: ein Schluessel,
+  /// der einmal aus der Liste fiel, gilt nie wieder ([_abgemeldete], §13).
+  ///
   /// Bei einer neueren Fassung gehen die Sitzungen zu Geraeten, die fehlen
   /// oder einen anderen Schluessel haben (dieselbe Kennung, anderes Geraet).
   ///
@@ -720,7 +918,7 @@ extension Geraeteverwaltung on RealMessengerCore {
       {bool inDerSperre = false, bool direkt = false}) {
     final vorige = _listeVon(adresse);
     if (roh == null) return vorige;
-    final Geraeteliste neu;
+    Geraeteliste neu;
     try {
       neu = Geraeteliste.pruefe(roh, adresse: adresse, vorige: vorige);
     } on GeraetelisteUngueltig {
@@ -733,6 +931,11 @@ extension Geraeteverwaltung on RealMessengerCore {
       if (neu.epoche == vorige.epoche && neu.roh != vorige.roh) {
         _merkeWiderspruch(adresse, neu.epoche);
       }
+      // EINE AELTERE VOM RELAY: er hat Daten verloren. Fuer die eigene Adresse
+      // kuemmert sich das Verbinden darum.
+      if (neu.epoche < vorige.epoche && !direkt && adresse != myId) {
+        unawaited(_reicheBelegEin(adresse));
+      }
       return vorige;
     }
     if (direkt && epocheZuWeit(neu.epoche, vorige?.epoche)) {
@@ -740,7 +943,7 @@ extension Geraeteverwaltung on RealMessengerCore {
       _frageNachListe(adresse);
       return vorige;
     }
-    _speichereListe(adresse, neu);
+    neu = _speichereListe(adresse, neu);
     // WAS ANGEKUENDIGT WAR, IST DA (§12.3) — oder eine andere Fassung
     // derselben Epoche. Dann bleibt die Liste veraltet, und es gibt zwei.
     final ank = _ankuendigungVon(adresse);
@@ -827,12 +1030,35 @@ extension Geraeteverwaltung on RealMessengerCore {
       'ON CONFLICT(key) DO UPDATE SET value = excluded.value',
       [key, wert]));
 
-  void _speichereListe(String adresse, Geraeteliste l) {
-    _listen[adresse] = l;
-    _db?.transaction((raw) => raw.execute(
-        'INSERT INTO meta (key, value) VALUES (?,?) '
-        'ON CONFLICT(key) DO UPDATE SET value = excluded.value',
-        ['geraeteliste:$adresse', jsonEncode(l.alsJson())]));
+  /// Rueckgabe: die Fassung, wie sie gilt ([Geraeteliste.ohne]).
+  Geraeteliste _speichereListe(String adresse, Geraeteliste l) {
+    final jetztDa = {for (final e in l.eingetragen) base64.encode(e.schluessel)};
+    final weg = {
+      for (final e in _listeVon(adresse)?.geraete ?? const <GeraeteEintrag>[])
+        if (!jetztDa.contains(base64.encode(e.schluessel)))
+          base64.encode(e.schluessel),
+    };
+    final alle = {..._abgemeldete(adresse), ...weg}.toList();
+    if (weg.isNotEmpty) {
+      _setzeMeta('geraeteliste_abgemeldet:$adresse',
+          jsonEncode(alle.sublist(max(0, alle.length - _abgemeldeteHoechstens))));
+    }
+    final gilt = l.ohne(alle.toSet());
+    _listen[adresse] = gilt;
+    _setzeMeta('geraeteliste:$adresse', jsonEncode(l.alsJson()));
+    return gilt;
+  }
+
+  /// Die Schluessel (base64) der Geraete, die aus der Liste von [adresse]
+  /// gefallen sind, die aeltesten zuerst.
+  List<String> _abgemeldete(String adresse) {
+    final roh = _db?.meta('geraeteliste_abgemeldet:$adresse');
+    if (roh == null) return const [];
+    try {
+      return (jsonDecode(roh) as List).cast<String>().toList();
+    } catch (_) {
+      return const [];
+    }
   }
 
   /// Die gemerkte, gepruefte Fassung fuer [adresse] — oder null.
@@ -844,7 +1070,8 @@ extension Geraeteverwaltung on RealMessengerCore {
     final roh = db.meta('geraeteliste:$adresse');
     if (roh != null) {
       try {
-        l = Geraeteliste.pruefe(jsonDecode(roh), adresse: adresse);
+        l = Geraeteliste.pruefe(jsonDecode(roh), adresse: adresse)
+            .ohne(_abgemeldete(adresse).toSet());
       } catch (_) {
         l = null;
       }
@@ -930,6 +1157,9 @@ extension Geraeteverwaltung on RealMessengerCore {
     _relayKenntNicht.clear();
     _relayVerschweigt = null;
     _listeBeimServerAelter = false;
+    _listeErneuert = null;
+    _belegGereicht.clear();
+    _fremdGefragt.clear();
     _verglichenBis = null;
   }
 
@@ -1050,6 +1280,10 @@ extension Geraeteverwaltung on RealMessengerCore {
           _merkeWiderspruch(von, le);
           _merkeAnkuendigung(von, le, lh, vonGeraet);
         }
+      } else if (bekannt != null && le < bekannt.epoche) {
+        // ER KENNT WENIGER ALS WIR: steht der Relay auch zurueck, bekommt er
+        // den Beleg ([_nimmListe]), und dieses Geraet holt sie sich dort.
+        if (von != myId) _frageNachListe(von);
       } else if (bekannt == null || le > bekannt.epoche) {
         _merkeAnkuendigung(von, le, lh, vonGeraet);
         // EIN FREMDER (erste Kontaktanfrage) kostet keine Anfrage — wie in

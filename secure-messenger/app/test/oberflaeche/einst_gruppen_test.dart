@@ -1,9 +1,9 @@
 // einst_gruppen_test.dart — die gruppierten Einstellungen: Uebersicht, Gruppen, Suche, und die
-// Menues mit Zeichen (Henrik, 25.12.2026: "dass du die Einstellungen gruppierst, dass man die
-// einfacher findet").
+// Menues mit Zeichen.
 
 import 'dart:math' as math;
 
+import 'package:bitdm/texte/hilfe_suche.dart';
 import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/glas.dart';
@@ -15,13 +15,17 @@ import 'package:bitdm/oberflaeche/glas_guete.dart';
 import 'package:bitdm/oberflaeche/glas_schrift.dart';
 import 'package:bitdm/oberflaeche/home.dart';
 import 'package:bitdm/texte/n_einst.dart';
+import 'package:bitdm/themen.dart' show EntschluesselnderText;
 import 'package:flutter/foundation.dart' show debugDefaultTargetPlatformOverride;
+import 'package:bitdm/oberflaeche/m3_teile.dart' show M3Zeile;
+import 'package:bitdm/oberflaeche/retro_teile.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/einst.dart';
 import '../support/woerter_probe_hilfe.dart';
+import '../support/zeichen_finder.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -50,15 +54,11 @@ void main() {
     await tester.runAsync(() async => st.boot());
     await tester.pumpWidget(BitApp(state: st));
     await warte(tester);
-    await tester.tap(find.text('CREATE IDENTITY'));
+    await tester.tap(find.text('GET STARTED'));
     await tester.pump(const Duration(milliseconds: 600));
     await tester.runAsync(() async => Future<void>.delayed(const Duration(milliseconds: 10)));
     await tester.pump(const Duration(milliseconds: 600));
-    await woerterNotiert(tester);
-    await warte(tester);
-    await tester.tap(find.text('SKIP FOR NOW'));
-    await warte(tester);
-    await tester.tap(find.byKey(const ValueKey('ohne-schutz-weiter')));
+    await bisInDieChats(tester);
     await warte(tester);
     await tester.tap(find.text('SETTINGS'));
     await warte(tester);
@@ -114,6 +114,37 @@ void main() {
     expect(rolle.position.maxScrollExtent, lessThan(890), reason: 'vorher waren es acht');
   });
 
+  for (final ruhig in [false, true]) {
+    testWidgets('FUENFMAL AUF DIE VERSION: sie entschluesselt sich neu${ruhig ? ', nicht bei wenig Bewegung' : ''}',
+        (tester) async {
+      if (ruhig) {
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            const FakeAccessibilityFeatures(disableAnimations: true);
+        addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      }
+      await start(tester);
+      await oeffneGruppe(tester, 'ueber');
+      final zeile = find.textContaining('BitDM · ');
+      final vorher = tester.getSize(zeile);
+      for (var i = 0; i < 4; i++) {
+        await tester.tap(zeile);
+      }
+      await tester.pump();
+      expect(find.byType(EntschluesselnderText), findsNothing, reason: 'viermal ist Zufall');
+      await tester.tap(zeile);
+      await tester.pump();
+      expect(find.byType(EntschluesselnderText), ruhig ? findsNothing : findsOneWidget);
+      if (!ruhig) {
+        expect(tester.getSize(find.byType(EntschluesselnderText)), vorher, reason: 'nichts springt');
+      }
+      // Der Effekt laeuft nach der Uhr und nicht nach dem Test.
+      await tester.runAsync(() async => Future<void>.delayed(const Duration(milliseconds: 1400)));
+      await tester.pump();
+      await tester.pump();
+      expect(zeile, findsOneWidget);
+    });
+  }
+
   testWidgets('JEDE GRUPPE GEHT AUF, UND ZURUECK STEHT DIE UEBERSICHT, WO SIE WAR', (tester) async {
     await start(tester, groesse: const Size(411, 640));
     for (final MapEntry(key: g, value: titel) in einstGruppen.entries) {
@@ -144,7 +175,7 @@ void main() {
 
   testWidgets('DIE UEBERSICHT SAGT, WAS GERADE GILT', (tester) async {
     await start(tester);
-    expect(find.text('Off. Anyone holding this device can read along.'), findsOneWidget);
+    expect(find.text(textFuer('en', 'n_einst.sperreAus')), findsOneWidget);
     expect(find.textContaining('read receipts on'), findsOneWidget);
     await st.setzeEinstellungen(st.einstellungen.copyWith(readReceipts: false, tor: true));
     await warte(tester);
@@ -220,6 +251,22 @@ void main() {
       expect(find.byKey(const ValueKey('einst-konto')), findsOneWidget);
     });
 
+    testWidgets('DREI WOERTER BEKOMMEN EINE ANTWORT, aber nur, wo sonst nichts stuende', (tester) async {
+      await start(tester);
+      for (final (wort, antwort) in [('soup', 'Mara is waiting'), ('42', 'The answer'), ('Meow', 'Encrypted')]) {
+        await suche(tester, wort);
+        expect(
+            find.descendant(
+                of: find.byKey(const ValueKey('einst-nichts')), matching: find.textContaining(antwort)),
+            findsOneWidget,
+            reason: wort);
+      }
+      await suche(tester, 'soups');
+      expect(find.textContaining('Mara'), findsNothing);
+      await suche(tester, 'lock');
+      expect(find.byKey(const ValueKey('einst-nichts')), findsNothing);
+    });
+
     test('Umlaute gehen getippt und ausgeschrieben, Satzzeichen zaehlen nicht', () {
       expect(einstSuchform('Löschen'), einstSuchform('loeschen'));
       expect(einstSuchform('Schriftgröße'), 'schriftgroesse');
@@ -285,7 +332,8 @@ void main() {
         for (final g in ['chats', 'notfall', 'aussehen']) {
           await oeffneGruppe(tester, g);
           expect(oben(find.descendant(
-                  of: find.byKey(ValueKey('einst-seite-$g')),
+                  // In "Retro" steht der Titel in der Leiste des Fensters.
+                  of: inRetro ? find.byType(RetroTitelleiste) : find.byKey(ValueKey('einst-seite-$g')),
                   matching: find.text(textFuer('en', einstGruppen[g]!).toUpperCase()))),
               lessThan(80),
               reason: g);
@@ -402,7 +450,7 @@ void main() {
     await oeffneGruppe(tester, 'notfall');
     double breite(String text) {
       // Die Karte: das groesste Kaestchen um den Text, das noch in der Seite liegt.
-      final karte = find.ancestor(of: find.text(text), matching: find.byType(Container));
+      final karte = find.ancestor(of: find.text(text), matching: inMaterial ? find.byType(M3Zeile) : find.byType(Container));
       return karte.evaluate().map((e) => e.size!.width).where((b) => b < 400).reduce(math.max);
     }
 
@@ -425,7 +473,7 @@ void main() {
       expect(find.byKey(const ValueKey('einst-konto')), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('einst-konto')));
       await warte(tester);
-      expect(tester.getTopLeft(find.byKey(const ValueKey('einst-seite-konto'))).dy, lessThan(10));
+      expect(tester.getTopLeft(find.byKey(const ValueKey('einst-seite-konto'))).dy, lessThan(inMaterial || inRetro ? 65 : 10));
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }

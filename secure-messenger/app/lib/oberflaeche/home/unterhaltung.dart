@@ -5,6 +5,27 @@
 part of '../home.dart';
 
 extension _Unterhaltung on _HomeState {
+  /// Eine Zeile aus Stuecken mit " · " dazwischen. PASST SIE NICHT, faellt das letzte Stueck ganz
+  /// weg: neben dem Haken "geprueft" stand am Telefon sonst "VERSCHLUESSELT · …".
+  Widget _soVielPasst(Key key, String zeile, TextStyle stil) => LayoutBuilder(key: key, builder: (ctx, platz) {
+        var teile = zeile.split(' · ');
+        final maler = TextPainter(
+            textDirection: Directionality.of(ctx), textScaler: MediaQuery.textScalerOf(ctx), maxLines: 1);
+        bool passt() {
+          maler
+            ..text = TextSpan(text: teile.join(' · '), style: DefaultTextStyle.of(ctx).style.merge(stil))
+            ..layout();
+          return maler.width <= platz.maxWidth;
+        }
+
+        while (teile.length > 1 && !passt()) {
+          teile = teile.sublist(0, teile.length - 1);
+        }
+        maler.dispose();
+        return Text(teile.join(' · '),
+            maxLines: 1, overflow: TextOverflow.ellipsis, semanticsLabel: zeile, style: stil);
+      });
+
   /// Tauscht beim Wechsel der Unterhaltung den Entwurf aus.
   ///
   /// EIN FELD FUER ALLE CHATS. Bis 20.12.2026 blieb der halbe Satz beim
@@ -327,7 +348,7 @@ extension _Unterhaltung on _HomeState {
     ].join(' · ');
     // QUER MIT TASTATUR UND GROSSER SCHRIFT ist nur fuer eine Zeile Platz: zwei waeren beide
     // halb zu sehen.
-    final knapp = _apple == null
+    final knapp = _apple == null || _m3 != null
         ? _wenigHoehe
         : _handEng && MediaQuery.textScalerOf(context).scale(10) > 11;
     return Container(
@@ -549,6 +570,7 @@ extension _Unterhaltung on _HomeState {
                   Semantics(
                     button: true,
                     selected: k == jetzt,
+                    value: _gewaehltAmMac(k == jetzt),
                     child: InkWell(
                       key: ValueKey('frist-$k'),
                       onTap: () async {
@@ -638,6 +660,7 @@ extension _Unterhaltung on _HomeState {
         // Nachrichten warten im Nachversand. Ohne diesen Kasten standen sie
         // stumm auf "wird gesendet", und niemand erfuhr, warum.
         if (Gruppe.istGruppenId(cid)) wartendeHinweis(cid),
+        ..._nichtAmServerHinweis(cid),
         if (st.brauchtNeuereApp(cid))
           Padding(
             key: const ValueKey('hinweis-neuere-app'),
@@ -794,9 +817,11 @@ extension _Unterhaltung on _HomeState {
   }
 
   // ---- CHAT ----
-  /// In "Liquid Glass" baut ihn apple_chat.dart.
+  /// In "Liquid Glass" baut ihn apple_chat.dart, in "Material" m3_chat.dart.
   Widget chatScreen() {
     emojiImBrowserLaden();
+    if (_m3 != null) return _m3ChatScreen();
+    if (_retro != null) return _retroChatScreen();
     final cid = chat ?? c1;
     // Im Querformat mit offener Tastatur EINE Zeile statt drei, sonst fuellen
     // Kopf und Eingabezeile alles (Nachttest t12-9).
@@ -861,7 +886,7 @@ extension _Unterhaltung on _HomeState {
                     // Telefon stand hier sonst "VERSCHLUE / SSELT".
                     // In einer Gruppe steht zuerst, wie viele mitlesen. Bei
                     // den Notizen gibt es keine Details zum Antippen.
-                    if (!niedrig) Text(st.tipptGerade(cid)
+                    if (!niedrig) _soVielPasst(const ValueKey('kopf-unterzeile'), st.tipptGerade(cid)
                             ? gross(t('typing'))
                             : gross([
                                 // Bei einer Gruppe ohne "verschluesselt": mit
@@ -873,8 +898,7 @@ extension _Unterhaltung on _HomeState {
                                 ] else
                                   t(st.istNotizen(cid) ? 'n_zeit.notizKopf' : 'encDetails'),
                               ].join(' · ')),
-                        maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: mono(size: 10, color: st.tipptGerade(cid) ? p.accLight : p.dim, spacing: 1)),
+                        mono(size: 10, color: st.tipptGerade(cid) ? p.accLight : p.dim, spacing: 1)),
                   ]),
                 ),
               ]),
@@ -978,12 +1002,12 @@ extension _Unterhaltung on _HomeState {
                   color: p.surf2,
                   borderRadius: BorderRadius.circular(Masse.eingabeRund),
                   border: Border.all(color: ueber || fokus ? p.accHover : p.line)),
-              child: Text('+',
+              child: _imKreis(Text('+',
                   style: TextStyle(
                       color: p.muted,
                       fontSize: 22,
                       fontWeight: FontWeight.w300,
-                      height: 1)),
+                      height: 1))),
             )),
           ))),
           const SizedBox(width: Masse.nah),

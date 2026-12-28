@@ -25,7 +25,7 @@ void main() {
         await tester.runAsync(st.boot);
         await tester.pumpWidget(BitApp(state: st));
         await tester.pump(const Duration(milliseconds: 400));
-        final wort = find.text('CREATE IDENTITY');
+        final wort = find.text('GET STARTED');
         final vorher = tester.getSize(wort).height;
         tester.platformDispatcher.textScaleFactorTestValue = 1.8;
         await tester.pump();

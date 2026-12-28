@@ -194,9 +194,35 @@ extension _Sperre on _HomeState {
         key: const ValueKey('sperre-erklaerung'),
         style: mono(size: 12.5, weight: FontWeight.w300, color: p.muted, height: 1.6));
 
+    if (_m3 != null) {
+      return _m3Gesperrt(bio: bio, pin: pin, pw: pw, stick: stick, hinweise: [
+        ..._einladungWartet('einladungslink_app.wartetSperre'),
+        if (_teilen.wartend != null) ...[
+          KeyedSubtree(
+            key: const ValueKey('teilen-erst-entsperren'),
+            child: _hinweisKasten(t('teilen_nach_bitdm.erstEntsperren'), warnend: false),
+          ),
+          const SizedBox(height: 14),
+        ],
+      ]);
+    }
+    if (_retro != null) {
+      return _retroGesperrt(bio: bio, pin: pin, pw: pw, stick: stick, hinweise: [
+        ..._einladungWartet('einladungslink_app.wartetSperre'),
+        if (_einladungen.wartend != null) const SizedBox(height: 14),
+        if (_teilen.wartend != null) ...[
+          KeyedSubtree(
+            key: const ValueKey('teilen-erst-entsperren'),
+            child: _hinweisKasten(t('teilen_nach_bitdm.erstEntsperren'), warnend: false),
+          ),
+          const SizedBox(height: 14),
+        ],
+      ]);
+    }
     if (_apple != null && appleHand) {
       return _handSperre(bio: bio, pin: pin, pw: pw, stick: stick, hinweise: [
         ..._einladungWartet('einladungslink_app.wartetSperre'),
+        if (_einladungen.wartend != null) const SizedBox(height: 14),
         if (_teilen.wartend != null) ...[
           KeyedSubtree(
             key: const ValueKey('teilen-erst-entsperren'),
@@ -213,6 +239,7 @@ extension _Sperre on _HomeState {
           text: [t('lockedSub'), t('n_sperre.empfangGesperrt')],
           kinder: [
             ..._einladungWartet('einladungslink_app.wartetSperre'),
+            if (_einladungen.wartend != null) const SizedBox(height: 14),
             if (_teilen.wartend != null) ...[
               KeyedSubtree(
                 key: const ValueKey('teilen-erst-entsperren'),
@@ -354,7 +381,7 @@ extension _Sperre on _HomeState {
             beiAenderung: () {
               if (lockFehler != null) setState(() => lockFehler = null);
             }),
-        if (!_sperreKnapp) ...[
+        if (!_sperreKnapp && t('pwUnlockHint').isNotEmpty) ...[
           const SizedBox(height: 6),
           Text(t('pwUnlockHint'), style: mono(size: 11, color: p.dim, height: 1.5)),
         ],
@@ -485,9 +512,10 @@ extension _Sperre on _HomeState {
       if (fehler == null) _sperrHilfe = false;
       restoreFehler = fehler == null ? null : t(fehler);
     });
+    if (_eigeneForm) fehler == null ? AppleHaptik.erfolg() : AppleHaptik.fehler();
     if (fehler == null && !st.gesperrt) {
       // LAEUFT EINE FERNLOESCHUNG, zaehlt nur ihr Balken, siehe
-      // [_erinnereAnWoerter]. Die Sperre laesst sich danach einrichten.
+      // [_planeWoerterFrage]. Die Sperre laesst sich danach einrichten.
       if (st.fernloeschung.faellig != null) return st.verwirfNachweis();
       await _bieteNeueSperre(t(st.faktoren.isEmpty
           ? 'n_sperre.neuNachSchaden'
@@ -614,10 +642,10 @@ extension _Sperre on _HomeState {
   }
 
   /// Null: der Titel, den das Thema seinen Dialogen gibt, fett wie bei Apple.
-  TextStyle? get _dialogTitel => _apple != null ? null : doto(size: 17, color: p.ink);
+  TextStyle? get _dialogTitel => _eigeneForm ? null : doto(size: 17, color: p.ink);
 
   Future<void> _entsperreMitBiometrie() =>
-      _versucheEntsperren(st.entsperreMitBiometrie);
+      _versucheEntsperren(st.entsperreMitBiometrie, systemFragt: true);
 
   /// iPhone: BEIM OEFFNEN FRAGT FACE ID EINMAL VON SELBST, wie bei jeder App damit. Nach
   /// "Abbrechen" oder einem fremden Gesicht nur noch auf Tipp, und dann ohne Meldung: den
@@ -634,11 +662,11 @@ extension _Sperre on _HomeState {
         st.ungueltigeFaktoren.contains(UnlockFactorKind.biometric)) {
       return;
     }
-    unawaited(_versucheEntsperren(st.entsperreMitBiometrie, leise: true));
+    unawaited(_versucheEntsperren(st.entsperreMitBiometrie, leise: true, systemFragt: true));
   }
 
   Future<void> _entsperreMitGeraetePin() =>
-      _versucheEntsperren(st.entsperreMitGeraetePin);
+      _versucheEntsperren(st.entsperreMitGeraetePin, systemFragt: true);
 
   /// Fragt das App-Passwort ab und versucht damit zu oeffnen.
   Future<void> _fragePasswort() async {
@@ -654,13 +682,30 @@ extension _Sperre on _HomeState {
     await _versucheEntsperren(() => st.entsperreMitPasswort(eingabe));
   }
 
-  Future<void> _versucheEntsperren(Future<bool> Function() tun, {bool leise = false}) async {
+  /// Was man beim Entsperren fuehlt.
+  ///
+  /// ES HAENGT NUR AN DEM, WAS AUF DEM SCHIRM STEHT ([lockFehler]) und nie daran, WAS geschah:
+  /// nach dem PANIK-WORT, einer stillen Loeschung und einer Fernloeschung tippt das Geraet
+  /// genau wie nach dem richtigen Passwort. Anders waere es ein Hinweis fuer den, der es dabei
+  /// in der Hand haelt (test/oberflaeche/apple_haptik_test.dart).
+  ///
+  /// [imThema] VOR DEM VERSUCH FRAGEN: mit dem Panik-Wort ist auch das gewaehlte Thema geloescht,
+  /// und danach bliebe das Geraet stumm.
+  void _fuehleEntsperrt({required bool imThema}) {
+    if (!imThema) return;
+    lockFehler == null ? AppleHaptik.erfolg() : AppleHaptik.fehler();
+  }
+
+  /// [systemFragt]: Finger, Gesicht oder die PIN des Geraets. Dort tippt das System selbst.
+  Future<void> _versucheEntsperren(Future<bool> Function() tun,
+      {bool leise = false, bool systemFragt = false}) async {
     if (_oeffnetGerade) return;
+    final imThema = _eigeneForm;
     setState(() {
       lockFehler = null;
       _oeffnetGerade = true;
     });
-    var offen = false;
+    var offen = false, abgebrochen = false;
     try {
       final ok = await tun();
       offen = ok;
@@ -673,6 +718,7 @@ extension _Sperre on _HomeState {
       }
     } on EntsperrenAbgebrochen {
       // Er weiss, was er getan hat.
+      abgebrochen = true;
     } on UnlockFailedException {
       // ABSICHTLICH OHNE GRUND: falsches Passwort, abgebrochene Anmeldung und
       // beschaedigtes Fach sollen von aussen gleich aussehen. Ein Fehler, der
@@ -685,6 +731,7 @@ extension _Sperre on _HomeState {
       _oeffnetGerade = false;
       if (mounted) setState(() {});
     }
+    if (!systemFragt && !abgebrochen) _fuehleEntsperrt(imThema: imThema);
     if (offen) await _nachEntsperren();
   }
 
@@ -775,6 +822,16 @@ extension _Sperre on _HomeState {
       wahl = gewaehlt;
     }
     if (wahl == 'n_sperre.nachweisWoerter') return _bestaetigeMitWoertern(sag);
+    // FALSCH SPUERT MAN, richtig nicht: danach geht es gleich weiter. Nach dem Panik-Wort also
+    // auch nichts, wie nach dem richtigen.
+    void falsch() {
+      if (_eigeneForm && const {UnlockFactorKind.passphrase, UnlockFactorKind.hardwareKey}
+          .contains(zeilenArt[wahl])) {
+        AppleHaptik.fehler();
+      }
+      sag(t('unlockFailed'));
+    }
+
     try {
       final bool? ok;
       switch (zeilenArt[wahl]!) {
@@ -802,7 +859,7 @@ extension _Sperre on _HomeState {
       }
       // NACH DEM PANIK-WORT KEIN WORT: "Entsperren fehlgeschlagen" ueber einer
       // frisch aussehenden App verriete, dass gerade etwas geschah.
-      if (ok != true && st.hatIdentitaet) sag(t('unlockFailed'));
+      if (ok != true && st.hatIdentitaet) falsch();
       return ok == true;
     } on EntsperrenAbgebrochen {
       return false;
@@ -810,7 +867,7 @@ extension _Sperre on _HomeState {
       if (!e.abgebrochen) sag(t(e.grund));
       return false;
     } on UnlockFailedException {
-      sag(t('unlockFailed'));
+      falsch();
       return false;
     } catch (e) {
       sag(_stickMeldung(e));
@@ -883,14 +940,17 @@ extension _Sperre on _HomeState {
 
   /// Entsperrt mit dem Stick, und fragt nach der PIN, wenn er eine verlangt.
   Future<void> _entsperreMitStick() async {
+    final imThema = _eigeneForm;
     setState(() => lockFehler = null);
     try {
       final ok = await _mitStickPin(
           (pin) => st.entsperreMitStick(weg: stickWeg, pin: pin));
       if (ok == false && mounted) setState(() => lockFehler = t('unlockFailed'));
+      if (ok != null) _fuehleEntsperrt(imThema: imThema);
       if (ok == true) await _nachEntsperren();
     } catch (e) {
       if (mounted) setState(() => lockFehler = _stickMeldung(e));
+      _fuehleEntsperrt(imThema: imThema);
     } finally {
       stickPinCtl.clear();
     }

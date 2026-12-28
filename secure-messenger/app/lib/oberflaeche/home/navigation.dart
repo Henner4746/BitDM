@@ -12,7 +12,7 @@ part of '../home.dart';
 const List<String> reiter = ['chats', 'id', 'set'];
 
 /// Diese drei gehoeren zu den Einstellungen und kehren dorthin zurueck, wo man war.
-const _unterEinst = {'hilfe', 'test', 'nahHilfe'};
+const _unterEinst = {'hilfe', 'test'};
 
 /// Wie tief ein Bildschirm liegt: die Reiter oben, alles andere darunter.
 int _tiefe(String s) => switch (s) {
@@ -79,22 +79,86 @@ class _AuftrittState extends State<_Auftritt> with SingleTickerProviderStateMixi
       );
 }
 
+/// Am iPhone: vom linken Rand nach rechts wischen heisst zurueck.
+///
+/// ANDROID HAT DAFUER SEINE EIGENE GESTE (PopScope in home.dart), iOS nicht: dort bringt sie
+/// der Navigator mit, und den benutzt BitDM zwischen seinen Seiten nicht. Bis 27.12.2026 ging
+/// es deshalb nur in "Liquid Glass" ([_HandStapel]); in den anderen Themen kam man aus einem
+/// Chat nur mit dem kleinen ‹ heraus.
+class _Randwisch extends StatefulWidget {
+  const _Randwisch({super.key, required this.zurueck});
+
+  final VoidCallback zurueck;
+
+  @override
+  State<_Randwisch> createState() => _RandwischState();
+}
+
+class _RandwischState extends State<_Randwisch> {
+  /// So weit muss der Finger gehen, oder so schnell sein (Punkte je Sekunde).
+  static const _weit = 80.0, _schnell = 500.0;
+
+  double _weg = 0;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        excludeFromSemantics: true,
+        // Tipps und Rollen gehen hindurch, auch auf das ‹ darunter.
+        behavior: HitTestBehavior.translucent,
+        dragStartBehavior: DragStartBehavior.down,
+        onHorizontalDragStart: (_) => _weg = 0,
+        onHorizontalDragUpdate: (d) => _weg += d.primaryDelta!,
+        onHorizontalDragEnd: (d) {
+          if (_weg >= _weit || _weg > 0 && d.primaryVelocity! >= _schnell) widget.zurueck();
+        },
+      );
+}
+
 extension _Navigation on _HomeState {
+  /// Der Streifen dafuer, oder null, wo es kein ‹ gibt: auf den Reitern, unter einem Blatt und
+  /// in den Abfolgen, die mit Absicht keinen Weg zurueck haben.
+  Widget? _randwisch() {
+    if (!_aufIphone || _apple != null) return null;
+    final VoidCallback zurueck;
+    switch (_zurueckZiel()) {
+      case null || '#enroll' || '#teilen' || '#panic' || '#sheet' || '#probe':
+        return null;
+      case '#sperrhilfe':
+        zurueck = _gehZurueck;
+      case _ when screen == 'secure' || reiter.contains(screen):
+        return null;
+      // Wie das ‹ im Kopf: auch mit einer offenen Antwort gleich zur Liste.
+      case _ when screen == 'chat':
+        zurueck = () => go('chats');
+      case _:
+        zurueck = _gehZurueck;
+    }
+    return Positioned(
+      left: 0,
+      top: 0,
+      bottom: 0,
+      width: 24 + MediaQuery.viewPaddingOf(context).left,
+      child: _Randwisch(key: const ValueKey('randwisch'), zurueck: zurueck),
+    );
+  }
+
   // ---- actions ----
   void go(String s) {
-    // NACH DEM WIEDERHERSTELLEN FUEHRT DER SCHUTZ-SCHRITT ZUR CHATLISTE. Dort
-    // liegen die Karten, die jetzt zaehlen: "Sicherung einspielen", und dass
-    // ein anderes Geraet dieses hier noch aufnehmen muss.
     if (screen == 'secure') {
-      if (s == 'id' && _schutzNachUmzug) s = 'chats';
-      _schutzNachUmzug = false;
       // Ein halb getipptes Passwort bleibt nicht im Feld stehen.
       pwCtl.clear();
       pwCtl2.clear();
     }
-    // "Kontakt hinzufuegen" nimmt seine Auskunft mit.
-    if (screen == 'add' && s != 'add') {
+    // "Kontakt hinzufuegen" nimmt seine Auskunft mit. Schritt 3 des Einstiegs
+    // dazu die ID aus der Einladung: wer sie uebersprang, wollte sie nicht.
+    if (const {'add', 'erstkontakt'}.contains(screen) && s != 'add') {
+      if (screen == 'erstkontakt' || s == 'erstkontakt') {
+        addCtl.clear();
+        nameCtl.clear();
+        _einladungsId = null;
+      }
       reqErgebnis = null;
+      _addVonErstkontakt = false;
       st.vergissAdressFehler();
     }
     // Das Mikrofon laeuft nicht weiter, wenn man es nicht mehr sieht.
@@ -109,7 +173,11 @@ extension _Navigation on _HomeState {
     // Wer eine Gruppe neu oeffnet, faengt dort oben an.
     if (screen == 'set' && istEinstellung(s)) _einstStellen.clear();
     if (_unterEinst.contains(s)) _einstVon = istEinstellung(screen) ? screen : 'set';
-    if (s != 'hilfe') _hilfeOffen = null;
+    if (s != 'hilfe') {
+      _hilfeOffen = null;
+      _hilfeSucht = false;
+      hilfeSuchCtl.clear();
+    }
     // JETZT, nicht erst nach der Tipp-Pause: die Liste, die gleich erscheint,
     // zeigt den Entwurf an.
     if (screen == 'chat' && s != 'chat') _sichereEntwurf();
@@ -147,9 +215,6 @@ extension _Navigation on _HomeState {
         (_antwortZiel != null || _bearbeitungsZiel != null)) {
       return '#bezug';
     }
-    // MITTEN IN DER KONTROLLE DER ZWOELF WOERTER: zurueck zur Liste, nicht
-    // aus der App. Die Liste selbst bleibt ohne Zurueck (siehe unten).
-    if (screen == 'phrase' && _probe != null) return '#probe';
 
     // Gesperrt: die Geste darf die Sperre nicht umgehen. Sie beendet die App,
     // und das ist richtig so — die Identitaet bleibt verschlossen. Nur aus
@@ -167,13 +232,17 @@ extension _Navigation on _HomeState {
     if (screen == 'chats' && _filter != 'alle') return '#filter';
     // In den Einstellungen ebenso: erst die Suche, dann die Seite.
     if (screen == 'set' && einstSuchCtl.text.isNotEmpty) return '#einstsuche';
+    if (screen == 'hilfe' && _hilfeSucht) return '#hilfesuche';
 
     return switch (screen) {
       // Unterbildschirme, zurueck zu ihrem Ausgangspunkt. Dieselben Ziele wie
       // die ‹-Knoepfe in den jeweiligen Kopfzeilen.
+      // "ID eingeben" aus Schritt 3 fuehrt dorthin zurueck, bis etwas
+      // hinausgegangen ist.
+      'add' when _addVonErstkontakt && reqErgebnis == null => 'erstkontakt',
       'chat' || 'add' => 'chats',
-      'test' || 'nahHilfe' || 'hilfe' => _einstVon,
-      'secure' => 'id',
+      'test' || 'hilfe' => _einstVon,
+      'secure' || 'erstkontakt' => 'chats',
       // Mit Identitaet: "Woerter neu eingeben" aus der Chatliste.
       'restore' => st.hatIdentitaet ? 'chats' : 'onboard',
 
@@ -206,23 +275,23 @@ extension _Navigation on _HomeState {
         setState(() => sheet = false);
       case '#bezug':
         _verwirfBezug();
-      case '#probe':
-        _probeZurListe();
       case '#sperrhilfe':
         _schliesseSperrHilfe();
       case '#suche':
         _sucheLeeren();
       case '#einstsuche':
         setState(einstSuchCtl.clear);
+      case '#hilfesuche':
+        _hilfeSucheUm();
       case '#archiv':
         setState(() => _zeigeArchiv = false);
       case '#filter':
         setState(() => _filter = 'alle');
       case 'onboard' || 'chats' when screen == 'restore':
         _verlasseWiederherstellung();
-      case 'id' when screen == 'secure':
-        // Zurueck vom Absicherungs-Bildschirm ist "ohne Schutz weiter" —
-        // mit derselben Rueckfrage wie die Knoepfe (SEC-H1).
+      case 'chats' when screen == 'secure':
+        // Zurueck vom App-Passwort im Browser ist "ohne Passwort weiter" —
+        // mit derselben Rueckfrage wie der Knopf (SEC-H1).
         unawaited(_weiterNachSchutz());
       default:
         go(ziel);
@@ -265,12 +334,12 @@ extension _Navigation on _HomeState {
     final inhalt = switch (screen) {
       'creating' => arbeitetScreen(),
       'phrase' => phraseScreen(),
-      'secure' => secureScreen(),
+      'secure' => browserSchutzScreen(),
+      'erstkontakt' => erstkontaktScreen(),
       'id' => idScreen(),
       'add' => addScreen(),
       'restore' => wiederherstellenScreen(),
       'test' => testScreen(),
-      'nahHilfe' => nahHilfeScreen(),
       'hilfe' => hilfeScreen(),
       'chats' => chatsScreen(),
       'chat' => _unterhaltungsFlaeche(),
@@ -285,18 +354,11 @@ extension _Navigation on _HomeState {
     //
     // JEDER FAENGT OBEN AN (Schluessel). Ohne ihn stand an derselben Stelle
     // im Baum wieder ein SingleChildScrollView, und der erbte den Bildlauf des
-    // vorigen: nach "Habe ich notiert" war die Ueberschrift "Kurz pruefen"
-    // abgeschnitten. Auf 'phrase' zaehlt der Stand mit.
+    // vorigen: nach den zwoelf Woertern war die naechste Ueberschrift
+    // abgeschnitten.
     if (!reiter.contains(screen)) {
-      final stand = screen != 'phrase'
-          ? ''
-          : _probe != null
-              ? '-probe'
-              : _probeGeschafft
-                  ? '-geschafft'
-                  : '';
       return _Auftritt(
-          key: ValueKey('bild-$screen$stand'), richtung: _richtung, steht: _wechselZahl < 2, child: inhalt);
+          key: ValueKey('bild-$screen'), richtung: _richtung, steht: _wechselZahl < 2, child: inhalt);
     }
 
     return _Auftritt(
@@ -410,7 +472,7 @@ extension _Navigation on _HomeState {
   // ---- DEV JUMP ----
   void showDevJump() {
     final labels = jumpLabels[lang]!;
-    const codes = ['onboard', 'secure', 'id', 'add', 'chats', 'chat', 'set'];
+    const codes = ['onboard', 'erstkontakt', 'id', 'add', 'chats', 'chat', 'set'];
     zeigeBlatt(
       context: context,
       backgroundColor: p.surf,

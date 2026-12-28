@@ -51,7 +51,7 @@ extension _AppleHand on _HomeState {
     if (!_appleImInneren) return _handBuehne();
     final wurzel = switch (screen) {
       'chat' || 'add' => 'chats',
-      'test' || 'nahHilfe' || 'hilfe' => _einstVon,
+      'test' || 'hilfe' => _einstVon,
       final s when s != 'set' && istEinstellung(s) => 'set',
       final s => s,
     };
@@ -211,7 +211,6 @@ extension _AppleHand on _HomeState {
       'id' => idScreen(),
       'add' => addScreen(),
       'test' => testScreen(),
-      'nahHilfe' => nahHilfeScreen(),
       'hilfe' => hilfeScreen(),
       final s when s != 'set' && istEinstellung(s) => einstSeiteScreen(s),
       _ => settingsScreen(),
@@ -241,7 +240,6 @@ extension _AppleHand on _HomeState {
       'id' => 'myId',
       'add' => 'addTitle',
       'test' => 'connTest',
-      'nahHilfe' => 'nearGuide',
       'hilfe' => 'hilfe.titel',
       _ => einstTitel(id),
     });
@@ -366,8 +364,21 @@ extension _AppleHand on _HomeState {
     final quer = _handRand.quer;
     const ziele = ['chats', 'id', 'set'];
     final neu = _neuesInChats;
-    Widget feld(String id, String name, String zeichen) {
-      final an = aktiv == id;
+    final stil = systemschrift(quer ? 12 : 10, genau: true, gewicht: FontWeight.w600, hoehe: 1.2);
+    // Quer steht das Wort neben dem Zeichen, und jedes Feld ist so breit wie beides zusammen.
+    double querBreit(String name) {
+      final maler = TextPainter(
+          text: TextSpan(text: name, style: stil),
+          textDirection: TextDirection.ltr,
+          textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.1),
+          maxLines: 1)
+        ..layout();
+      final breit = maler.width.ceilToDouble();
+      maler.dispose();
+      return 14 + 24 + 6 + breit + 14;
+    }
+
+    Widget feld(String id, String name, String zeichen, {required bool an}) {
       final farbe = an ? f.wahlZeichen : f.glasText;
       final bild = Stack(clipBehavior: Clip.none, children: [
         Zeichen(zeichen, groesse: quer ? 16 : 20, genau: true, gewicht: Gewicht.mittel, farbe: farbe),
@@ -381,25 +392,22 @@ extension _AppleHand on _HomeState {
           child: Text(name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: systemschrift(quer ? 12 : 10,
-                  genau: true, gewicht: FontWeight.w600, farbe: farbe, hoehe: 1.2)));
+              style: stil.copyWith(color: farbe)));
       return _reiterAnsage(name,
-          gewaehlt: an,
+          // WAS GILT, nicht, worueber der Finger gerade faehrt.
+          gewaehlt: aktiv == id,
           neu: id == 'chats' ? neu : 0,
           knopf: AppleDruck(
             key: ValueKey('reiter-$id'),
             onTap: () => _handWaehle(id),
             bau: (_, _, _) => ExcludeSemantics(
               child: quer
-                  ? Container(
-                      height: 36,
+                  ? Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 14),
-                      decoration: ShapeDecoration(
-                          color: an ? f.fuellWahl : null, shape: const StadiumBorder()),
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        bild,
-                        const SizedBox(width: 7),
-                        wort,
+                      child: Row(children: [
+                        SizedBox(width: 24, child: Center(child: bild)),
+                        const SizedBox(width: 6),
+                        Expanded(child: wort),
                       ]),
                     )
                   : SizedBox(
@@ -414,11 +422,42 @@ extension _AppleHand on _HomeState {
           ));
     }
 
-    final felder = [
-      feld('chats', t('navChats'), 'bubble.left.and.bubble.right.fill'),
-      feld('id', t('navId'), 'qrcode'),
-      feld('set', t('navSet'), 'gearshape.fill'),
-    ];
+    final namen = [t('navChats'), t('navId'), t('navSet')];
+    const bilder = ['bubble.left.and.bubble.right.fill', 'qrcode', 'gearshape.fill'];
+    // DIE WAHL LAESST SICH GREIFEN UND ZIEHEN (apple_gleiten.dart): eine Fuellung AUF dem Glas,
+    // kein zweites Glas darin.
+    Widget leiste(List<double> links, List<double> breiten, double hoch, Widget Function(List<Widget>) reihe) =>
+        SizedBox(
+          width: links.last + breiten.last,
+          height: hoch,
+          child: GleitWahl(
+            links: links,
+            breiten: breiten,
+            wahl: ziele.indexOf(aktiv),
+            beiWahl: (i) => _handWaehle(ziele[i], gezogen: true),
+            beiNochmal: () => _handWaehle(aktiv),
+            fuellung: f.fuellWahl,
+            bau: (hervor) => reihe([
+              for (final (i, z) in ziele.indexed) feld(z, namen[i], bilder[i], an: i == hervor),
+            ]),
+          ),
+        );
+    final Widget innen;
+    if (quer) {
+      final w = [for (final n in namen) querBreit(n)];
+      innen = leiste([0, w[0], w[0] + w[1]], w, 36,
+          (felder) => Row(children: [for (final (i, x) in felder.indexed) SizedBox(width: w[i], child: x)]));
+    } else {
+      innen = ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 304),
+        child: LayoutBuilder(builder: (_, c) {
+          // Bei Apple ueberlappen die Felder um acht Punkt.
+          final breit = (c.maxWidth + 16) / 3, schritt = breit - 8;
+          return leiste([0, schritt, 2 * schritt], [breit, breit, breit], 54,
+              (felder) => Row(children: [for (final w in felder) Expanded(child: w)]));
+        }),
+      );
+    }
     return Padding(
       padding: EdgeInsets.only(left: 16, right: 16, bottom: _handUnten(quer ? 20 : 21)),
       child: Center(
@@ -427,38 +466,7 @@ extension _AppleHand on _HomeState {
           key: _navSchluessel,
           child: _glasForm(
             schleier: f.schleierReiter,
-            Padding(
-              padding: const EdgeInsets.all(4),
-              child: quer
-                  ? Row(mainAxisSize: MainAxisSize.min, children: felder)
-                  : ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 304),
-                      child: LayoutBuilder(builder: (ctx, c) {
-                        // Bei Apple ueberlappen die Felder um acht Punkt.
-                        final breit = (c.maxWidth + 16) / 3, schritt = breit - 8;
-                        return SizedBox(
-                          height: 54,
-                          child: Stack(children: [
-                            // DIE WAHL GLEITET: eine Fuellung AUF dem Glas, kein zweites
-                            // Glas darin.
-                            AnimatedPositioned(
-                              duration:
-                                  Bewegung.aus(ctx) ? Duration.zero : const Duration(milliseconds: 380),
-                              curve: const Cubic(.2, 1.15, .35, 1),
-                              left: schritt * ziele.indexOf(aktiv),
-                              top: 0,
-                              bottom: 0,
-                              width: breit,
-                              child: DecoratedBox(
-                                  decoration: ShapeDecoration(
-                                      color: f.fuellWahl, shape: const StadiumBorder())),
-                            ),
-                            Row(children: [for (final w in felder) Expanded(child: w)]),
-                          ]),
-                        );
-                      }),
-                    ),
-            ),
+            Padding(padding: const EdgeInsets.all(4), child: innen),
           ),
         ),
       ),
@@ -466,8 +474,12 @@ extension _AppleHand on _HomeState {
   }
 
   /// Der Reiter, auf dem man schon steht, rollt nach oben — wie ueberall auf dem iPhone.
-  void _handWaehle(String id) {
-    if (screen != id) return go(id);
+  /// [gezogen]: getickt hat es schon unterwegs.
+  void _handWaehle(String id, {bool gezogen = false}) {
+    if (screen != id) {
+      if (!gezogen) AppleHaptik.auswahl();
+      return go(id);
+    }
     if (_handLauf.hasClients) {
       unawaited(_handLauf.animateTo(0,
           duration: const Duration(milliseconds: 420), curve: Curves.easeOutCubic));
@@ -687,62 +699,6 @@ extension _AppleHand on _HomeState {
                 child: SingleChildScrollView(clipBehavior: Clip.none, child: unten)),
       ],
     );
-  }
-
-  /// Der erste Schirm: das Zeichen, der Titel, drei Zeilen. Unten der eine Knopf und der Weg
-  /// fuer alle, die schon da sind.
-  Widget _handWillkommen(List<Widget> hinweise) {
-    final f = _apple!;
-    Text leise(String s, {Key? key}) => Text(s,
-        key: key,
-        textAlign: TextAlign.center,
-        style: systemschrift(13, genau: true, farbe: p.muted, hoehe: 1.35));
-    return _handSchirm(kinder: [
-      const ExcludeSemantics(child: Zeichen.derApp(groesse: 80)),
-      const SizedBox(height: 18),
-      Semantics(
-        container: true,
-        header: true,
-        child: Text('${t('h1a')}\n${t('h1b')}',
-            textAlign: TextAlign.center,
-            style: systemschrift(34, genau: true, gewicht: FontWeight.w700, farbe: p.ink, hoehe: 1.12)),
-      ),
-      const SizedBox(height: 10),
-      Text(t('intro'),
-          textAlign: TextAlign.center,
-          style: systemschrift(16, genau: true, farbe: p.muted, hoehe: 1.35)),
-      const SizedBox(height: 26),
-      for (final (zeichen, text) in [
-        ('person.crop.circle.badge.xmark', t('b1')),
-        ('key.fill', t('b2')),
-        ('arrow.clockwise', t('b3')),
-      ])
-        Padding(
-          padding: const EdgeInsets.only(bottom: 14),
-          child: Row(children: [
-            SizedBox(
-                width: 40,
-                child: Center(child: Zeichen(zeichen, groesse: 24, genau: true, farbe: f.akzentText))),
-            const SizedBox(width: 12),
-            Expanded(
-                child: Text(text, style: systemschrift(16, genau: true, farbe: p.ink, hoehe: 1.3))),
-          ]),
-        ),
-      ...hinweise,
-      const SizedBox(height: 12),
-      ..._gruppiert(_appleStartZeilen()),
-      if (st.torBeimStart) ...[
-        const SizedBox(height: 8),
-        leise(t('n_sicher.torBeimStart'), key: const ValueKey('tor-beim-start-text')),
-      ],
-      const SizedBox(height: 14),
-      leise(t('n_geraete.startMitbenutzen').replaceFirst('{knopf}', t('restoreLink')),
-          key: const ValueKey('start-mitbenutzen')),
-    ], fuss: [
-      _appleBuehnenKnopf(t('create'), doCreate, haupt: true),
-      const SizedBox(height: 4),
-      Center(child: _appleTextKnopf(t('restoreLink'), _zurWiederherstellung)),
-    ]);
   }
 
   /// Der Sperrschirm. Das Passwortfeld steht gleich da, und der Knopf darunter bleibt ueber der

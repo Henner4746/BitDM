@@ -12,10 +12,12 @@ import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/messenger_core.dart';
 import 'package:bitdm/core/nah/funk.dart';
 import 'package:bitdm/main.dart';
+import 'package:bitdm/data.dart' show textFuer;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../support/woerter_probe_hilfe.dart';
+import '../support/zeichen_finder.dart';
 
 class FunkAttrappe implements Nahfunk {
   @override
@@ -75,17 +77,10 @@ void main() {
     await tester.runAsync(() async => st.boot());
     await tester.pumpWidget(BitApp(state: st));
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('CREATE IDENTITY'));
+    await tester.tap(find.text('GET STARTED'));
     await tester.pump(const Duration(milliseconds: 600));
     await warte(tester, 600);
-    await woerterNotiert(tester);
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('SKIP FOR NOW'));
-    await tester.pump(const Duration(milliseconds: 400));
-    // Seit 23.11.2026 fragt die App, bevor es ohne Schutz weitergeht (SEC-H1).
-    await tester.tap(find.byKey(const ValueKey('ohne-schutz-weiter')));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('CHATS'));
+    await bisInDieChats(tester);
     await warte(tester);
   }
 
@@ -97,7 +92,7 @@ void main() {
   /// Oeffnet das Blatt ueber "DETAILS" in der Kopfzeile (siehe
   /// kontakt_entfernen_test.dart, warum nicht ueber die Adresse).
   Future<void> oeffneBlatt(WidgetTester tester) async {
-    await tester.tap(find.textContaining('DETAILS').first, warnIfMissed: false);
+    await tester.tap(kopfDetails.first, warnIfMissed: false);
     await warte(tester, 600);
   }
 
@@ -108,12 +103,9 @@ void main() {
     await warte(tester, 600);
   }
 
-  testWidgets('UNTER DER LISTE steht, dass es Namen gibt — nicht mehr das Gegenteil',
-      (tester) async {
-    await starte(tester);
-    expect(textEgalWie('only you see'), findsOneWidget);
-    expect(textEgalWie('There are no names'), findsNothing,
-        reason: 'der alte Satz "Namen gibt es nicht" steht noch da');
+  test('DIE HILFE SAGT, dass es Namen gibt, und wer sie sieht', () {
+    expect(textFuer('en', 'hilfe.namen.antwort'), contains('Only you see the name'));
+    expect(textFuer('en', 'hilfe.namen.antwort'), contains('chat export'));
   });
 
   testWidgets('NAME GEBEN im Blatt, und er steht in Kopfzeile und Liste',
@@ -126,7 +118,7 @@ void main() {
     expect(find.byKey(const ValueKey('spitzname-bereich')), findsOneWidget,
         reason: 'im Blatt des Kontakts fehlt "Name fuer dich"');
     expect(textEgalWie('Name for you'), findsWidgets);
-    expect(textEgalWie('other person never learns it'), findsWidgets,
+    expect(textEgalWie('Only you see it'), findsWidgets,
         reason: 'der Hinweis, wer den Namen sieht, fehlt');
 
     await tester.tap(textEgalWie('Add name'));
@@ -139,18 +131,21 @@ void main() {
         'Grandma Erna');
 
     // Blatt zu: die Kopfzeile zeigt den Namen UND weiter die Kurz-ID.
-    await tester.tap(textEgalWie('Close').last);
+    await tester.tap(schliesser(textEgalWie('Close').last));
     await warte(tester);
     expect(find.text('Grandma Erna'), findsWidgets);
     expect(kurzId(), findsWidgets, reason: 'die Kurz-ID ist aus der Kopfzeile verschwunden');
 
     // Zurueck in die Liste: dasselbe dort.
-    await tester.tap(find.text('‹').first);
+    await tester.tap(zeichen('‹').first);
     await warte(tester, 600);
     expect(find.text('Grandma Erna'), findsOneWidget,
         reason: 'die Chatliste zeigt den Namen nicht');
-    expect(kurzId(), findsWidgets,
-        reason: 'die Kurz-ID muss als zweite Zeile stehen bleiben');
+    // In "Material" steht darunter die letzte Nachricht; die Kurz-ID steht im Kopf des Chats.
+    if (!inMaterial) {
+      expect(kurzId(), findsWidgets,
+          reason: 'die Kurz-ID muss als zweite Zeile stehen bleiben');
+    }
 
     // DIE VORLESEFUNKTION LIEST DEN NAMEN.
     final semantik = tester.ensureSemantics();

@@ -8,7 +8,6 @@ import 'package:bitdm/main.dart';
 import 'package:bitdm/oberflaeche/lesbar.dart';
 import 'package:bitdm/texte/n_rest.dart';
 import 'package:bitdm/themen.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -143,6 +142,6 @@ void main() {
     await warte(t);
     final zeile = find.byKey(const ValueKey('hilfe-zeile'));
     expect(find.descendant(of: zeile, matching: find.textContaining('shortcuts')),
-        defaultTargetPlatform == TargetPlatform.android ? findsNothing : findsOneWidget);
+        findsNothing);
   }, variant: const TargetPlatformVariant({TargetPlatform.android, TargetPlatform.linux}));
 }

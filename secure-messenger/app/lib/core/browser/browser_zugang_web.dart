@@ -227,12 +227,22 @@ bool browserHomeHinweisNoetig() {
   }
 }
 
-/// Merkt, dass der Hinweis geschlossen wurde (einmal, dann nie wieder).
+/// Merkt, dass der Hinweis geschlossen wurde (bis zum Loeschen).
 void browserHomeHinweisMerken() {
   try {
     web.window.localStorage.setItem(_homeHinweisSchluessel, '1');
   } catch (_) {
     // Kein localStorage (privater Tab): der Hinweis kommt beim naechsten
     // Besuch wieder, das ist harmlos.
+  }
+}
+
+/// Vergisst das wieder: nach dem Loeschen soll nichts daran erinnern, dass hier
+/// schon einmal jemand war (AppState.allesLoeschen).
+void browserHomeHinweisVergessen() {
+  try {
+    web.window.localStorage.removeItem(_homeHinweisSchluessel);
+  } catch (_) {
+    // Kein localStorage: dann steht dort auch nichts.
   }
 }

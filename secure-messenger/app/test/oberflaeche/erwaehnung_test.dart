@@ -46,22 +46,16 @@ void main() {
     await tester.runAsync(() async => st.boot());
     await tester.pumpWidget(BitApp(state: st));
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('CREATE IDENTITY'));
+    await tester.tap(find.text('GET STARTED'));
     for (var i = 0; i < 6; i++) {
       await tester.runAsync(
           () async => Future<void>.delayed(const Duration(milliseconds: 10)));
       await tester.pump(const Duration(milliseconds: 200));
     }
-    await woerterNotiert(tester);
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('SKIP FOR NOW'));
-    await tester.pump(const Duration(milliseconds: 400));
-    // Seit 23.11.2026 fragt die App, bevor es ohne Schutz weitergeht (SEC-H1).
-    await tester.tap(find.byKey(const ValueKey('ohne-schutz-weiter')));
+    await bisInDieChats(tester);
     await tester.pump(const Duration(milliseconds: 400));
     final kontakt = st.aktiveKontakte.first.id;
     final gid = (await tester.runAsync(() => st.legeGruppeAn('Wanderung', [kontakt])))!;
-    await tester.tap(find.text('CHATS'));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('Wanderung'));
     for (var i = 0; i < 4; i++) {

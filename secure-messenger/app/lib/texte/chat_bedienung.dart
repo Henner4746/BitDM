@@ -13,9 +13,8 @@ const Map<String, Map<String, String>> texteChatBedienung = {
     // Der Knopf, der am Rechner beim Ueberfahren neben einer Nachricht steht.
     'chat_bedienung.nachricht_menue': 'Message menu',
     // Die Auswahl hinter der Uhr im Chatkopf.
-    'chat_bedienung.frist_erklaerung':
-        'Applies to everything you send in this chat from now on. "Default" follows your settings.',
-    'chat_bedienung.frist_fehler': 'Could not change self-destructing messages here.',
+    'chat_bedienung.frist_erklaerung': 'Applies to everything you send in this chat from now on.',
+    'chat_bedienung.frist_fehler': 'Could not change disappearing messages here.',
     // Eintrag im Plus-Menue, der "/" ins Feld schreibt.
     'chat_bedienung.befehle': 'Commands (/timer, /poll …)',
   },
@@ -24,8 +23,7 @@ const Map<String, Map<String, String>> texteChatBedienung = {
     'chat_bedienung.planen_pc': 'Halten oder Rechtsklick zum Planen',
     'chat_bedienung.mehr_reaktionen': 'Weitere Reaktionen',
     'chat_bedienung.nachricht_menue': 'Menü zur Nachricht',
-    'chat_bedienung.frist_erklaerung':
-        'Gilt für alles, was du ab jetzt in diesem Chat schickst. „Standard“ folgt deinen Einstellungen.',
+    'chat_bedienung.frist_erklaerung': 'Gilt für alles, was du ab jetzt in diesem Chat schickst.',
     'chat_bedienung.frist_fehler': 'Das Selbstlöschen ließ sich hier nicht umstellen.',
     'chat_bedienung.befehle': 'Befehle (/timer, /poll …)',
   },

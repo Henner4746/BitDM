@@ -147,7 +147,7 @@ void main() {
       }
       final skripte = RegExp(r'<script([^>]*)>([^<]*)</script>').allMatches(h).toList();
       expect(skripte.map((m) => RegExp(r'src="([^"]+)"').firstMatch(m.group(1)!)?.group(1)),
-          ['lade.js', 'libsignal_ohne_eval.js', 'feld_fokus.js', 'zurueck.js', 'flutter_bootstrap.js']);
+          ['lade.js', 'libsignal_ohne_eval.js', 'feld_fokus.js', 'passwortmanager.js', 'zurueck.js', 'flutter_bootstrap.js']);
       expect(skripte.map((m) => m.group(2)!.trim()), everyElement(isEmpty),
           reason: 'die CSP von bitdm.net/app/ laesst kein Skript im Dokument zu');
 
@@ -247,7 +247,7 @@ void main() {
       expect(h.indexOf("l !== 'de' && l !== 'en'"), lessThan(h.indexOf('navigator.language')));
       expect(h, contains("setLang(root.getAttribute('data-lang') === 'de' ? 'de' : 'en', false)"));
       // BEI DER SUCHE NACH "BitDM" SOLL DIESE SEITE VORN STEHEN: der Name gehoert in Titel und
-      // Ueberschrift (seit 25.10.2026; Henrik, 27.12.2026).
+      // Ueberschrift (seit 25.10.2026).
       expect(h, contains('BitDM: encrypted messenger, no phone number, no account</title>'));
       expect(h, matches(RegExp(r'<h1>(?:(?!</h1>)[\s\S])*BitDM: Messenger ohne Telefonnummer')));
       expect(h, contains('<link rel="canonical" href="https://bitdm.net/">'));
@@ -277,9 +277,9 @@ void main() {
     }, skip: _wurzel() == null ? 'website/ liegt hier nicht' : false);
 
     test('Webseite: die Suche ist zu sehen, hat keine eigene Seite und schickt nichts ab', () {
-      // KEINE EIGENE SEITE: sie fliegt ueber der herein, auf der man ist (Henrik, 27.12.2026).
+      // KEINE EIGENE SEITE: sie fliegt ueber der herein, auf der man ist.
       expect(File('${_wurzel()}/website/search.html').existsSync(), isFalse);
-      for (final s in ['index', 'faq', 'panic-word', 'privacy']) {
+      for (final s in ['index', 'faq', 'panic-word']) {
         final h = _seite(s);
         expect(h, contains('<dialog id="suche"'), reason: s);
         expect(h, contains('data-suche'), reason: s);
@@ -289,6 +289,16 @@ void main() {
         expect(h, isNot(contains('XMLHttpRequest')), reason: s);
       }
       expect(_seite('404'), contains('/#suche'));
+      // DATENSCHUTZ UND REGELN OHNE SPIELEREI: keine Suche, keine Sprueche, kein Chat. Die Lupe fuehrt
+      // zur Suche der Startseite.
+      for (final s in ['privacy', 'terms']) {
+        final h = _seite(s);
+        expect(h.substring(h.indexOf('<header'), h.indexOf('</header>')), contains('class="lupe" href="/#suche"'),
+            reason: s);
+        for (final weg in ['id="suche"', 'suchdaten', 'bitdmSpruch', 'bitdmNotlage', '.app-verlauf\')', 'fetch(']) {
+          expect(h, isNot(contains(weg)), reason: '$s: $weg');
+        }
+      }
     }, skip: _wurzel() == null ? 'website/ liegt hier nicht' : false);
 
     test('Webseite: Herunterladen ohne Sackgasse (k3-installation, 22.12.2026)', () {

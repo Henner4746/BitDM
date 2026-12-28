@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/n_dialoge_hilfe.dart';
+import '../support/zeichen_finder.dart';
 
 /// Waehlt immer dasselbe Foto.
 class _EinFoto extends DateiWahl {
@@ -68,7 +69,7 @@ void main() {
 
   Future<void> zumFotodialog(WidgetTester tester) async {
     await oeffneDemoChat(tester);
-    await tester.tap(find.text('+').last);
+    await tester.tap(zeichen('+').last);
     await warte(tester);
     await tester.tap(textMit('Choose photos'));
     await warte(tester);
@@ -132,7 +133,7 @@ void main() {
       expect(vorschau, findsNothing);
 
       // Ohne Text schliesst es wie bisher, ohne zu fragen.
-      await tester.tap(find.text('+').last);
+      await tester.tap(zeichen('+').last);
       await warte(tester);
       await tester.tap(textMit('Choose photos'));
       await warte(tester);

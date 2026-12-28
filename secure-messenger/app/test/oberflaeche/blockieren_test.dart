@@ -15,6 +15,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../support/einst.dart';
 import '../support/woerter_probe_hilfe.dart';
+import '../support/zeichen_finder.dart';
 
 void main() {
   late AppState st;
@@ -45,17 +46,10 @@ void main() {
     await tester.runAsync(() async => st.boot());
     await tester.pumpWidget(BitApp(state: st));
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('CREATE IDENTITY'));
+    await tester.tap(find.text('GET STARTED'));
     await tester.pump(const Duration(milliseconds: 600));
     await warte(tester, 600);
-    await woerterNotiert(tester);
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('SKIP FOR NOW'));
-    await tester.pump(const Duration(milliseconds: 400));
-    final ohne = find.byKey(const ValueKey('ohne-schutz-weiter'));
-    if (ohne.evaluate().isNotEmpty) await tester.tap(ohne);
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('CHATS').first);
+    await bisInDieChats(tester);
     // Der Entwurfskern meldet die Anfrage gut eine Sekunde nach dem Verbinden.
     for (var i = 0; i < 4; i++) {
       await tester.runAsync(
@@ -78,6 +72,7 @@ void main() {
     expect(st.offeneAnfragen, isNotEmpty, reason: 'keine Anfrage da');
     final id = st.offeneAnfragen.first.id;
 
+    await oeffneAnfrageMenue(tester, id);
     final knopf = find.byKey(ValueKey('anfrage-blockieren-$id'));
     expect(knopf, findsOneWidget,
         reason: 'an der Anfrage fehlt "Ablehnen und blockieren"');
@@ -88,9 +83,10 @@ void main() {
 
     // DIE RUECKFRAGE SAGT, WAS ES BEWIRKT — und was nicht.
     expect(find.text(textFuer('en', 'blockieren.anfrageTitel')), findsOneWidget);
-    expect(find.text(textFuer('en', 'blockieren.ehrlich')), findsOneWidget,
-        reason: 'ohne den Satz "nur auf diesem Geraet" verspraeche der Knopf '
-            'mehr, als er haelt');
+    final wirkung = textFuer('en', 'blockieren.wirkung');
+    expect(find.text(wirkung), findsOneWidget);
+    expect(wirkung, contains('they may notice'),
+        reason: 'ohne den Satz verspraeche der Knopf mehr, als er haelt');
     await tester.tap(find.byKey(const ValueKey('blockieren-bestaetigen')));
     await warte(tester);
 
@@ -132,7 +128,8 @@ void main() {
             (w) => w is Text && (w.data ?? '').contains('2L-X')).first,
         warnIfMissed: false);
     await tester.pump(const Duration(milliseconds: 600));
-    await tester.tap(find.textContaining('DETAILS').first, warnIfMissed: false);
+    await bisSieSteht(tester);
+    await tester.tap(kopfDetails.first, warnIfMissed: false);
     // Das Blatt faehrt ein.
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));

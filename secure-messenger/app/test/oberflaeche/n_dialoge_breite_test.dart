@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/n_dialoge_hilfe.dart';
+import '../support/zeichen_finder.dart';
 
 void main() {
   final mausMenue = find.byKey(const ValueKey('maus-menue'));
@@ -35,14 +36,14 @@ void main() {
       await oeffneDemoChat(tester);
 
       // Flutters eigenes Blatt: das "+".
-      await tester.tap(find.text('+').last);
+      await tester.tap(zeichen('+').last);
       await warte(tester);
       pruefeKasten(tester, blattFlaeche, breite);
       await tester.tapAt(const Offset(5, 5));
       await warte(tester);
 
       // Das eigene Blatt: "i" im Chatkopf.
-      await tester.tap(find.text('i'));
+      await tester.tap(zeichen('i'));
       await warte(tester);
       final blatt = find
           .ancestor(of: textMit('ENCRYPTION').last, matching: find.byType(SingleChildScrollView))

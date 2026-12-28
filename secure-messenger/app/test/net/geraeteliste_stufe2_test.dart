@@ -281,6 +281,7 @@ void main() {
   });
 
   group('Der Relay kennt die eigene Liste ploetzlich nicht mehr', () {
+    final gs6 = PrivateKey.generate();
     test('DIE GEMERKTE FASSUNG GILT WEITER — auch gegen eine aeltere danach',
         () async {
       // Ein Relay bis 2.3.1, der sie nicht wieder annimmt.
@@ -380,7 +381,7 @@ void main() {
     });
 
     test('EINE FASSUNG, MIT DER SICH IHR UNTERZEICHNER ABMELDETE, reicht die '
-        'App nicht ein — die naechste Aenderung schon', () async {
+        'App nicht ein, sondern unterschreibt die naechste', () async {
       final gs5 = PrivateKey.generate();
       final ichHier = eigeneListe().geraete;
       await nimmFassung(await eigeneFassung(
@@ -389,13 +390,129 @@ void main() {
 
       lage.listen.remove(kern.myId);
       await neuVerbinden();
-      expect(lage.listen[kern.myId], isNull,
+      expect(lage.eingereicht.where((e) => e.liste.epoche == 3), isEmpty,
           reason: 'der Relay koennte die zweite Unterschrift nicht pruefen');
-      expect(kern.connectionState, ConnectionState.online);
-      expect(kern.relayVerschweigtListe, 3);
-
-      await kern.meldeAlleAnderenAb();
       expect(eigeneListe().epoche, 4);
+      expect(eigeneListe().unterzeichner, kern.geraetId);
+      expect(eigeneListe().kennungen, {kern.geraetId});
+      expect(gemerkteEpoche(), 4);
+      expect(kern.connectionState, ConnectionState.online);
+      expect(kern.relayVerschweigtListe, isNull);
+
+      // HOECHSTENS EINMAL IN ZEHN MINUTEN von selbst.
+      await nimmFassung(await eigeneFassung(
+          5, [...ichHier, GeraeteEintrag(6, rohOeffentlich(gs6), '')]));
+      await nimmFassung(await eigeneFassung(6, ichHier, mit: (6, gs6)));
+      lage.listen.remove(kern.myId);
+      await neuVerbinden();
+      expect(lage.listen[kern.myId], isNull);
+      expect(kern.connectionState, ConnectionState.online);
+      expect(kern.relayVerschweigtListe, 6);
+      // Auf Wunsch jederzeit.
+      await kern.meldeAlleAnderenAb();
+      expect(eigeneListe().epoche, 7);
+    });
+  });
+
+  // ═══════════════════════ Der Relay steht zurueck (GERAETEABMELDUNG §13)
+
+  group('Der Relay hat Daten verloren und eine andere Liste', () {
+    final gs5 = PrivateKey.generate();
+    GeraeteEintrag e5() => GeraeteEintrag(5, rohOeffentlich(gs5), '');
+
+    /// Der Relay liefert [l] und dazu [beleg], wie einer nach 3.0.0.
+    void liefere(Geraeteliste l, {Map<String, Object?>? beleg}) =>
+        lage.listen[kern.myId] = {...l.alsJson(), 'beleg': beleg};
+
+    test('EIN BELEG OHNE DIESES GERAET HAELT ES AN, geloescht wird nichts; '
+        'Zuruecksetzen geht darueber', () async {
+      final eins = eigeneListe();
+      liefere(eins, beleg: (await eigeneFassung(16, [e5()], mit: (5, gs5))).alsJson());
+      relay().herein(const RelayGeraetelisteNeu(1));
+      expect(await warteBis(() => kern.listeBeimServerAelter), isTrue);
+      expect(kern.geraeteStand, ListenStand.beitrittNoetig);
+      expect(await warteBis(() => kern.connectionState == ConnectionState.error),
+          isTrue);
+      expect(kern.abgewiesen, isTrue);
+      expect(gemerkteEpoche(), 1);
+      expect(await kern.secretStore.read(), isNotNull);
+
+      // Auch beim naechsten Verbinden.
+      await kern.connect();
+      expect(kern.listeBeimServerAelter, isTrue);
+      expect(kern.connectionState, isNot(ConnectionState.online));
+
+      final kennung = kern.geraetId;
+      await kern.setzeZurueck();
+      expect(lage.eingereicht.last.zweck, zweckZuruecksetzen);
+      expect(eigeneListe().epoche, 17);
+      expect(eigeneListe().kennungen, {kennung}, reason: 'es bleibt dasselbe');
+      expect(await warteBis(() => kern.connectionState == ConnectionState.online),
+          isTrue);
+      expect(kern.listeBeimServerAelter, isFalse);
+    });
+
+    test('EIN BELEG, DER DIESES GERAET NENNT, AENDERT NICHTS — auch kein '
+        'falsch unterschriebener', () async {
+      final eins = eigeneListe();
+      final neun =
+          await eigeneFassung(9, [...eins.geraete, e5()], mit: (5, gs5));
+      final kaputt = {
+        ...(await eigeneFassung(9, [e5()], mit: (5, gs5))).alsJson(),
+        'sig_identitaet': base64.encode(List.filled(64, 1)),
+      };
+      for (final beleg in [neun.alsJson(), kaputt]) {
+        liefere(eins, beleg: beleg);
+        await neuVerbinden();
+        expect(kern.connectionState, ConnectionState.online);
+        expect(kern.geraeteStand, ListenStand.mitglied);
+        expect(gemerkteEpoche(), 1);
+        expect(kern.eigeneGeraete, hasLength(1));
+      }
+      expect(lage.eingereicht, hasLength(1), reason: 'nur die Anlage');
+    });
+
+    test('STEHT ES NICHT IN DER LISTE DES RELAYS, zeigt es seine nur als Beleg, '
+        'und das nur einem, der Belege kennt', () async {
+      final drei = await eigeneFassung(3, eigeneListe().geraete);
+      await nimmFassung(drei);
+      final fremd = await eigeneFassung(1, [e5()], mit: (5, gs5));
+      final ab = lage.eingereicht.length;
+
+      // Ein Relay bis 3.0.0 hat das Feld nicht.
+      lage.listen[kern.myId] = fremd.alsJson();
+      await neuVerbinden();
+      expect(lage.eingereicht.skip(ab), isEmpty);
+
+      liefere(fremd);
+      await neuVerbinden();
+      final e = lage.eingereicht.skip(ab).single;
+      expect(e.zweck, zweckBeleg);
+      expect(e.liste.roh, drei.roh);
+      expect(gemerkteEpoche(), 3);
+    });
+
+    test('EIN ABGEMELDETER SCHLUESSEL GILT NIE WIEDER: nennt ihn eine neuere '
+        'Fassung, kommt gleich die naechste ohne ihn', () async {
+      await bieteGeraet5An();
+      final ichHier = eigeneListe().geraete;
+      await nimmFassung(await eigeneFassung(2, [...ichHier, e5()]));
+      expect(await warteBis(() => sitzungen().any((s) => s.endsWith(':5'))), isTrue);
+      await nimmFassung(await eigeneFassung(3, ichHier));
+      final gs7 = PrivateKey.generate();
+      final e7 = GeraeteEintrag(7, rohOeffentlich(gs7), '');
+      lage.listen[kern.myId] =
+          (await eigeneFassung(4, [...ichHier, e5(), e7])).alsJson();
+      relay().herein(const RelayGeraetelisteNeu(4));
+      expect(await warteBis(() => eigeneListe().epoche == 5), isTrue);
+      expect(eigeneListe().kennungen, {kern.geraetId, 7});
+      expect(kern.eigeneGeraete.map((g) => g.id), isNot(contains(5)));
+      // DIE SITZUNG GEHT EINEN AUGENBLICK SPAETER AUS DER DATEI: festgeschrieben wird erst, wenn der
+      // laufende Vorgang fertig ist ([_nimmListe]). Gesendet wird an 5 schon vorher nichts, das
+      // entscheidet die Liste. Danach muss sie wegbleiben.
+      expect(await warteBis(() => !sitzungen().any((s) => s.endsWith(':5'))), isTrue);
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      expect(sitzungen().where((s) => s.endsWith(':5')), isEmpty);
     });
   });
 

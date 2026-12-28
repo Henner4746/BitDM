@@ -65,6 +65,8 @@ extension _Anhaenge on _HomeState {
       _hinweis(t('n_verlauf.aufnahmeKurz'), dauer: const Duration(seconds: 4));
       return;
     }
+    // Erst, wenn das Mikrofon zu ist: sonst waere der Stoss mit in der Nachricht.
+    if (_eigeneForm) AppleHaptik.stoss();
     // AUCH EINE SPRACHNACHRICHT IST "SELBST GESCHRIEBEN" — siehe
     // [Verlaufsliste.eigene]. Ohne das galt sie als fremde, und weil ihre Blase hoeher
     // ist als der Spielraum von 140 Punkten, blieb die Liste stehen: die
@@ -505,13 +507,18 @@ extension _Anhaenge on _HomeState {
         ]),
       );
       if (!sprache) return karte();
+      // DIE FARBEN DER BLASE MITNEHMEN: der Builder laeuft erst spaeter ([_mitPalette]). In
+      // "Liquid Glass" stand "gesendet" sonst grau auf Blau, mit 1,6 : 1 (AP-043).
+      final farben = p;
       // SOLANGE SIE LAEUFT, laesst sie sich anhalten. Die Datei ist da schon
       // weg; danach steht "Angesehen, weg" da.
       return ListenableBuilder(
         listenable: st.spieler,
-        builder: (_, _) => st.spieler.istDran((cid, m.id))
-            ? _linksBuendig(sprachSpielerZeile(cid, a))
-            : karte(),
+        builder: (_, _) => _mitPalette(
+            farben,
+            () => st.spieler.istDran((cid, m.id))
+                ? _linksBuendig(sprachSpielerZeile(cid, a))
+                : karte()),
       );
     }
 

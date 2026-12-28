@@ -1,7 +1,8 @@
-// woerter_probe.dart — die kurze Kontrolle nach den zwoelf Woertern.
+// woerter_probe.dart — die kurze Kontrolle der zwoelf Woerter. SIE STEHT IN DEN
+// EINSTELLUNGEN (Identität & Geräte › 12 Wörter prüfen), seit 27.12.2026 nicht
+// mehr im Einstieg.
 //
-// "Habe ich notiert" ging bis Dezember 2026 sofort weiter (Erstnutzer-Bericht
-// vom 20.12.2026). Wer sich dabei verschrieben oder ein Wort ausgelassen
+// Wer sich dabei verschrieben oder ein Wort ausgelassen
 // hatte, merkte es erst, wenn er die Woerter brauchte — also genau dann, wenn
 // das alte Geraet weg ist. Hier fragt die App deshalb drei zufaellige Stellen
 // ab, je mit vier Woertern zur Wahl.

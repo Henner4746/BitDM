@@ -31,13 +31,14 @@ extension _Nachricht on _HomeState {
     // kaeme bei niemandem mehr an (T08, Fund 8); der Kern weist es auch ab.
     final mitmachen = _kannSchreiben(cid);
     final reagieren = !m.widerrufen && mitmachen;
-    final kreis = _apple == null ? 44.0 : mass(40, 42);
+    final kreis = _m3 != null ? 44.0 : _apple == null ? 44.0 : mass(40, 42);
 
     // Die Reaktionen, und hinter dem "+" die weiteren.
     List<Widget> reaktionen(BuildContext ctx, StateSetter neu) {
       Widget reaktion(String z) => Semantics(
           button: true,
           selected: meine == z,
+          value: _gewaehltAmMac(meine == z),
           label: z,
           child: _druckbar(
             key: ValueKey('reaktion-$z'),
@@ -48,19 +49,23 @@ extension _Nachricht on _HomeState {
             },
             bau: (fokus) => Container(
               width: kreis, height: kreis, alignment: Alignment.center,
-              decoration: _deko(
+              decoration: _retro != null
+                  ? _retroReaktionstaste(an: meine == z, fokus: fokus)
+                  : _deko(
                   color: meine == z ? p.tint : null,
                   shape: BoxShape.circle,
                   border: fokus
                       ? Border.all(color: p.accent, width: 2)
                       : meine == z ? Border.all(color: p.tintLine) : null),
-              child: EmojiText(z, style: const TextStyle(fontSize: 22)),
+              child: _imKreis(EmojiText(z, style: const TextStyle(fontSize: 22))),
             ),
           ),
         );
       return [
           Padding(
-            padding: _apple == null
+            padding: _m3 != null
+                ? EdgeInsets.zero
+                : _apple == null
                 ? const EdgeInsets.symmetric(horizontal: 14, vertical: 6)
                 : appleHand
                     ? EdgeInsets.zero
@@ -79,14 +84,18 @@ extension _Nachricht on _HomeState {
                   tun: () => neu(() => mehr = !mehr),
                   bau: (fokus) => ExcludeSemantics(child: Container(
                     width: kreis, height: kreis, alignment: Alignment.center,
-                    decoration: _deko(
-                        color: mehr ? p.surf2 : null,
+                    decoration: _retro != null
+                        ? _retroReaktionstaste(an: mehr, fokus: fokus)
+                        : _deko(
+                        color: _m3 != null
+                            ? _m3!.s.onSurface.withValues(alpha: mehr ? .16 : .08)
+                            : mehr ? p.surf2 : null,
                         shape: BoxShape.circle,
                         border: fokus
                             ? Border.all(color: p.accent, width: 2)
                             : Border.all(color: p.line)),
-                    child: _symbol(mehr ? '−' : '+', mehr ? 'minus' : 'plus',
-                        TextStyle(color: p.muted, fontSize: 22, fontWeight: FontWeight.w300, height: 1)),
+                    child: _imKreis(_symbol(mehr ? '−' : '+', mehr ? 'minus' : 'plus',
+                        TextStyle(color: p.muted, fontSize: 22, fontWeight: FontWeight.w300, height: 1))),
                   )),
                 ),
               ),
@@ -98,7 +107,7 @@ extension _Nachricht on _HomeState {
           alignment: Alignment.topCenter,
           child: !mehr ? const SizedBox(width: double.infinity) : Padding(
             key: const ValueKey('reaktionen-weitere'),
-            padding: _apple != null && appleHand
+            padding: _apple != null && appleHand || _m3 != null
                 ? const EdgeInsets.only(top: 4)
                 : const EdgeInsets.fromLTRB(14, 0, 14, 6),
             child: Wrap(alignment: WrapAlignment.center, spacing: 4, runSpacing: 4, children: [
@@ -181,6 +190,26 @@ extension _Nachricht on _HomeState {
                 children: befehle(ctx))),
       );
       if (offen) return;
+    }
+    if (_m3 != null) {
+      final menue = GlobalKey();
+      return _zeigeM3Menue(
+        (ctx) => _M3Bausteine._m3Gruppen(befehle(ctx)),
+        // Ueber die Tastatur oder den Menueknopf ohne Stelle: dann neben die Mitte.
+        stelle: stelle ?? MediaQuery.sizeOf(context).center(const Offset(-128, -160)),
+        oben: !reagieren
+            ? null
+            : (ctx, neu) => ConstrainedBox(
+                  key: menue,
+                  // Sieben Kreise nebeneinander, wo sie hinpassen.
+                  constraints: BoxConstraints(
+                      maxWidth: math.min(7 * kreis, MediaQuery.sizeOf(ctx).width - 40)),
+                  child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: reaktionen(ctx, neu)),
+                ),
+      );
     }
     _zeigeMenue(
       stelle: stelle,
@@ -494,13 +523,14 @@ extension _Nachricht on _HomeState {
     final me = m.isMine;
     final time = zeit ?? zeitVon(m.timestamp);
     if (_apple != null) return _appleBlase(cid, m, i, time);
+    if (_m3 != null) return _m3Blase(cid, m, i, time);
     // In einer Gruppe steht es je Mitglied hinter den Haken (_zeigeZustellung).
     final nichtDa = _nichtDa(cid, m);
     // Sprachnachrichten gibt es in Fassung 1 noch nicht — der Entwurf zeigte
     // sie, der Kern kennt nur Text. Lieber nichts anzeigen, als etwas
     // vorzutaeuschen — die Darstellung dafuer steht in der Versionsgeschichte
     // und kommt zurueck, sobald es Sprachnachrichten wirklich gibt.
-    final bub = _deko(
+    final bub = _retro != null ? _retroBlase(me) : _deko(
       color: me ? p.tint : p.surf,
       borderRadius: me
           ? const BorderRadius.only(topLeft: Radius.circular(8), topRight: Radius.circular(8), bottomLeft: Radius.circular(8), bottomRight: Radius.circular(2))
@@ -524,7 +554,7 @@ extension _Nachricht on _HomeState {
           child: NachrichtFokus(
           an: _imFenster,
           farbe: p.accent,
-          rundung: 8,
+          rundung: _retro != null ? 0 : 8,
           onMenue: (stelle) => nachrichtMenue(cid, m, stelle: stelle),
           child: OhneBrowserMenue(child: GestureDetector(
           // Den langen Druck meldet [_alsNachricht]. Von hier kaeme fuer den
@@ -534,10 +564,11 @@ extension _Nachricht on _HomeState {
           onLongPress: () => nachrichtMenue(cid, m),
           onSecondaryTapUp: (d) => nachrichtMenue(cid, m, stelle: d.globalPosition),
           child: Container(
-            constraints: const BoxConstraints(maxWidth: 252),
+            constraints: BoxConstraints(maxWidth: _retro != null ? _retroBlasenbreite : 252),
             padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
             decoration: bub,
-            child: Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
+            // In "Retro" so breit wie der Text; dann steht auch die Zeit links darunter.
+            child: Column(crossAxisAlignment: _retro != null ? CrossAxisAlignment.start : CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
               ..._blasenInhalt(cid, m, bezug),
               const SizedBox(height: 3),
               _blasenFuss(cid, m, time, nichtDa: nichtDa),
@@ -559,7 +590,7 @@ extension _Nachricht on _HomeState {
   /// Links angeschlagen. Eine Blase von BitDM ist immer gleich breit; eine von
   /// Apple nur so breit wie ihr Text.
   Widget _linksBuendig(Widget kind) =>
-      _apple == null ? Align(alignment: Alignment.centerLeft, child: kind) : kind;
+      _eigeneForm || _retro != null ? kind : Align(alignment: Alignment.centerLeft, child: kind);
 
   /// Was in einer Blase steht: Absender, Vermerke, Zitat und der Inhalt selbst.
   List<Widget> _blasenInhalt(String cid, Message m, Message? bezug) {
@@ -572,7 +603,7 @@ extension _Nachricht on _HomeState {
       // IN EINER GRUPPE: wer es geschrieben hat. Ohne das waeren alle
       // fremden Blasen gleich, und niemand wuesste, wer was sagt.
       // (In "Liquid Glass" steht es darueber, einmal je Zug.)
-      if (!me && Gruppe.istGruppenId(cid) && _apple == null)
+      if (!me && Gruppe.istGruppenId(cid) && !_eigeneForm)
         _linksBuendig(
           Padding(
             padding: const EdgeInsets.only(bottom: 3),
@@ -614,13 +645,13 @@ extension _Nachricht on _HomeState {
                 ? null
                 : () => unawaited(st.oeffneChatBeiNachricht(cid, bezug.id)),
             child: Container(
-              width: _apple == null ? double.infinity : null,
+              width: _eigeneForm ? null : double.infinity,
               margin: const EdgeInsets.only(bottom: 6),
               padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
               decoration: _deko(
                   color: p.surf2,
                   borderRadius: BorderRadius.circular(_apple == null ? 4 : 9),
-                  border: _apple != null ? null : Border(left: BorderSide(color: p.accent, width: 2))),
+                  border: _eigeneForm ? null : Border(left: BorderSide(color: p.accent, width: 2))),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 // In einer Gruppe auch, WER das gesagt hat.
                 if (zitatVon(cid, bezug) case final wer?)
@@ -706,7 +737,7 @@ extension _Nachricht on _HomeState {
             ),
           ],
           if (m.sternAm != null && !m.widerrufen) ...[
-            if (_apple != null)
+            if (_eigeneForm)
               Semantics(
                   key: ValueKey('stern-${m.id}'),
                   label: t('n_vorlesen.stern'),
@@ -849,12 +880,20 @@ extension _Nachricht on _HomeState {
               onTap: tun(e.key),
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: _deko(
+                decoration: _retro != null
+                    ? _retroReaktion(e.key == meine)
+                    : _m3 != null
+                    // MIT EINEM SAUM in der Farbe dahinter: sie liegt halb auf der Blase.
+                    ? BoxDecoration(
+                        color: e.key == meine ? _m3!.s.secondaryContainer : _m3!.s.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(99),
+                        border: Border.all(color: _m3!.blatt, width: 2))
+                    : _deko(
                     color: e.key == meine ? p.tint : p.surf,
                     borderRadius: BorderRadius.circular(99),
                     border: Border.all(color: e.key == meine ? p.tintLine : p.line)),
                 child: EmojiText(e.value > 1 ? '${e.key} ${e.value}' : e.key,
-                    style: TextStyle(fontSize: _pt(12))),
+                    style: TextStyle(fontSize: _m3 != null ? 14 : _pt(12), color: _m3 != null ? p.ink : null)),
               ),
             ),
           ),
@@ -892,7 +931,7 @@ extension _Nachricht on _HomeState {
       seit: seit,
       chiffre: _thema.chiffre,
       fertig: fertig,
-      inGroesse: _apple != null,
+      inGroesse: _eigeneForm,
     );
   }
 }

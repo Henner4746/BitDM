@@ -9,6 +9,7 @@ import 'package:bitdm/core/crypto/bip39.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/data.dart' show textFuer;
 import 'package:bitdm/main.dart';
+import 'package:bitdm/oberflaeche/tor_hinweis.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -29,17 +30,21 @@ class _Kern extends FakeMessengerCore {
 void main() {
   setUpAll(ladeAppSchriften);
 
+  final echteProbe = TorHinweis.antwortet;
   late _Kern kern;
   late AppState st;
 
   setUp(() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(const MethodChannel('bitdm/fenster'), (_) async => true);
+    // Kein echter Griff nach Port 9050: unter Windows antwortet er erst nach Sekunden.
+    TorHinweis.antwortet = (_) async => true;
     kern = _Kern();
     st = AppState(kern);
   });
 
   tearDown(() {
+    TorHinweis.antwortet = echteProbe;
     debugDefaultTargetPlatformOverride = null;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(const MethodChannel('bitdm/fenster'), null);
@@ -80,7 +85,7 @@ void main() {
     expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isTrue);
     expect(kern.torBeimVerbinden, isEmpty);
 
-    await tippe(tester, find.text('CREATE IDENTITY'));
+    await tippe(tester, find.text('GET STARTED'));
     expect(kern.torBeimVerbinden, isNotEmpty);
     expect(kern.torBeimVerbinden, everyElement(isTrue));
     expect(st.einstellungen.tor, isTrue, reason: 'und dabei bleibt es');
@@ -103,7 +108,7 @@ void main() {
     await tippe(tester, zeile);
     await tippe(tester, zeile);
     expect(erklaerung, findsNothing);
-    await tippe(tester, find.text('CREATE IDENTITY'));
+    await tippe(tester, find.text('GET STARTED'));
     expect(kern.torBeimVerbinden, isNotEmpty);
     expect(kern.torBeimVerbinden, everyElement(isFalse));
     expect(st.einstellungen.tor, isFalse);

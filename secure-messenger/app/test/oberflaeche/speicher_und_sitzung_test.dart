@@ -93,16 +93,10 @@ void main() {
     await tester.runAsync(() async => st.boot());
     await tester.pumpWidget(BitApp(state: st));
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('CREATE IDENTITY'));
+    await tester.tap(find.text('GET STARTED'));
     await tester.pump(const Duration(milliseconds: 600));
     await warte(tester, 600);
-    await woerterNotiert(tester);
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('SKIP FOR NOW'));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.byKey(const ValueKey('ohne-schutz-weiter')));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('CHATS').last);
+    await bisInDieChats(tester);
     await warte(tester);
   }
 
@@ -172,7 +166,7 @@ void main() {
     await tester.runAsync(
         () => st.setzeEinstellungen(st.einstellungen.copyWith(sprache: 'de')));
     await warte(tester);
-    expect(satz(), startsWith('Du und Oma Erika könnt eure Nachrichten'));
+    expect(satz(), startsWith('Du und Oma Erika könnt euch gerade nicht lesen'));
 
     // In der Gruppe geht es um eine Person darin, nicht um die Gruppe.
     st.gestoert = null;
@@ -185,7 +179,7 @@ void main() {
     await warte(tester);
     await tester.tap(find.text('Wanderung').first);
     await warte(tester);
-    expect(satz(), startsWith('Du und Oma Erika könnt eure Nachrichten'));
+    expect(satz(), startsWith('Du und Oma Erika könnt euch gerade nicht lesen'));
   });
 
   testWidgets('GESTOERT: der Chat sagt es, und der Knopf darin erneuert', (tester) async {

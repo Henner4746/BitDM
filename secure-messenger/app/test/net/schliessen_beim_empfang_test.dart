@@ -67,5 +67,6 @@ void main() {
         await ordner.delete(recursive: true);
       } catch (_) {}
     }
-  });
+    // 25 Durchgaenge mit eigener Identitaet: auf einem langsamen Rechner keine 30 Sekunden.
+  }, timeout: const Timeout(Duration(minutes: 3)));
 }

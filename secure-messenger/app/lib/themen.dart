@@ -24,8 +24,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart' show Ticker;
 
 import 'core/glas.dart';
+import 'core/material_farben.dart';
 import 'data.dart';
 import 'oberflaeche/apple_stil.dart';
+import 'oberflaeche/m3_stil.dart';
+import 'oberflaeche/retro_stil.dart';
 
 class Thema {
   const Thema({
@@ -39,6 +42,8 @@ class Thema {
     this.textSchrift,
     this.chiffre = _base32,
     this.apple,
+    this.m3,
+    this.retro,
   });
 
   final String id;
@@ -66,6 +71,17 @@ class Thema {
   /// Oberflaeche sich baut wie ein Programm von Apple (oberflaeche/apple_stil.dart).
   final AppleFarben? apple;
 
+  /// Nur bei den drei Eintraegen von "Material": Googles Farbrollen. Daran haengt, ob die
+  /// Oberflaeche sich baut wie eine App von Google (oberflaeche/m3_stil.dart). NIE BEIDE.
+  final M3Farben? m3;
+
+  /// Nur bei "Retro": die Farben eines alten PCs. Daran haengt, ob die Oberflaeche Kanten hat
+  /// statt Rundungen (oberflaeche/retro_stil.dart). Nie zugleich mit den beiden darueber.
+  final RetroFarben? retro;
+
+  /// Ein anderes Programmfenster, nicht nur eine andere Farbe.
+  bool get eigenesFenster => apple != null || m3 != null || retro != null;
+
   String nameIn(String sprache) => name[sprache] ?? name['en']!;
 }
 
@@ -90,6 +106,16 @@ List<String> get symbolSchriften =>
     !kIsWeb && defaultTargetPlatform == TargetPlatform.linux
         ? const ['BitDM Symbole', 'BitDM Mathe', 'BitDM Kana']
         : const ['BitDM Symbole', 'BitDM Mathe'];
+
+/// Die Schrift des Geraets, beim Namen genannt.
+///
+/// AUF ANDROID REICHT "KEINE ANGABE" NICHT. Flutter fragt dann nach "Roboto", und einen Eintrag
+/// dieses Namens gibt es dort nicht immer (Android 17 im Emulator, 28.12.2026). Stehen dazu
+/// [symbolSchriften] dabei, faellt es nicht auf die Schrift des Geraets zurueck, sondern auf
+/// irgendeine der Noto-Schriften, und die kennt nur eine Dicke. "sans-serif" gibt es immer und
+/// ist, was der Hersteller eingestellt hat.
+String? get geraeteSchrift =>
+    !kIsWeb && defaultTargetPlatform == TargetPlatform.android ? 'sans-serif' : null;
 
 /// Zeichen, fuer die die Flutter-Engine im Browser alle Stuecke der bunten
 /// Emoji-Schrift holt, bis auf die Flaggen: je eines, das nur in Stueck 1 bis
@@ -147,60 +173,17 @@ const _base32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 const _hex = '0123456789ABCDEF';
 const _binaer = '01010011';
 const _enigma = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-const _punkte = '·•○●◌◍◎';
 const _wellen = '~≈∿-=+*';
 
-/// Die Grundfarbe von Material 3, wenn das System keine eigene liefert.
-const materialGrundfarbe = Color(0xFF6750A4);
-
-/// Aus einem Material-3-Farbschema eine Palette der App machen.
-///
-/// Die Rollen passen gut aufeinander: `surface*` ist der Hintergrund in
-/// Stufen, `onSurface*` die Schrift, `primary` der Akzent und
-/// `primaryContainer` die getoente Flaeche.
-Pal palAusSchema(ColorScheme s) {
-  final dunkel = s.brightness == Brightness.dark;
-  return Pal(
-    shell: s.surfaceContainerLowest,
-    bg: s.surface,
-    surf: s.surfaceContainer,
-    surf2: s.surfaceContainerLow,
-    navbg: s.surfaceContainer,
-    ink: s.onSurface,
-    muted: s.onSurfaceVariant,
-    dim: s.outline,
-    line: s.outlineVariant,
-    lineSoft: s.onSurface.withValues(alpha: 0.14),
-    accent: s.primary,
-    accLight: dunkel ? s.primary : s.onPrimaryContainer,
-    wash: s.primary.withValues(alpha: dunkel ? 0.14 : 0.12),
-    tint: s.primaryContainer,
-    tintLine: s.primary.withValues(alpha: 0.5),
-    tintInk: s.onPrimaryContainer,
-    scrim: s.scrim.withValues(alpha: dunkel ? 0.66 : 0.4),
-    onAcc: s.onPrimary,
-    accHover: s.onPrimaryContainer,
-  );
-}
-
-List<Color> _avatarAusSchema(ColorScheme s) => [
-      s.primary,
-      s.secondary,
-      s.tertiary,
-      s.primaryContainer,
-      s.secondaryContainer,
-      s.tertiaryContainer,
-    ];
-
-/// Alle Themen. [systemAkzent] faerbt die beiden Material-Themen ein
-/// (Material You); ohne ihn nehmen sie die Grundfarbe von Material 3. [glas] ist der
+/// Alle Themen. [material] sagt, wie das System gerade aussieht (Material You); ohne eigene
+/// Farben nimmt "Material" Googles Grundfarbe, mit [systemAkzent] eine daraus. [glas] ist der
 /// Stand des Macs: gibt es dort das Material, kommt am Ende "Liquid Glass" dazu.
-/// [hoherKontrast] geht nur dieses an; alle anderen hebt [lesbarePalette] an.
+/// [hoherKontrast] geht nur diese beiden an; alle anderen hebt [lesbarePalette] an.
 List<Thema> bauThemen(
-    {Color? systemAkzent, GlasStand glas = const GlasStand(), bool hoherKontrast = false}) {
-  final grund = systemAkzent ?? materialGrundfarbe;
-  final mDunkel = ColorScheme.fromSeed(seedColor: grund, brightness: Brightness.dark);
-  final mHell = ColorScheme.fromSeed(seedColor: grund);
+    {Color? systemAkzent,
+    GlasStand glas = const GlasStand(),
+    MaterialStand material = const MaterialStand(),
+    bool hoherKontrast = false}) {
   return [
     const Thema(
       id: 'nocturne',
@@ -216,26 +199,7 @@ List<Thema> bauThemen(
       avatar: avPalLight,
       dunkel: false,
     ),
-    Thema(
-      id: 'material',
-      name: const {'en': 'Material', 'de': 'Material'},
-      pal: palAusSchema(mDunkel),
-      avatar: _avatarAusSchema(mDunkel),
-      dunkel: true,
-      anzeigeSchrift: null,
-      monoSchrift: null,
-      chiffre: _punkte,
-    ),
-    Thema(
-      id: 'materialHell',
-      name: const {'en': 'Material light', 'de': 'Material hell'},
-      pal: palAusSchema(mHell),
-      avatar: _avatarAusSchema(mHell),
-      dunkel: false,
-      anzeigeSchrift: null,
-      monoSchrift: null,
-      chiffre: _punkte,
-    ),
+    ...m3Themen(material, hoch: hoherKontrast, systemAkzent: systemAkzent),
     const Thema(
       id: 'oled',
       name: {'en': 'Void', 'de': 'Leere'},
@@ -389,6 +353,7 @@ List<Thema> bauThemen(
       dunkel: true,
       chiffre: _wellen,
     ),
+    retroThema(dunkel: material.dunkel, hoch: hoherKontrast),
     ?liquidGlassThema(glas, hoch: hoherKontrast),
   ];
 }
@@ -398,7 +363,7 @@ List<Thema> bauThemen(
 /// Blendangriff. Und nicht "Liquid Glass": das ist ein anderes Programmfenster, keine
 /// andere Farbe.
 List<Thema> wanderKreis(List<Thema> alle) =>
-    alle.where((t) => t.dunkel && t.apple == null).toList();
+    alle.where((t) => t.dunkel && !t.eigenesFenster).toList();
 
 // ═════════════════════════════════════════════════════════ Der Schleier
 

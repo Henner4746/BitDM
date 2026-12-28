@@ -244,7 +244,7 @@ extension _Tastatur on _HomeState {
   /// Erst wenn es eine Identitaet und eine Chatliste gibt.
   bool get _hierGiltEinKuerzel =>
       (_schreibtischSchirme.contains(schirmArt(screen)) ||
-          const {'add', 'test', 'hilfe', 'nahHilfe'}.contains(screen)) &&
+          const {'add', 'test', 'hilfe'}.contains(screen)) &&
       enroll == null &&
       !_teilenSichtbar &&
       !sheet &&
@@ -411,9 +411,15 @@ extension _Tastatur on _HomeState {
       // zaehlt dazu — sonst haette er den Feldern beim Bildschirmwechsel den
       // Fokus weggenommen und behalten (am 30.07.2026 genau so gemessen: auf
       // 'restore' stand der Fokus auf dem Fang, nicht im Phrasenfeld).
+      // In "Material" bleibt die verdeckte Seite im Baum. Sie gibt den Fokus ab, aber erst nach
+      // diesem Bild: sonst saehe es hier aus, als haette ihn noch jemand.
+      if (_m3 != null) FocusManager.instance.applyFocusChangesIfNeeded();
       final jetzt = FocusManager.instance.primaryFocus;
       final frei =
-          jetzt == null || jetzt is FocusScopeNode || jetzt == _tastenFokus;
+          jetzt == null || jetzt is FocusScopeNode || jetzt == _tastenFokus ||
+          // Beim Verdecken gibt Flutter den Fokus an den Knopf davor zurueck, etwa den Reiter. Wer
+          // die Seite mit einer Taste geoeffnet hat, will aber in ihr weitermachen.
+          _m3 != null && _perTaste;
       if (!frei) return;
       // Wo genau ein Bildschirm nur ein Feld hat, gehoert der Fokus dorthin —
       // sonst muesste man erst mit der Maus hineinklicken, um zu tippen.
@@ -426,7 +432,7 @@ extension _Tastatur on _HomeState {
           _addFokus.requestFocus();
         // Nur am Rechner: im Browser eines Handys spraenge sonst die Tastatur
         // auf und deckte zu, worum es geht.
-        case 'secure' when imBrowser && _amRechner && st.faktoren.isEmpty:
+        case 'secure' when _amRechner && st.faktoren.isEmpty:
           _pwFokus.requestFocus();
         // Ohne Feld (Gruppe, in der man nicht mehr ist) bleibt es beim Fang.
         case 'chat' when _amRechner && _schreibzeileDa:
@@ -488,6 +494,11 @@ extension _Tastatur on _HomeState {
             const SingleActivator(LogicalKeyboardKey.enter, control: true): tun,
             const SingleActivator(LogicalKeyboardKey.numpadEnter, control: true):
                 tun,
+            // Am Mac ist es die Befehlstaste, und so steht es in der Uebersicht.
+            if (defaultTargetPlatform == TargetPlatform.macOS) ...{
+              const SingleActivator(LogicalKeyboardKey.enter, meta: true): tun,
+              const SingleActivator(LogicalKeyboardKey.numpadEnter, meta: true): tun,
+            },
           },
           child: kind,
         );
@@ -516,12 +527,16 @@ extension _Tastatur on _HomeState {
       'onboard' => imBrowser && st.alteDaten && !st.abgemeldetHinweis
           ? _zurWiederherstellung
           : doCreate,
-      // Seit 20.12.2026 mit der Kontrolle dazwischen (identitaet.dart).
-      'phrase' => _phraseHauptknopf,
-      // Im Browser steht dort das Passwortfeld (home/browser_start.dart).
-      'secure' => imBrowser && st.faktoren.isEmpty
-          ? _browserPasswortFestlegen
-          : _weiterNachSchutz,
+      // AUF DEN ZWOELF WOERTERN MIT ABSICHT KEINER: ein zweites Eingabe auf
+      // "Los geht’s" behauptete sonst, sie seien aufgeschrieben, und niemand
+      // erinnerte mehr daran. Mit Tab ist jeder Knopf zu erreichen.
+      'phrase' => null,
+      'erstkontakt' => _eingeladenVon == null
+          ? null
+          : reqErgebnis == null
+              ? sendReq
+              : () => go('chats'),
+      'secure' => st.faktoren.isEmpty ? _browserPasswortFestlegen : _weiterNachSchutz,
       'restore' => _stelleWieder,
       'add' => sendReq,
       'test' => st.testLaeuft ? null : () => st.verbindungPruefen(),

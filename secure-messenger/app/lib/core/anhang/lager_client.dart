@@ -32,6 +32,7 @@ import 'dart:typed_data';
 
 import 'package:meta/meta.dart';
 
+import '../net/eigener_server.dart';
 import '../net/eigenes_netz.dart';
 import '../net/netzweg.dart';
 import 'abbruch.dart';
@@ -120,6 +121,9 @@ class LagerClient {
   Uri pfadZu(String teil, String kennung) {
     // Klartext nur im eigenen Netz, wie beim Relay (eigenes_netz.dart).
     if (!serverWegTaugt(basis)) throw const LagerException(serverWegGrund);
+    if (istOnion(basis) && Netzweg.proxy == null) {
+      throw const LagerException(onionOhneTorGrund);
+    }
     return basis.replace(path: '/$teil/$kennung');
   }
 

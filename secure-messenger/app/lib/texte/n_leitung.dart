@@ -35,11 +35,13 @@ const Map<String, Map<String, String>> texteNLeitung = {
     'n_leitung.keinInternet':
         'There is a network, but the server cannot be found. Usually that means there is no internet.',
     'n_leitung.ratInternet':
-        'Open any website. If that fails too, it is your Wi-Fi or provider: restart the router or use another network.',
+        'If no website opens either, it is the network. Restart the router or use '
+            'another one.',
     'n_leitung.keineAntwort': 'No answer within {sek} seconds.',
     'n_leitung.serverWeg': 'The BitDM server cannot be reached.',
     'n_leitung.ratServer':
-        'BitDM keeps trying by itself. If other websites work, this network may be blocking BitDM (work, school, hotel): try another one.',
+        'BitDM keeps trying. If other websites work, this network may block BitDM. Use '
+            'another one.',
     'n_leitung.leitungTot':
         'The connection was dead. BitDM is setting it up again.',
     'n_leitung.ratGleich': 'Run the test again in a few seconds.',
@@ -57,7 +59,8 @@ const Map<String, Map<String, String>> texteNLeitung = {
     'n_leitung.funk': 'Contacts: {n}, in range: {m}',
     'n_leitung.funkTot': 'Switched on, but not running.',
     'n_leitung.ratFunk':
-        'Turn on Bluetooth on this device and allow BitDM to use nearby devices. Then switch “Nearby” off and on again in the settings.',
+        'Switch on Bluetooth and allow "Nearby devices". Then switch "Use Bluetooth" '
+            'off and on again.',
     'n_leitung.torDa': 'Tor answers at {wo}.',
     'n_leitung.torWeg': 'Tor is on, but nothing answers at {wo}.',
     'n_leitung.torFremd':
@@ -92,11 +95,13 @@ const Map<String, Map<String, String>> texteNLeitung = {
     'n_leitung.keinInternet':
         'Ein Netz ist da, aber der Server lässt sich nicht finden. Meistens fehlt dann das Internet.',
     'n_leitung.ratInternet':
-        'Öffne irgendeine Webseite. Geht das auch nicht, liegt es am WLAN oder am Anbieter: Starte den Router neu oder nimm ein anderes Netz.',
+        'Öffnet sich auch keine Webseite, liegt es am Netz. Starte den Router neu oder '
+            'nimm ein anderes.',
     'n_leitung.keineAntwort': 'Keine Antwort innerhalb von {sek} Sekunden.',
     'n_leitung.serverWeg': 'Der BitDM-Server ist nicht erreichbar.',
     'n_leitung.ratServer':
-        'BitDM versucht es von selbst weiter. Gehen andere Webseiten, sperrt vielleicht dieses Netz BitDM (Arbeit, Schule, Hotel): Nimm ein anderes.',
+        'BitDM versucht es weiter. Gehen andere Webseiten, sperrt vielleicht dieses '
+            'Netz BitDM. Nimm ein anderes.',
     'n_leitung.leitungTot':
         'Die Verbindung war tot. BitDM baut sie gerade neu auf.',
     'n_leitung.ratGleich': 'Prüfe es in ein paar Sekunden noch einmal.',
@@ -115,7 +120,8 @@ const Map<String, Map<String, String>> texteNLeitung = {
     'n_leitung.funk': 'Kontakte: {n}, in Reichweite: {m}',
     'n_leitung.funkTot': 'Eingeschaltet, läuft aber nicht.',
     'n_leitung.ratFunk':
-        'Schalte Bluetooth am Gerät ein und erlaube BitDM Geräte in der Nähe. Schalte „In der Nähe“ dann in den Einstellungen aus und wieder an.',
+        'Schalte Bluetooth ein und erlaube „Geräte in der Nähe“. Schalte „Bluetooth '
+            'benutzen“ dann aus und wieder an.',
     'n_leitung.torDa': 'Tor antwortet auf {wo}.',
     'n_leitung.torWeg': 'Tor ist an, aber auf {wo} antwortet nichts.',
     'n_leitung.torFremd':

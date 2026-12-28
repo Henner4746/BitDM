@@ -8,6 +8,7 @@ import 'package:flutter/material.dart' hide ConnectionState;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/verlauf_hilfe.dart';
+import '../support/zeichen_finder.dart';
 
 /// Zaehlt mit, wie oft aufgeraeumt wurde.
 class _Zaehlkern extends VerlaufKern {
@@ -200,7 +201,7 @@ void main() {
     await warte(tester);
     await tester.tap(zeileMit('Note to self').hitTestable().first, warnIfMissed: false);
     await warte(tester, 600);
-    expect(find.text('ONLY FOR YOU'), findsOneWidget);
+    expect(find.text(inMaterial ? 'Only for you' : 'ONLY FOR YOU'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('frist-knopf')));
     await warte(tester, 600);
     expect(find.byKey(const ValueKey('frist-std')), findsNothing,

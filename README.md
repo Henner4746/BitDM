@@ -7,7 +7,13 @@
 On first start, BitDM creates a key on your device. Your address *is* that key, so
 there is no account and nothing to register. [bitdm.net](https://bitdm.net/)
 
-<img src="secure-messenger/website/bilder/vorschau-en.png" width="720" alt="BitDM: a chat with Mara, and the line: messenger without a phone number">
+<a href="https://bitdm.net/screenshots.html"><img src="secure-messenger/website/bilder/app/chatliste-en.webp" width="150" alt="BitDM screenshot: All chats"></a>
+<a href="https://bitdm.net/screenshots.html"><img src="secure-messenger/website/bilder/app/chat-en.webp" width="150" alt="BitDM screenshot: A conversation"></a>
+<a href="https://bitdm.net/screenshots.html"><img src="secure-messenger/website/bilder/app/umfrage-en.webp" width="150" alt="BitDM screenshot: A poll"></a>
+<a href="https://bitdm.net/screenshots.html"><img src="secure-messenger/website/bilder/app/ohne-internet-en.webp" width="150" alt="BitDM screenshot: Directly over Bluetooth"></a>
+<a href="https://bitdm.net/screenshots.html"><img src="secure-messenger/website/bilder/app/thema-glas-hell-en.webp" width="150" alt="BitDM screenshot: Glass, light"></a>
+
+[More screenshots](https://bitdm.net/screenshots.html). Names and chats are made up.
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_3.0-6f62a8.svg)](LICENSE)
 ![Version](https://img.shields.io/badge/version-3.0.0-6f62a8)

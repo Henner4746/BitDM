@@ -9,8 +9,8 @@ fertige Release-APK in einem Emulator und schickt ihr die echten Intents.
 
 GEPRUEFT WIRD
   1. Link VOR dem Einrichten: der Startbildschirm sagt, dass er wartet.
-  2. Einrichten bis zur eigenen ID; danach oeffnet sich "Add contact" von
-     selbst mit der ID aus dem Link, und NICHTS wird von allein gesendet.
+  2. Einrichten in drei Schritten; der dritte zeigt die ID aus dem Link, und
+     NICHTS wird von allein gesendet.
   3. https-Link in die laufende App: dieselbe Activity, derselbe Prozess.
   4. Geteilter Text; ein Bild ohne Leseerlaubnis; ein Bildschirmfoto ueber
      den Teilen-Knopf von Android: die Auswahl bzw. ein Hinweis kommt.
@@ -159,28 +159,16 @@ def activities() -> int:
 
 
 def einrichten() -> None:
-    n = warte(r"^create identity$", 60)
+    n = warte(r"^get started$", 60)
     if not n:
-        raise RuntimeError("CREATE IDENTITY kam nicht: " + texte())
+        raise RuntimeError("GET STARTED kam nicht: " + texte())
     tippe(n)
     n = warte(r"^i wrote them down$", 60)
     if not n:
         raise RuntimeError("die 12 Woerter kamen nicht: " + texte())
     tippe(n)
-    # Kontrolle der Woerter, Faktoren, Rueckfrage: der kuerzeste ehrliche Weg.
-    for _ in range(12):
-        k = knoten()
-        if finde(r"^my id$", k) or finde(r"invite link|send request", k):
-            return
-        for m in (r"^later$", r"^skip for now$", r"^continue without$",
-                  r"^(ok|got it|not now)$", r"^continue$"):
-            n = finde(m, k)
-            if n and n["klick"]:
-                tippe(n)
-                break
-        else:
-            time.sleep(1.5)
-    raise RuntimeError("das Einrichten blieb stehen: " + texte())
+    if not warte(r"^your first contact$", 60):
+        raise RuntimeError("Schritt 3 kam nicht: " + texte())
 
 
 def main() -> int:
@@ -194,19 +182,24 @@ def main() -> int:
 
     # 1. Link vor dem Einrichten.
     intent("-a", "android.intent.action.VIEW", "-d", f"bitdm://add/{GAST_LANG}", "-p", PAKET)
-    n = warte(r"your invitation is here", 60)
+    n = warte(r"your invitation waits", 60)
     bild("link-vor-dem-einrichten")
     pruefe("bitdm://-Link vor dem Einrichten wird angekuendigt", n is not None, texte())
 
     # 2. Einrichten, danach die Seite mit der ID.
     einrichten()
-    n = warte(r"comes from an invite link", 30)
-    bild("add-contact-aus-link")
+    n = warte(r"once this id accepts your request", 30)
+    bild("schritt-3-aus-link")
     t = texte()
-    pruefe("nach dem Einrichten steht Add contact mit der ID aus dem Link", n is not None, t)
+    pruefe("Schritt 3 nimmt die Einladung aus dem Link auf", n is not None, t)
     pruefe("die ID steht vollstaendig im Feld",
            GAST_LANG in t.upper() or GAST in t.lower().replace("-", ""), t)
     pruefe("nichts ging von selbst hinaus", not re.search(r"pending|waiting for (confirmation|accept)", t, re.I), t)
+    n = finde(r"^(skip|continue)$")
+    pruefe("Schritt 3 laesst sich ueberspringen", n is not None, texte())
+    if n:
+        tippe(n)
+        time.sleep(3)
 
     # 3. https-Link in die laufende App.
     p0 = prozess()

@@ -16,6 +16,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../support/sende_stelle.dart';
 import '../support/woerter_probe_hilfe.dart';
+import '../support/zeichen_finder.dart';
 
 class FunkAttrappe implements Nahfunk {
   @override
@@ -66,17 +67,10 @@ void main() {
     await tester.runAsync(() async => st.boot());
     await tester.pumpWidget(BitApp(state: st));
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('CREATE IDENTITY'));
+    await tester.tap(find.text('GET STARTED'));
     await tester.pump(const Duration(milliseconds: 600));
     await warte(tester, 600);
-    await woerterNotiert(tester);
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('SKIP FOR NOW'));
-    await tester.pump(const Duration(milliseconds: 400));
-    // Seit 23.11.2026 fragt die App, bevor es ohne Schutz weitergeht (SEC-H1).
-    await tester.tap(find.byKey(const ValueKey('ohne-schutz-weiter')));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('CHATS'));
+    await bisInDieChats(tester);
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(
         find.byWidgetPredicate(
@@ -209,7 +203,7 @@ void main() {
 
   testWidgets('EINE UMFRAGE ANLEGEN UND ABSTIMMEN', (tester) async {
     await inDieUnterhaltung(tester);
-    await tester.tap(find.text('+').last);
+    await tester.tap(zeichen('+').last);
     await warte(tester);
     await tester.tap(textEgalWie('New poll'));
     await warte(tester);
@@ -254,7 +248,7 @@ void main() {
     await warte(tester);
     expect(textEgalWie('Delete for everyone?'), findsOneWidget,
         reason: 'ohne Rueckfrage waere ein Fehltipp endgueltig');
-    await tester.tap(find.widgetWithText(TextButton, 'Delete for everyone'));
+    await tester.tap(rueckfrageKnopf('Delete for everyone'));
     await warte(tester);
 
     expect(find.text('Tippfehler'), findsNothing);

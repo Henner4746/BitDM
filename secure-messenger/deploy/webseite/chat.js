@@ -1,5 +1,5 @@
 // Der Chat auf der Startseite: man kann hineinschreiben. Wer abschickt, sieht seine Nachricht und
-// bekommt gesagt, wo es in echt geht (Henrik, 27.12.2026). Nichts davon verlaesst die Seite.
+// bekommt gesagt, wo es in echt geht. Nichts davon verlaesst die Seite.
 (function () {
   'use strict';
   var chat = document.querySelector('.held-chat .app'), form = chat && chat.querySelector('form'), feld = form && form.querySelector('input'), verlauf = chat && chat.querySelector('.app-verlauf'), blatt = chat && chat.querySelector('.app-blatt');
@@ -30,26 +30,17 @@
     ['Erzähl das dem Hund. Der hört zu.', 'Tell the dog. He’s a good listener.'], ['Okay, jetzt ist sie leer. Kommt trotzdem.', 'Okay, it’s empty now. Come anyway.'], ['Ich habe neue gemacht.', 'I made a new pot.'], ['Du weißt, dass ich nur eine Webseite bin?', 'You know I’m just a website, right?']];
   // Auf vieles hat sie eine eigene Antwort. Die erste, die passt, gilt: Genaues steht vor Allgemeinem.
   var eigene = [
-    // KEIN WITZ, wenn es jemandem schlecht geht.
-    [/(umbringen|selbstmord|suizid|nicht mehr leben|will sterben|kill myself|suicid|want to die|end my life)/i, 'Kein Witz: Falls du das ernst meinst, rede bitte jetzt mit jemandem. 0800 111 0 111, kostenlos, Tag und Nacht. In Not 112.', 'No joke: if you mean that, please talk to someone now. findahelpline.com lists free help in your country.'],
     [/(nicht schlecht|nicht übel|not bad)/i, 'Nicht schlecht? Höher wird hier nicht gelobt.', 'Not bad? That’s the highest praise we give.'],
     [/(lecker|köstlich|schmeckt|delicious|yummy|tasty|best soup|beste suppe)/i, 'Endlich jemand mit Geschmack. Nachschlag?', 'Finally, someone with taste. Seconds?'],
     [/\b(fib|iaa|fbi|cia|nsa|bnd)\b/i, 'Pssst. Die Wände haben Ohren. Unser Chat zum Glück nicht.', 'Shh. The walls have ears. Luckily our chat doesn’t.'],
     [/passwor[td]/i, 'Schreib mir bloß nicht dein Passwort!', 'Don’t you dare send me your password!'],
     [/\b(hund|dog)\b/i, 'Der schläft. Neben deiner Schüssel.', 'He’s asleep. Next to your bowl.'],
-    [/\b(suppe|soup)\b/i, 'Kartoffelsuppe. Das Rezept ist streng geheim.', 'Potato soup. The recipe is top secret.'],
     [/\b(rezept|recipe)\b/i, 'Kriegst du nicht. Auch nicht verschlüsselt.', 'Not telling. Not even encrypted.'],
     [/\b(liebe dich|love you)\b/i, 'Ich dich auch. Bring trotzdem Brot mit.', 'Love you too. Bring bread anyway.'],
     [/\b(ex|exfreund|exfreundin)\b/i, 'Schreib dem Hund. Nicht deinem Ex.', 'Text the dog. Not your ex.'],
-    [/(nudes?\b|nacktbild|dick ?pic|\bsex\b)/i, 'Nein. Schick mir lieber ein Bild vom Brot.', 'No. Send me a picture of the bread instead.'],
     [/\b(chef|boss)\b/i, 'Dein Chef sitzt neben mir. Er isst deine Suppe.', 'Your boss is sitting next to me. Eating your soup.'],
-    [/(schei(ß|ss)|\bfuck|\barsch|\bshit\b)/i, 'So redest du mit der Frau, die den Schlüssel zur Hütte hat?', 'Is that how you talk to the woman with the key to the hut?'],
-    [/\b(drogen|gras|weed|drugs|koks)\b/i, 'Das in der Suppe ist Petersilie. Glaube ich.', 'That’s parsley in the soup. I think.'],
-    [/\b(leiche|mord|dead body|murder)\b/i, 'Nicht vor dem Essen.', 'Not before dinner.'],
     [/\b(bier|wein|schnaps|beer|wine)\b/i, 'War da. Der Hund schläft nicht ohne Grund.', 'There was some. There’s a reason the dog’s asleep.'],
-    [/\bminecraft\b/i, 'Hier gibt es auch Pilzsuppe. Aber nicht für dich.', 'We have mushroom stew, too. But not for you.'],
     [/\b(stiefmutter|schwiegermutter|stepmother|mother.in.law)\b/i, 'Dann koche ich lieber zwei Töpfe.', 'I’d better make two pots, then.'],
-    [/\bhenrik\b/i, 'Der hat mich gebaut und mir keinen Nachtisch gegeben.', 'He built me and never gave me dessert.'],
     [/\b(wer bist du|who are you)\b/i, 'Vergleich die Prüfnummer, dann weißt du es.', 'Compare the safety number and you’ll know.'],
     [/\b(anna|otto|reliefpfeiler|lagerregal)\b/i, 'Das liest sich von vorn wie von hinten. Nur die Suppe nicht.', 'That reads the same both ways. The soup doesn’t.'],
     [/^\W*sos\W*$/i, '... ..- .--. .--. .', '... --- ..- .--.'],
@@ -80,6 +71,10 @@
     [/(\bdumm|\bblöd|\bdoof|idiot|hässlich|stupid|\bugly\b)/i, 'Das sage ich der Suppe.', 'I’m telling the soup.'],
     [/(\bhilfe\b|\bhelp\b)/i, 'Setz dich. Iss was. Dann reden wir.', 'Sit down. Eat something. Then we’ll talk.'],
     [/^\W*(test\w*|asdf\w*|1234?)\W*$/i, 'Test bestanden. Und jetzt etwas Richtiges.', 'Test passed. Now say something real.'],
+    // Erst hier: was genauer passt, steht darueber.
+    [/\b(suppe|soup)\b/i, 'Kartoffelsuppe. Das Rezept ist streng geheim.', 'Potato soup. The recipe is top secret.'],
+    [/\bminecraft\b/i, 'Hier gibt es auch Pilzsuppe. Aber nicht für dich.', 'We have mushroom stew, too. But not for you.'],
+    [/\bhenrik\b/i, 'Der hat mich gebaut und mir keinen Nachtisch gegeben.', 'He built me and never gave me dessert.'],
     [/\b(gleich da|unterwegs|kommen|almost there|on (my|our) way|coming)\b/i, 'Beeilt euch, sie wird kalt!', 'Hurry, it’s getting cold!'],
     [/^\W*(hallo|hi|hey|moin|servus|na|hello|yo|guten (tag|morgen|abend)|good (morning|evening))\b/i, 'Hallo! Du bist zu spät.', 'Hello! You’re late.'],
     [/^\W*(ja|jo|jep|ok|okay|klar|yes|yep|sure)\W*$/i, 'Gut. Dann deck den Tisch.', 'Good. Then set the table.'],
@@ -99,12 +94,19 @@
     return antworten[nr++ % antworten.length][sp];
   }
   // OSTEREI: Wer Maras Suppe schlechtmacht, dem loest sich das ganze Fenster in Luft auf. Es bleibt
-  // weg, bis die Seite neu geladen wird (Henrik, 27.12.2026: ohne Entschuldigung).
+  // weg, bis die Seite neu geladen wird.
+  // ES MUSS UM DIE SUPPE GEHEN, im selben Satzteil: "Bad day, need soup" ist keine Beleidigung, und
+  // "The soup isn't bad at all" ist ein Lob.
+  var mies = '(schlecht|eklig|ekelhaft|widerlich|scheu(ß|ss)lich|furchtbar|schrecklich|grauenhaft|ungenie(ß|ss)bar|mies|übel|bäh|igitt|versalzen|fad|mist|müll|sch.i(ß|ss)|bad|awful|terrible|horrible|disgusting|gross|nasty|yuck|garbage|trash|the worst|too salty)', essen = '(supp|soup|essen|food)';
+  var beleidigung = [essen + '\\S* (ist |war |schmeckt |riecht |is |was |tastes |smells )?(\\S+ ){0,2}?' + mies, '(^|\\s)' + mies + '(e|er|es|en)? (\\S+ )?' + essen, '^(das |es |sie |it |that |this )?(schmeckt|tastes?) (\\S+ ){0,2}?' + mies, '(hasse|hate) (\\S+ )?' + essen, essen + '\\S* sucks'].map(function (m) { return new RegExp(m, 'i'); });
+  var verneint = new RegExp('(nicht|nie|kein\\S*|not|never|(is|was|are|ai|does)n.?t|isnt) (\\S+ ){0,2}?' + mies, 'i');
   function schlecht(t) {
-    if (/nicht (so |ganz |mal |übel|schlecht)*(schlecht|übel|eklig)|not (so |too |that |half )?bad/i.test(t)) return false;
-    var mies = /schlecht|eklig|ekel|widerlich|scheu(ß|ss)lich|furchtbar|schrecklich|grauenhaft|ungenie(ß|ss)bar|\bmiese?\b|übel|kotz|\bbäh|igitt|versalzen|\bfade?\b|schei(ß|ss)|\bmist\b|müll|\bhasse\b|\bbad\b|awful|terrible|horrible|disgusting|nasty|yuck|\bhate\b|sucks|worst|too salty|garbage|trash/i;
-    if (/supp|soup|\bessen\b|\bfood\b|schmeck|tastes?\b/i.test(t) && mies.test(t)) return true;
-    return /schmeck(t|en)?( mir| uns| echt| gar| überhaupt| wirklich| leider)* nicht|supp\S* (ist |war )?(echt |gar |wirklich |leider )*nicht (gut|lecker)|mag (deine |die |keine )*supp\S*( gar| überhaupt)* ?(nicht)?$|(don.?t|do not) like (your |the )?soup|soup (is |was )?(not|isn.?t|wasn.?t) (good|tasty)|doesn.?t taste/i.test(t) && !/^ich mag (deine |die )?supp\S*$/i.test(t);
+    return t.split(/[,.;:!?\n]+|\s(?:und|aber|and|but)\s/i).some(function (x) {
+      x = x.trim();
+      if (verneint.test(x)) return false;
+      if (beleidigung.some(function (m) { return m.test(x); })) return true;
+      return /schmeck(t|en)?( mir| uns| echt| gar| überhaupt| wirklich| leider)* nicht|supp\S* (ist |war )?(echt |gar |wirklich |leider )*nicht (gut|lecker)|mag (deine |die |diese )?supp\S*( gar| überhaupt| echt| wirklich)* nicht|mag keine supp|(don.?t|do not) like (your |the |this )?soup|soup (is |was )?(not|isn.?t|wasn.?t) (good|tasty)|doesn.?t taste/i.test(x);
+    });
   }
   var kasten = chat.parentNode, ruhig = window.matchMedia('(prefers-reduced-motion: reduce)');
   function beleidigt(t) {
@@ -167,6 +169,13 @@
     if (!inhalt || wartet) return;
     wartet = beruehrt = true; feld.value = '';
     var fuss = blase(inhalt, true);
+    // KEIN WITZ, wenn es jemandem schlecht geht, und danach auch keine Werbung fuer die App.
+    var ernst = window.bitdmNotlage(inhalt);
+    if (ernst === 1) { setTimeout(function () { haken(fuss); wartet = false; }, 500); return; }   // noch offen: Mara schweigt
+    if (ernst) {
+      setTimeout(function () { var h = blase('', false).parentNode; h.lastChild.remove(); window.bitdmHilfe(h, de() ? 'de' : 'en', true); wartet = false; }, 500);
+      return;
+    }
     if (beleidigt(inhalt)) return;
     setTimeout(function () { haken(fuss); }, 500);
     setTimeout(function () {

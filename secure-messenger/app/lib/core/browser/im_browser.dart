@@ -11,20 +11,11 @@
 
 import 'package:flutter/foundation.dart' show ValueNotifier, kIsWeb;
 
-import 'browser_zugang.dart' show browserAlsApp;
-
 /// Nur fuer Tests: true tut so, als liefe die App im Browser.
 bool? imBrowserFuerTests;
 
 /// Ob BitDM im Browser laeuft.
 bool get imBrowser => imBrowserFuerTests ?? kIsWeb;
-
-/// Nur fuer Tests, wie [imBrowserFuerTests].
-bool? alsHomeAppFuerTests;
-
-/// Ob BitDM vom Home-Bildschirm (iPhone) oder als eigenes Fenster laeuft. Das
-/// ist fuer Safari eine eigene App mit eigenem, leerem Speicher.
-bool get alsHomeApp => alsHomeAppFuerTests ?? (kIsWeb && browserAlsApp());
 
 /// Ob der Browser zugesagt hat, die Daten von BitDM nicht von selbst
 /// wegzuraeumen (`browserSpeicherBehalten`). null: noch nicht gefragt.

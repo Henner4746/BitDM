@@ -41,6 +41,7 @@ extension _Zahlung on _HomeState {
     // Die Huelle ist eingabe_dialog.dart: quer mit Tastatur blieb hier von
     // Adresse und Betrag nichts zu sehen, und ein Tipp daneben warf alles weg.
     await _zeigeEingabe(
+      voll: true,
       titel: t('payReqNew'),
       gefuellt: () => [ziel, betrag, notiz].any((f) => f.text.trim().isNotEmpty),
       inhalt: (neu) {
@@ -67,9 +68,17 @@ extension _Zahlung on _HomeState {
         return [
               Wrap(spacing: 6, runSpacing: 6, children: [
                 for (final w in Waehrung.values)
+                  if (_m3 != null)
+                    _m3Wahlchip(w.anzeigename, key: ValueKey('waehrung-${w.code}'), an: waehrung == w, waehle: () {
+                      waehrung = w;
+                      neu(() => pruefung = ziel.text.isEmpty ? null : pruefe());
+                    })
+                  else
                   ChoiceChip(
                     key: ValueKey('waehrung-${w.code}'),
-                    label: Text(w.anzeigename, style: mono(size: 12, color: p.ink)),
+                    label: Semantics(
+                        value: _gewaehltAmMac(waehrung == w),
+                        child: Text(w.anzeigename, style: mono(size: 12, color: p.ink))),
                     selected: waehrung == w,
                     onSelected: (_) {
                       waehrung = w;
@@ -137,6 +146,9 @@ extension _Zahlung on _HomeState {
                   },
                   child: Text(fragt ? t('walletLoading') : '+ ${t('payFromWallet')}'),
                 )),
+              // JEDES FELD HAT DORT SEINEN EIGENEN RUNDEN KASTEN, ohne Abstand stiessen sie
+              // aneinander (AP-044).
+              if (_eigeneForm) const SizedBox(height: 8),
               if (testnetz != null)
                 Text(t('payTestnet').replaceFirst('{n}', testnetz!),
                     style: mono(size: 11, weight: FontWeight.w600, color: p.tintInk)),
@@ -157,6 +169,7 @@ extension _Zahlung on _HomeState {
                   decoration: feld('${t('payReqAmount')} · ${waehrung.einheit}'),
                   onChanged: geaendert,
                 )),
+              if (_eigeneForm && waehrung != Waehrung.lightning) const SizedBox(height: 8),
               Feldname(t('payReqNote'), TextField(
                 autofillHints: ausfuellen,
                 key: const ValueKey('zahlung-notiz'),
@@ -389,7 +402,10 @@ extension _Zahlung on _HomeState {
             zeile(
                 '${z.waehrung.anzeigename} · '
                 '${z.waehrung == Waehrung.lightning ? t('payAskToLn') : t('payAskTo')}',
-                Container(
+                _m3 != null
+                    ? _m3Adressfeld(z.ziel, const ValueKey('zahlung-frage-ziel'),
+                        klein: z.waehrung == Waehrung.lightning)
+                    : Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(10),
                   decoration: _deko(

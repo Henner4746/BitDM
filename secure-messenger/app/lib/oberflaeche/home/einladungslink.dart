@@ -21,7 +21,8 @@ extension _Einladungslink on _HomeState {
     });
   }
 
-  /// Oeffnet "Kontakt hinzufuegen" mit der wartenden ID im Feld — wenn die
+  /// Oeffnet "Kontakt hinzufuegen" mit der wartenden ID im Feld, oder zeigt
+  /// sie in Schritt 3 des Einstiegs — wenn die
   /// App offen ist und nichts laeuft, das vorgeht. Sonst wartet sie weiter.
   ///
   /// Gesendet wird hier NICHTS. Die Anfrage geht erst mit "Anfrage senden"
@@ -57,6 +58,8 @@ extension _Einladungslink on _HomeState {
     nameCtl.clear();
     _einladungsId = id;
     reqErgebnis = null;
+    // SCHRITT 3 DES EINSTIEGS zeigt den Kontakt selbst (erster_kontakt.dart).
+    if (screen == 'erstkontakt') return setState(() {});
     go('add');
   }
 
@@ -107,37 +110,6 @@ extension _Einladungslink on _HomeState {
               const SizedBox(height: 12),
               _hinweisKasten(t(schluessel), warnend: false),
             ];
-
-  /// "Ich habe eine Einladung" auf dem Startbildschirm, solange keine wartet.
-  ///
-  /// FUER ALLE, BEI DENEN KEIN LINK ANKOMMT. Auf dem iPhone kennt das BitDM vom
-  /// Home-Bildschirm die Einladung aus Safari nicht (eigener Speicher), am PC
-  /// oeffnet ein Link nur die Webseite, und unter Android findet nicht jeder
-  /// nach dem Installieren zur Einladungsseite zurueck. Kopiert haben sie den
-  /// Link alle schon; bis dahin mussten sie sich nach dem Einrichten selbst
-  /// zu "Kontakt hinzufuegen" durchfragen.
-  ///
-  /// Leise und ganz unten: der erste Weg bleibt "Identitaet erstellen".
-  List<Widget> _einladungAusAblage() => _einladungen.wartend != null
-      ? const []
-      : [
-          const SizedBox(height: 8),
-          _textVerweis(t('n_einladen.habeEinladung'), _nimmEinladungAusAblage,
-              key: const ValueKey('onboard-einladung')),
-        ];
-
-  /// Liest die Zwischenablage — NUR AUF DIESEN TIPP, nie von selbst — und
-  /// merkt sich die ID wie bei einem angetippten Link.
-  Future<void> _nimmEinladungAusAblage() async {
-    final text = await _ablageText();
-    if (!mounted) return;
-    if (text == null) return _qrHinweis('n_apple.einsetzenNeinLink');
-    final id = findeId(text, gueltig: st.adresseGueltig);
-    _einladungen.nimmId(id);
-    _qrHinweis(id == null
-        ? 'n_einladen.keineEinladungInAblage'
-        : 'n_einladen.einladungGenommen');
-  }
 
   /// Der Text der Zwischenablage, oder ''. Im Browser darf der Mensch das
   /// Lesen ablehnen, und mancher kann es gar nicht: beides wirft. Bis

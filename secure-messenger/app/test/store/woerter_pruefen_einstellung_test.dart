@@ -1,8 +1,9 @@
-// woerter_pruefen_einstellung_test.dart — "Spaeter" bei der Kontrolle der
-// zwoelf Woerter ueberlebt einen Neustart (AppPreferences.woerterPruefen).
+// woerter_pruefen_einstellung_test.dart — "Spaeter" bei den zwoelf Woertern
+// ueberlebt einen Neustart (AppPreferences.woerterPruefen), ebenso die Merker
+// fuer die eine Frage und die Karte "App-Passwort".
 //
-// Direkt an der Speicherschicht: die Erinnerung soll beim NAECHSTEN Start
-// kommen, also muss die Marke in der verschluesselten Datenbank stehen und
+// Direkt an der Speicherschicht: die Karte soll auch beim NAECHSTEN Start
+// dastehen, also muss die Marke in der verschluesselten Datenbank stehen und
 // nicht nur im Speicher der laufenden App.
 
 import 'dart:io';
@@ -38,7 +39,11 @@ void main() {
         reason: 'ohne "Spaeter" darf keine Erinnerung kommen');
     expect(chats.ladeEinstellungen().sicherungAngebot, isFalse);
     chats.speichereEinstellungen(chats.ladeEinstellungen()
-        .copyWith(woerterPruefen: true, sicherungAngebot: true));
+        .copyWith(
+            woerterPruefen: true,
+            woerterGefragt: true,
+            schutzAnbieten: true,
+            sicherungAngebot: true));
     db.close();
 
     // "Neustart": dieselbe Datei, neu geoeffnet.
@@ -47,6 +52,8 @@ void main() {
     final p = chats.ladeEinstellungen();
     expect(p.woerterPruefen, isTrue,
         reason: '"Spaeter" ging beim Neustart verloren — die Erinnerung kaeme nie');
+    expect(p.woerterGefragt, isTrue, reason: 'die eine Frage kaeme noch einmal');
+    expect(p.schutzAnbieten, isTrue);
     expect(p.sicherungAngebot, isTrue,
         reason: 'das Angebot "Sicherung einspielen" ueberlebt den Neustart nicht');
     // Die anderen Einstellungen bleiben, wie sie waren.
@@ -59,7 +66,7 @@ void main() {
     db = EncryptedDatabase.open(pfad, derived.databaseKey);
     chats = ChatRepository(db, SignalStoreRepository(db));
     expect(chats.ladeEinstellungen().woerterPruefen, isFalse,
-        reason: 'die Erinnerung kaeme bei jedem Start wieder statt einmal');
+        reason: 'die Karte kaeme wieder, obwohl sie gesichert sind');
     expect(chats.ladeEinstellungen().sicherungAngebot, isFalse);
     db.close();
   });

@@ -5,7 +5,7 @@ part of '../home.dart';
 
 extension _Verteilerlisten on _HomeState {
   /// Eine Zeile fuer eine Verteilerliste — Antippen oeffnet das Schreibblatt.
-  Widget verteilerZeile(Verteiler v) => _apple != null
+  Widget verteilerZeile(Verteiler v) => _eigeneForm
       ? _appleChatZeile(
           key: ValueKey('verteiler-${v.id}'),
           id: v.id,
@@ -15,7 +15,7 @@ extension _Verteilerlisten on _HomeState {
           vorschau: '${t('listTag')} · ${_mitgliederZahl(v.mitglieder.length)}',
           onTap: () => verteilerBlatt(v),
         )
-      : InkWell(
+      : _alsKnopf(InkWell(
         key: ValueKey('verteiler-${v.id}'),
         onTap: () => verteilerBlatt(v),
         child: Padding(
@@ -38,7 +38,7 @@ extension _Verteilerlisten on _HomeState {
             ])),
           ]),
         ),
-      );
+      ));
 
   /// Schreiben an eine Verteilerliste, sie aendern oder loeschen.
   ///
@@ -110,19 +110,24 @@ extension _Verteilerlisten on _HomeState {
               20 + MediaQuery.of(ctx).viewInsets.bottom),
           child: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(v.name, style: doto(size: 18, weight: FontWeight.w600, color: p.ink)),
-              const SizedBox(height: 4),
-              Text(t('listExplain'), style: mono(size: 11, color: p.dim, height: 1.5)),
-              const SizedBox(height: 8),
-              Wrap(spacing: 6, runSpacing: 6, children: [
-                for (final m in v.mitglieder) marke(kontaktTitel(m)),
-              ]),
-              const SizedBox(height: 12),
+              if (_m3 != null) _m3VerteilerKopf(v) else ...[
+                Text(v.name, style: doto(size: 18, weight: FontWeight.w600, color: p.ink)),
+                const SizedBox(height: 4),
+                Text(t('listExplain'), style: mono(size: 11, color: p.dim, height: 1.5)),
+                const SizedBox(height: 8),
+                Wrap(spacing: 6, runSpacing: 6, children: [
+                  for (final m in v.mitglieder) marke(kontaktTitel(m)),
+                ]),
+                const SizedBox(height: 12),
+              ],
               Container(
                 constraints: const BoxConstraints(minHeight: Masse.eingabeHoehe),
                 alignment: Alignment.centerLeft,
-                decoration: _deko(color: p.surf2, borderRadius: BorderRadius.circular(Masse.eingabeRund), border: Border.all(color: p.line)),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+                decoration: _m3 != null
+                    ? BoxDecoration(
+                        color: _m3!.s.surfaceContainerHighest, borderRadius: BorderRadius.circular(M3Ecke.sehrGross))
+                    : _deko(color: p.surf2, borderRadius: BorderRadius.circular(Masse.eingabeRund), border: Border.all(color: p.line)),
+                padding: EdgeInsets.symmetric(horizontal: _m3 != null ? 20 : 14, vertical: _m3 != null ? 4 : 2),
                 child: Feldname(t('message'), TextField(
                   autofillHints: ausfuellen,
                   key: const ValueKey('verteiler-text'),
@@ -244,6 +249,7 @@ extension _Verteilerlisten on _HomeState {
     }
 
     await _zeigeEingabe(
+      voll: true,
       titel: t(aendere == null ? 'listCreate' : 'n_zeit.listeAendern'),
       gefuellt: () =>
           name.text.trim() != (aendere?.name ?? '') ||

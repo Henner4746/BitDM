@@ -42,6 +42,9 @@ extension _GruppenMitglied on _HomeState {
                 ContactState.incomingPending => 'n_gruppen.fragtAn',
                 _ => 'n_gruppen.keinKontakt',
               };
+        if (_m3 != null) {
+          return _m3MitgliedInfo(ctx, adresse, stand: stand, kontakt: kontakt, blockiert: blockiert);
+        }
         return SafeArea(
           child: SingleChildScrollView(
             key: const ValueKey('mitglied-blatt'),
@@ -175,7 +178,7 @@ extension _GruppenMitglied on _HomeState {
         key: key,
         padding: const EdgeInsets.symmetric(vertical: 5),
         child: Row(children: [
-          Identicon(adresse, 22, avp, 5),
+          _personBild(adresse, 22, 5),
           const SizedBox(width: 10),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(adresse == st.meineAdresse ? t('n_gruppen.du') : kontaktTitel(adresse),
@@ -397,7 +400,7 @@ extension _GruppenMitglied on _HomeState {
   /// Das Zeichen einer Gruppe: die Zahl der Mitglieder im Kasten — in der
   /// Liste und im Kopf des Chats dasselbe (bis 22.12.2026 stand dort ein
   /// Muster, das man fuer eine andere Unterhaltung halten konnte).
-  Widget gruppenZeichen(Gruppe g, double groesse) => Container(
+  Widget gruppenZeichen(Gruppe g, double groesse) => _retro != null ? _retroBild('person.2.fill', groesse) : Container(
         width: groesse, height: groesse, alignment: Alignment.center,
         decoration: _deko(color: p.tint, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.tintLine)),
         child: FittedBox(

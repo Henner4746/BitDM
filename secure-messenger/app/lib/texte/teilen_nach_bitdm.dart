@@ -24,7 +24,7 @@ const Map<String, Map<String, String>> texteTeilenNachBitdm = {
     'teilen_nach_bitdm.bereitEins': '1 picture ready',
     'teilen_nach_bitdm.bereitMehr': '{n} pictures ready',
     'teilen_nach_bitdm.metaHinweis':
-        'Before sending, BitDM removes location and camera data. If that does not work, the app asks you first.',
+        'BitDM removes place and camera data. If that fails, it asks you first.',
     'teilen_nach_bitdm.sendenEins': 'Send picture',
     'teilen_nach_bitdm.sendenMehr': 'Send {n} pictures',
     'teilen_nach_bitdm.verwerfen': 'Remove',
@@ -50,7 +50,8 @@ const Map<String, Map<String, String>> texteTeilenNachBitdm = {
     'teilen_nach_bitdm.bereitEins': '1 Bild bereit',
     'teilen_nach_bitdm.bereitMehr': '{n} Bilder bereit',
     'teilen_nach_bitdm.metaHinweis':
-        'Vor dem Senden entfernt BitDM Ort und Kameradaten. Klappt das nicht, fragt die App dich vorher.',
+        'Ort und Kameradaten nimmt BitDM heraus. Klappt das nicht, fragt es dich '
+            'vorher.',
     'teilen_nach_bitdm.sendenEins': 'Bild senden',
     'teilen_nach_bitdm.sendenMehr': '{n} Bilder senden',
     'teilen_nach_bitdm.verwerfen': 'Entfernen',

@@ -39,6 +39,7 @@ import shutil
 import socket
 import sqlite3
 import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
@@ -5029,7 +5030,7 @@ def _geraet():
 
 
 def _liste(user, epoche, geraete, unterzeichner, *, signer_ik=None,
-           signer_gs=None, zeit=None):
+           signer_gs=None, zeit=None, zweck=None):
     """Baut und unterschreibt eine Fassung. geraete: {device_id: geraet}."""
     import relay_server as rs
     if zeit is None:
@@ -5043,7 +5044,7 @@ def _liste(user, epoche, geraete, unterzeichner, *, signer_ik=None,
     return rs.GeraetelisteRequest(
         liste=roh,
         sig_identitaet=b64(sign(signer_ik or user["priv"], nachricht)),
-        sig_geraet=b64(sign(gs["priv"], nachricht)))
+        sig_geraet=b64(sign(gs["priv"], nachricht)), zweck=zweck)
 
 
 def _setze(rs, anfrage):
@@ -5157,10 +5158,14 @@ def test_ohne_liste_geht_auch_eine_spaetere_fassung(relay):
     assert rs.hole_geraeteliste(henrik["user_id"], _Anfrage())["liste"] == fuenf.liste
     assert _geraete(rs, henrik["user_id"]) == [7]
     assert _melde_an_mit(rs, henrik, 1, a)["ok"] is True
-    # AB JETZT IST SIE BEKANNT: genau +1, kein Sprung, keine aeltere.
-    for falsch in (1, 4, 5, 7, 4096):
+    # AB JETZT IST SIE BEKANNT: keine aeltere, und fuer ein Geraet ausserhalb
+    # der Liste kein Sprung.
+    for falsch in (1, 4, 5):
         assert _status(lambda e=falsch: _setze(
             rs, _liste(henrik, e, {1: a}, 1, zeit=1))) == 409
+    for falsch in (7, 4096):
+        assert _status(lambda e=falsch: _setze(
+            rs, _liste(henrik, e, {9: _geraet()}, 9))) == 409
     assert _setze(rs, _liste(henrik, 6, {1: a}, 1))["epoche"] == 6
 
 
@@ -5225,6 +5230,169 @@ def test_eine_app_bis_2_3_1_legt_weiter_mit_fassung_1_an(relay):
     a = _geraet()
     assert _setze(rs, _liste(henrik, 1, {1: a}, 1))["epoche"] == 1
     assert _setze(rs, _liste(anna, 4, {1: a}, 1))["epoche"] == 4
+
+
+# ----- Eine verlorene oder aeltere Liste wiederherstellen (§13) -----
+
+
+def _abruf(rs, user):
+    return rs.hole_geraeteliste(user["user_id"], _Anfrage())
+
+
+def test_ein_mitglied_der_gespeicherten_liste_darf_springen(relay):
+    """Der Relay steht noch bei Fassung 2 (alte Sicherung); ein Geraet dieser
+    Liste bringt die, die inzwischen gilt."""
+    rs = relay
+    henrik = make_user()
+    a, b, c = _geraet(), _geraet(), _geraet()
+    _setze(rs, _liste(henrik, 1, {1: a}, 1))
+    _setze(rs, _liste(henrik, 2, {1: a, 7: b}, 1))
+    for g, k in ((1, a), (7, b)):
+        _melde_an_mit(rs, henrik, g, k)
+    # Fassung 6: Geraet 7 ist seit langem abgemeldet, Geraet 9 dazugekommen.
+    # Die Zeit der Unterschrift ist dafuer egal.
+    sechs = _liste(henrik, 6, {1: a, 9: c}, 1, zeit=1)
+    assert _setze(rs, sechs) == {"ok": True, "epoche": 6}
+    assert _abruf(rs, henrik)["liste"] == sechs.liste
+    assert _geraete(rs, henrik["user_id"]) == [1], "Geraet 7 ist wieder draussen"
+    assert _status(lambda: _melde_an_mit(rs, henrik, 7, b)) == 403
+    # Zurueck geht es nicht, und danach wie immer.
+    for e in (2, 5, 6):
+        assert _status(lambda e=e: _setze(
+            rs, _liste(henrik, e, {1: a, 7: b}, 1))) == 409
+    assert _setze(rs, _liste(henrik, 7, {1: a}, 1))["epoche"] == 7
+    # Auch mit der Fassung, in der sich der Unterzeichner selbst abmeldet.
+    _setze(rs, _liste(henrik, 8, {1: a, 9: c}, 1))
+    assert _setze(rs, _liste(henrik, 11, {1: a}, 9, signer_gs=c))["epoche"] == 11
+    # Und nie weiter als bei der Anlage.
+    assert _status(lambda: _setze(rs, _liste(
+        henrik, rs.EPOCHE_ANLAGE_MAX + 1, {1: a}, 1))) == 409
+
+
+def test_wer_nicht_in_der_liste_steht_springt_nicht(relay):
+    rs = relay
+    henrik = make_user()
+    a, b = _geraet(), _geraet()
+    eins = _liste(henrik, 1, {1: a}, 1)
+    _setze(rs, eins)
+    for zweck in (None, "beleg", "zuruecksetzen"):
+        # Mit den echten Geraeten daneben: nie, auch nicht als Zuruecksetzen.
+        assert _status(lambda z=zweck: _setze(rs, _liste(
+            henrik, 5, {1: a, 7: b}, 7, zweck=z))) == 409
+        # Dieselbe Kennung mit anderem Schluessel ist ein anderes Geraet.
+        assert _status(lambda z=zweck: _setze(rs, _liste(
+            henrik, 5, {1: b, 7: a}, 1, zweck=z))) == 409
+    # Allein ohne die ausdrueckliche Angabe auch nicht.
+    for zweck in (None, "beleg"):
+        assert _status(lambda z=zweck: _setze(rs, _liste(
+            henrik, 5, {7: b}, 7, zweck=z))) == 409
+    assert _abruf(rs, henrik)["liste"] == eins.liste
+
+
+def test_zuruecksetzen_darf_springen_aber_nur_frisch(relay):
+    rs = relay
+    henrik = make_user()
+    a, b = _geraet(), _geraet()
+    _setze(rs, _liste(henrik, 1, {1: b}, 1))
+    _melde_an_mit(rs, henrik, 1, b)
+    jetzt = int(time.time())
+    alt = _liste(henrik, 17, {1: a}, 1, zweck="zuruecksetzen", zeit=jetzt - 2 * 3600)
+    assert _status(lambda: _setze(rs, alt)) == 409
+    assert _setze(rs, _liste(henrik, 17, {1: a}, 1, zweck="zuruecksetzen",
+                             zeit=jetzt))["epoche"] == 17
+    assert _status(lambda: _melde_an_mit(rs, henrik, 1, b)) == 403
+    assert _melde_an_mit(rs, henrik, 1, a)["ok"] is True
+
+
+def test_eine_alte_nur_ich_liste_setzt_nicht_zurueck(relay):
+    """Auch als naechste Fassung nicht: ein Geraet, das seine gemerkte Liste
+    nachreicht, wirft damit kein anderes hinaus."""
+    rs = relay
+    henrik = make_user()
+    a, b = _geraet(), _geraet()
+    _setze(rs, _liste(henrik, 1, {1: b}, 1))
+    jetzt = int(time.time())
+    assert _status(lambda: _setze(rs, _liste(
+        henrik, 2, {1: a}, 1, zeit=jetzt - 25 * 3600))) == 409
+    # Als Beleg nie, auch frisch nicht.
+    assert _status(lambda: _setze(rs, _liste(
+        henrik, 2, {1: a}, 1, zweck="beleg"))) == 409
+    assert rs.gespeicherte_liste(henrik["user_id"])[0] == 1
+    # Eine App ab 2.0.0 setzt weiter zurueck wie bisher, auch mit schiefer Uhr.
+    assert _setze(rs, _liste(henrik, 2, {1: a}, 1, zeit=jetzt - 3 * 3600))["epoche"] == 2
+
+
+def test_eine_hoehere_fassung_bleibt_als_beleg_liegen(relay):
+    rs = relay
+    henrik, mallory = make_user(), make_user()
+    a, b, c = _geraet(), _geraet(), _geraet()
+    # Ohne Liste gibt es nichts zu belegen, und "beleg" legt keine an.
+    assert _status(lambda: _setze(rs, _liste(henrik, 5, {1: a}, 1, zweck="beleg"))) == 409
+    assert rs.gespeicherte_liste(henrik["user_id"]) is None
+    _setze(rs, _liste(henrik, 1, {1: b}, 1))
+    assert _abruf(rs, henrik)["beleg"] is None, "das Feld sagt: dieser Relay kann es"
+
+    # Eine App bis 3.0.0 reicht ihre gemerkte ohne Angabe ein: abgelehnt wie
+    # bisher, aber nicht vergessen.
+    fuenf = _liste(henrik, 5, {1: a}, 1, zeit=1)
+    leitung = _Leitung()
+    rs.connections[henrik["user_id"]] = {1: leitung}
+    try:
+        assert _status(lambda: _setze(rs, fuenf)) == 409
+        assert leitung.empfangen == [{"type": "geraeteliste", "epoche": 1}]
+        assert _status(lambda: _setze(rs, fuenf)) == 409
+        assert len(leitung.empfangen) == 1, "einmal genuegt"
+        assert leitung.geschlossen is None
+    finally:
+        rs.connections.clear()
+    assert _abruf(rs, henrik)["beleg"]["liste"] == fuenf.liste
+    # Auch die naechste Nummer, wenn sie mehrere nennt (403 wie bisher).
+    assert _status(lambda: _setze(rs, _liste(henrik, 2, {1: a, 7: c}, 1))) == 403
+
+    # Nur die hoechste, und nur gueltig unterschriebene.
+    assert _status(lambda: _setze(rs, _liste(henrik, 4, {1: a}, 1, zweck="beleg"))) == 409
+    assert _status(lambda: _setze(rs, _liste(
+        henrik, 9, {1: a}, 1, zweck="beleg", signer_gs=c))) == 403
+    assert _status(lambda: _setze(rs, _liste(
+        henrik, 9, {1: a}, 1, zweck="beleg", signer_ik=mallory["priv"]))) == 403
+    assert _status(lambda: _setze(rs, _liste(
+        henrik, rs.EPOCHE_ANLAGE_MAX, {1: a}, 1, zweck="beleg"))) == 409
+    assert _abruf(rs, henrik)["beleg"]["liste"] == fuenf.liste
+    # Die Form einer Selbstabmeldung: der Unterzeichner fehlt darin.
+    sechs = _liste(henrik, 6, {1: a}, 7, signer_gs=c, zweck="beleg")
+    assert _status(lambda: _setze(rs, sechs)) == 409
+    assert _abruf(rs, henrik)["beleg"]["liste"] == sechs.liste
+
+    # Ueberholt: weg damit.
+    _setze(rs, _liste(henrik, 7, {1: b}, 1))
+    assert _abruf(rs, henrik)["beleg"] is None
+    assert rs.db.execute("SELECT COUNT(*) FROM geraetelisten_belege").fetchone()[0] == 0
+
+
+def test_ein_beleg_aus_der_eigenen_kette_gilt_sofort(relay):
+    """Reicht ein Kontakt die Fassung nach, die er kennt, und unterschrieb sie
+    ein Geraet der gespeicherten Liste, ist sie wieder die geltende."""
+    rs = relay
+    henrik = make_user()
+    a, b = _geraet(), _geraet()
+    _setze(rs, _liste(henrik, 3, {1: a, 7: b}, 1))
+    assert _setze(rs, _liste(henrik, 5, {1: a}, 1, zeit=1, zweck="beleg"))["epoche"] == 5
+    assert _abruf(rs, henrik)["beleg"] is None
+
+
+def test_der_beleg_geht_mit_der_liste(relay, monkeypatch):
+    rs = relay
+    henrik = make_user()
+    a, b = _geraet(), _geraet()
+    _setze(rs, _liste(henrik, 1, {1: b}, 1))
+    _status(lambda: _setze(rs, _liste(henrik, 5, {1: a}, 1, zeit=1)))
+    start = time.time()
+    monkeypatch.setattr(rs.time, "time", lambda: start + 400 * 24 * 3600)
+    rs.raeume_verwaiste_listen()
+    monkeypatch.setattr(rs.time, "time", lambda: start + 800 * 24 * 3600)
+    rs.raeume_verwaiste_listen()
+    assert rs.gespeicherte_liste(henrik["user_id"]) is None
+    assert rs.db.execute("SELECT COUNT(*) FROM geraetelisten_belege").fetchone()[0] == 0
 
 
 def test_mit_liste_reicht_der_identitaetsschluessel_nicht_mehr(relay):
@@ -5415,12 +5583,13 @@ def test_hoechstens_drei_anfragen_und_nur_fuer_kurze_zeit(relay, monkeypatch):
 
 
 def test_die_epoche_geht_genau_einen_schritt(relay):
-    """Kein Sprung nach vorn, kein Wiedereinspielen einer alten Fassung."""
+    """Kein Wiedereinspielen einer alten Fassung. Nach vorn springt nur, wer
+    schon in der Liste steht (§13)."""
     rs = relay
     henrik = make_user()
     a, b = _geraet(), _geraet()
     _setze(rs, _liste(henrik, 1, {1: a}, 1))
-    assert _status(lambda: _setze(rs, _liste(henrik, 3, {1: a, 2: b}, 1))) == 409
+    assert _status(lambda: _setze(rs, _liste(henrik, 3, {1: a, 2: b}, 2))) == 409
     _setze(rs, _liste(henrik, 2, {1: a, 2: b}, 1))
     assert _status(lambda: _setze(rs, _liste(henrik, 2, {1: a}, 1))) == 409
     assert _status(lambda: _setze(rs, _liste(henrik, 1, {1: a}, 1))) == 409
@@ -5509,6 +5678,7 @@ def test_prekey_zeigt_nur_gelistete_geraete_und_traegt_die_liste(relay):
     assert [g["device_id"] for g in voll["geraete"]] == [1]
     assert [g["device_id"] for g in knapp["geraete"]] == [1]
     erwartet = rs.hole_geraeteliste(henrik["user_id"], _Anfrage())
+    assert erwartet.pop("beleg") is None
     assert voll["geraeteliste"] == erwartet == knapp["geraeteliste"]
     assert json.loads(erwartet["liste"])["epoche"] == 1
 
@@ -5706,7 +5876,8 @@ def test_eine_neue_fassung_kommt_auf_allen_wegen_gleich_an(relay):
 
     erwartet = {"liste": drei.liste, "sig_identitaet": drei.sig_identitaet,
                 "sig_geraet": drei.sig_geraet}
-    assert rs.hole_geraeteliste(henrik["user_id"], _Anfrage()) == erwartet
+    assert rs.hole_geraeteliste(henrik["user_id"], _Anfrage()) == {
+        **erwartet, "beleg": None}
     assert rs.get_prekey(henrik["user_id"], _Anfrage())["geraeteliste"] == erwartet
     knapp = rs.get_prekey(henrik["user_id"], _Anfrage(), nur_geraete=True)
     assert knapp["geraeteliste"] == erwartet
@@ -5938,8 +6109,9 @@ def test_kr2_die_challenge_nennt_die_namen_des_relays(relay, monkeypatch):
 
 
 def test_kr2_ohne_namen_bleibt_die_challenge_wie_bisher(relay, monkeypatch):
-    """Ein Relay ohne BITDM_RELAY_NAMEN schickt Byte fuer Byte die alte
-    Challenge - und die App signiert dann die alte Form."""
+    """Ein Relay ohne BITDM_RELAY_NAMEN nennt in der Challenge keinen Namen -
+    und die App signiert dann die alte Form. `server` ist nur eine Auskunft
+    (server_auskunft) und steht immer da."""
     rs = relay
     henrik = make_user()
     _lege_an(rs, henrik)
@@ -5948,7 +6120,8 @@ def test_kr2_ohne_namen_bleibt_die_challenge_wie_bisher(relay, monkeypatch):
     asyncio.run(rs.ws_endpoint(sock))
     assert set(sock.gesendet[0]) == {"type", "nonce"}
     assert set(rs.register_challenge(
-        rs.ChallengeRequest(user_id=henrik["user_id"]), _Anfrage())) == {"nonce"}
+        rs.ChallengeRequest(user_id=henrik["user_id"]), _Anfrage())) == {
+            "nonce", "server"}
 
 
 def test_kr2_die_neue_form_meldet_an(relay, monkeypatch):
@@ -6093,17 +6266,21 @@ def test_kr2_die_nachrichten_sind_die_der_app(relay):
 
 # ------------------------------------------------ SV-11  Hinweis in install.sh
 
-def test_sv11_install_sh_verweist_auf_keine_einstellung_die_es_nicht_gibt():
-    """Am Ende stand "Settings > Receiving > server address". Die App hat
-    diese Einstellung seit dem 26.07.2026 nicht mehr (EIGENER-SERVER.md); wer
-    einen Relay aufsetzte, suchte sie vergeblich und erfuhr nicht, warum.
-    Der Relay wird beim BAUEN der App gewaehlt."""
-    website = Path(__file__).resolve().parent.parent / "website"
-    install = (website / "install.sh").read_text(encoding="utf-8")
+def test_sv11_install_sh_nennt_den_weg_den_es_in_der_app_gibt():
+    """Am Ende stand "Settings > Receiving > server address", und die App hatte
+    diese Einstellung nicht mehr; wer einen Relay aufsetzte, suchte sie
+    vergeblich. Seit 3.1 gibt es eine (EIGENER-SERVER.md). Der Weg im Skript
+    muss Wort fuer Wort der in der App sein."""
+    wurzel = Path(__file__).resolve().parent.parent
+    install = (wurzel / "website" / "install.sh").read_text(encoding="utf-8")
     assert "Settings > Receiving" not in install
-    assert "server address" not in install
+    assert "Settings > Connection > Server:" in install
     assert "--dart-define=BITDM_RELAY=https://$DOMAIN" in install
-    app = Path(__file__).resolve().parent.parent / "app" / "lib" / "main.dart"
+    texte = wurzel / "app" / "lib" / "texte"
+    server = (texte / "n_server.dart").read_text(encoding="utf-8").split("'de':")[0]
+    assert "'n_server.titel': 'Server'," in server
+    assert "Settings › Connection › Server" in (texte / "hilfe.dart").read_text(encoding="utf-8")
+    app = wurzel / "app" / "lib" / "main.dart"
     assert "String.fromEnvironment(\n  'BITDM_RELAY'," in app.read_text(encoding="utf-8"), \
         "der Hinweis nennt einen Schalter, den die App so nicht mehr hat"
 
@@ -7235,3 +7412,53 @@ def test_die_alte_nginx_conf_bleibt_daneben_liegen(tmp_path, nginx_sagt):
     else:
         assert conf.read_text() == alt
         assert not daneben.exists()
+
+
+# ═══════════════════════════════════ Auskunft fuer die Wahl des Servers
+#
+# Die App prueft einen Server, bevor jemand auf ihn umstellt
+# (app/lib/core/net/server_pruefung.dart). Woran sie einen erkennt, steht hier
+# fest: aendert sich einer dieser Saetze, haelt jede ausgelieferte App den
+# Server fuer zu alt oder fuer keinen.
+
+def test_die_challenge_sagt_was_der_server_kann(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    import relay_server as rs
+
+    monkeypatch.setattr(rs, "DB_PATH", tmp_path / "relay.db")
+    monkeypatch.setattr(rs, "db", None, raising=False)
+    monkeypatch.setattr(rs, "PUSH_ANGESAGT", {"push.example.org"})
+    monkeypatch.setenv("BITDM_BLOB_SECRET", "x" * 48)
+    uid = make_user()["user_id"]
+    with TestClient(rs.app) as client:
+        frage = lambda: client.post("/register/challenge",
+                                    json={"user_id": uid}).json()["server"]
+        assert frage() == {"fassung": rs.SERVER_FASSUNG,
+                           "mindestens": rs.APP_MINDESTENS,
+                           "lager": True, "push": ["push.example.org"]}
+        monkeypatch.delenv("BITDM_BLOB_SECRET")
+        monkeypatch.setenv("BITDM_BLOB_SECRET_FILE", str(tmp_path / "fehlt"))
+        assert frage()["lager"] is False
+        r = client.get(f"/geraeteliste/{uid}")
+        assert (r.status_code, r.json()["detail"]) == (404, "keine Geraeteliste")
+
+
+@pytest.mark.parametrize("wert,angesagt,erlaubt", [
+    # NICHT ANGESAGT ohne Angabe: ein fremder Relay darf gar nicht hinaus, und
+    # die App verliesse sich auf Push, das nie kommt.
+    (None, set(), {"push.bitdm.net"}),
+    ("", set(), {"push.bitdm.net"}),
+    ("Push.Example.org, ,https://x/", {"push.example.org"}, {"push.example.org"}),
+])
+def test_push_server_aus_der_umgebung(wert, angesagt, erlaubt):
+    umgebung = {k: v for k, v in os.environ.items() if k != "BITDM_PUSH_HOSTS"}
+    if wert is not None:
+        umgebung["BITDM_PUSH_HOSTS"] = wert
+    aus = subprocess.run(
+        [sys.executable, "-c",
+         "import relay_server as r; print(sorted(r.PUSH_ANGESAGT), "
+         "sorted(r.PUSH_ERLAUBTE_HOSTS), "
+         "r.push_endpunkt_gueltig('https://push.example.org/upA'))"],
+        cwd=Path(__file__).parent, env=umgebung, check=True,
+        capture_output=True, text=True).stdout.splitlines()[-1]
+    assert aus == f"{sorted(angesagt)} {sorted(erlaubt)} {'push.example.org' in erlaubt}"

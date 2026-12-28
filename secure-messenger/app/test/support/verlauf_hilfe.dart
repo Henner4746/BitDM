@@ -236,16 +236,10 @@ Future<void> bisZurListe(WidgetTester tester, AppState st) async {
   await tester.runAsync(() async => st.boot());
   await tester.pumpWidget(BitApp(state: st));
   await tester.pump(const Duration(milliseconds: 400));
-  await tester.tap(find.text('CREATE IDENTITY'));
+  await tester.tap(find.text('GET STARTED'));
   await tester.pump(const Duration(milliseconds: 600));
   await warte(tester, 600);
-  await woerterNotiert(tester);
-  await tester.pump(const Duration(milliseconds: 400));
-  await tester.tap(find.text('SKIP FOR NOW'));
-  await tester.pump(const Duration(milliseconds: 400));
-  await tester.tap(find.byKey(const ValueKey('ohne-schutz-weiter')));
-  await tester.pump(const Duration(milliseconds: 400));
-  await tester.tap(find.text('CHATS').first);
+  await bisInDieChats(tester);
   await tester.pump(const Duration(milliseconds: 400));
 }
 

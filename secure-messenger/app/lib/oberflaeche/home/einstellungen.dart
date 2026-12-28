@@ -87,7 +87,7 @@ extension _Einstellungen on _HomeState {
     if (!mounted) return null;
     return showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => Rueckfrage(
         key: const ValueKey('push-app-wahl'),
         backgroundColor: p.surf,
         scrollable: true,
@@ -119,9 +119,8 @@ extension _Einstellungen on _HomeState {
 
   /// Was die gewaehlte Einstellung praktisch bedeutet.
   ///
-  /// Steht als Fliesstext unter der Auswahl, weil die Unterschiede nicht
-  /// selbsterklaerend sind: "alle 15 Minuten" klingt haeufiger als es sich
-  /// anfuehlt, und "staendig" klingt teurer als es ist.
+  /// Ein Satz unter der Auswahl: wann etwas ankommt und was es kostet. Mehr
+  /// steht in der Hilfe (hilfe.hintergrund, hilfe.push).
   String _empfangErklaerung() => switch (st.empfangsTakt) {
         EmpfangsTakt.aus => t('bgOffNote'),
         EmpfangsTakt.staendig => t('bgLiveNote'),
@@ -242,13 +241,14 @@ extension _Einstellungen on _HomeState {
   /// (einst_uebersicht.dart). Eine neue gehoert mit anderen Woertern dafuer in texte/n_einst.dart.
   List<_EinstPunkt> _einstPunkte(String gruppe) {
     _EinstPunkt punkt(String id, String titel, List<Widget> Function() zeilen, {String? kopf}) =>
-        _EinstPunkt(id, titel, zeilen, kopf: kopf, worte: t('n_einst.w_$id'));
+        _EinstPunkt(id, titel, zeilen, kopf: kopf, worte: '${t('n_einst.w_$id')} ${einstMehrWorte[lang]?[id] ?? ''}');
     return switch (gruppe) {
       'konto' => [
           punkt('id', t('myIdQr'), () => [_meineIdZeile()]),
           // DIE ZWOELF WOERTER, WEIT OBEN. Bis 22.12.2026 standen sie elf Wischer weiter unten,
           // und die Erinnerung sagte nur "in den Einstellungen".
           punkt('woerter', t('phraseShow'), () => [_woerterZeile()]),
+          punkt('pruefen', t('n_einstieg.pruefen'), () => [_pruefZeile()]),
           punkt('aufteilen', t('n_einst.aufteilen'), () => [_aufteilenKarte()]),
           // GERAETE: ein zweites hinzufuegen oder ein verlorenes abmelden.
           if (st.hatGeraeteliste) punkt('geraete', t('geraeteTitel'), () => [geraeteZeile()]),
@@ -276,13 +276,18 @@ extension _Einstellungen on _HomeState {
       'notfall' => [
           punkt('panik', t('panic'), () => [panikZeile()], kopf: t('n_einst.jetzt')),
           punkt('panikwort', t('panicPw'), () => [_panikWortZeile()], kopf: t('n_einst.vorher')),
-          punkt('fern', t('n_einst.fernloeschung'), () => [_fernloeschungKarte()]),
+          punkt('fern', t('n_einst.fernloeschung'),
+              () => _m3 != null ? _m3FernTeile() : [_fernloeschungKarte()]),
         ],
       'meldungen' => [
           if (_hinweiseAn == false)
             punkt('hinweise', t('n_meldungen.ausTitel'), () => [_hinweiseAus(wegklickbar: false), const SizedBox(height: 14)]),
           punkt('empfang', _nurAufAndroid ? t('bgReceive') : t('receiving'),
-              () => _nurAufAndroid ? [_empfangKarte()] : _empfangAmRechner()),
+              () => !_nurAufAndroid
+                  ? _empfangAmRechner()
+                  : _m3 != null
+                      ? _m3EmpfangTeile()
+                      : [_empfangKarte()]),
           punkt('ruhe', _aufIphone ? t('n_apple.meldungenHand') : t('quietHours'), _ruheTeile),
         ],
       'chats' => [
@@ -293,6 +298,7 @@ extension _Einstellungen on _HomeState {
       'verbindung' => [
           // ZUERST DER TEST: wer hier landet, sucht meist einen Fehler.
           punkt('test', t('connTestRow'), () => [_testZeile()]),
+          punkt('server', t('n_server.titel'), () => [_serverZeile()]),
           // TOR: alles, was zum Relay und ins Zwischenlager geht, ueber Orbot.
           // Nicht im Browser: der kann weder SOCKS noch .onion.
           if (!kIsWeb) punkt('tor', t('torTitle'), () => [_torZeile()]),
@@ -302,7 +308,7 @@ extension _Einstellungen on _HomeState {
           if (_nurAufAndroid)
             punkt('naehe', t('nearby'), () => [
                   const SizedBox(height: 14),
-                  if (_apple != null) ..._nahbereichTeile() else nahbereichBlock(),
+                  if (_eigeneForm || _retro != null) ..._nahbereichTeile() else nahbereichBlock(),
                 ]),
           // Wer es vom Android-Handy kennt, sucht es genau hier.
           if (_aufIphone) punkt('naehe', t('nearby'), () => [_naheAmIphone()], kopf: t('nearby')),
@@ -311,7 +317,7 @@ extension _Einstellungen on _HomeState {
           punkt('sprache', t('language'), () => [_spracheKarte()]),
           punkt('thema', t('appearance'), () => [_themaKarte()]),
           // "Liquid Glass" wandert nicht; dann stuende hier ein Schalter ohne Wirkung.
-          if (_apple == null) punkt('wandern', t('themeDrift'), () => [_wandernKarte()]),
+          if (!_eigeneForm && _retro == null) punkt('wandern', t('themeDrift'), () => [_wandernKarte()]),
           // LESBARKEIT: Schriftgroesse und hoher Kontrast, siehe lesbar.dart.
           punkt('schrift', t('barrierefreiheit_darstellung.schrift_titel'), () => [_schriftKarte()],
               kopf: t('n_einst.lesbar')),
@@ -327,22 +333,23 @@ extension _Einstellungen on _HomeState {
   }
 
   Widget _spracheKarte() => settingCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          settingHead(t('language'), t('languageSub')),
+          settingHead(t('language'), ''),
           const SizedBox(height: 8),
           segmented(['en', 'de'], ['English', 'Deutsch'], lang, (v) {
             setState(() { lang = v; _setzeMeldetexte(); });
             // Gespeichert — bis 25.09.2026 vergass die App die Sprache bei
             // jedem Neustart.
             st.setzeEinstellungen(st.einstellungen.copyWith(sprache: v));
+            unawaited(Fenster.sprache(v));
           }),
         ]));
 
   Widget _themaKarte() => settingCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          // "Standard: dunkel" gilt fuer "Liquid Glass" nicht: das folgt dem System.
-          settingHead(t('appearance'),
-              t(_apple == null
-                  ? 'appearanceSub'
-                  : eigenesGlas
+          settingHead(
+              t('appearance'),
+              _apple == null
+                  ? ''
+                  : t(eigenesGlas
                       ? 'n_glas.folgt'
                       : appleHand
                       ? 'n_apple.folgtHand'
@@ -396,7 +403,12 @@ extension _Einstellungen on _HomeState {
               ].join(' '),
               st.einstellungen.ruheAn,
             () => st.setzeEinstellungen(st.einstellungen.copyWith(ruheAn: !st.einstellungen.ruheAn))),
-        if (st.einstellungen.ruheAn && !_aufIphone)
+        if (st.einstellungen.ruheAn && !_aufIphone && _m3 != null) ...[
+          const SizedBox(height: 3),
+          _m3UhrZeile('quietFrom', st.einstellungen.ruheVon, () => _waehleRuhe(true)),
+          const SizedBox(height: 3),
+          _m3UhrZeile('quietTo', st.einstellungen.ruheBis, () => _waehleRuhe(false)),
+        ] else if (st.einstellungen.ruheAn && !_aufIphone)
           Padding(
             padding: const EdgeInsets.fromLTRB(11, 6, 11, 4),
             child: _knopfPaar(
@@ -416,14 +428,16 @@ extension _Einstellungen on _HomeState {
                 autoScroll: !st.einstellungen.autoScroll)));
 
   List<Widget> _sperrTeile() => [
-        ...zugriffsBlock(statusMode: false),
+        ...zugriffsBlock(),
         // Nur, solange es stimmt: mit einer Sperre fragt BitDM ja.
         if (st.faktoren.isEmpty)
-          _ausserhalb(Padding(
-              padding: _apple == null
-                  ? const EdgeInsets.only(top: 6)
-                  : EdgeInsets.fromLTRB(mass(12, 16), 7, 12, 0),
-              child: Text(t('minOne'), style: mono(size: 10.5, color: p.dim)))),
+          _ausserhalb(_m3 != null
+              ? _m3Fussnote(t('minOne'))
+              : Padding(
+                  padding: _apple == null
+                      ? const EdgeInsets.only(top: 6)
+                      : EdgeInsets.fromLTRB(mass(12, 16), 7, 12, 0),
+                  child: Text(t('minOne'), style: mono(size: 10.5, color: p.dim)))),
         if (_aufIphone)
           _ausserhalb(Padding(
               padding: _apple == null
@@ -437,7 +451,7 @@ extension _Einstellungen on _HomeState {
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                settingHead(t('lockDelay'), t('lockDelaySub')),
+                settingHead(t('lockDelay'), ''),
                 const SizedBox(height: 8),
                 segmented(
                   const ['0', '60', '300', '-1'],
@@ -451,7 +465,7 @@ extension _Einstellungen on _HomeState {
           settingCard(
               child:
                   Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            settingHead(t('bgReceive'), t('bgReceiveSub')),
+            settingHead(t('bgReceive'), ''),
             const SizedBox(height: 8),
             segmented(
               const ['0', '-2', '-1', '15', '60'],
@@ -463,91 +477,97 @@ extension _Einstellungen on _HomeState {
             Text(_empfangErklaerung(),
                 style: mono(size: 11, color: p.dim, height: 1.55)),
 
-            // Hier und nicht unter "Zugriff", wo es bis 25.12.2026 stand.
-            if (empfangFehler != null) ...[
-              const SizedBox(height: 10),
-              _RolltInsBild(child: _hinweisKasten(empfangFehler!)),
-            ],
-
-            // Die Anleitung bleibt erreichbar, auch wenn Push schon laeuft:
-            // ntfy kann nach einer Neuinstallation wieder auf seinem eigenen
-            // Server stehen, und dann geht es ohne erkennbaren Grund nicht mehr.
-            if (st.empfangsTakt.angestossen) ...[
-              const SizedBox(height: 8),
-              GestureDetector(
-                onTap: () => setState(() {
-                  lockFehler = null;
-                  enroll = 'pushHilfe';
-                }),
-                child: Text(gross(t('pushGuideLink')),
-                    style: mono(
-                        size: 10,
-                        weight: FontWeight.w600,
-                        color: p.accLight,
-                        spacing: 1.2)),
-              ),
-            ],
-
-            // DER WIDERSPRUCH, DEN DER NUTZER KENNEN MUSS: eine Sperre, die
-            // sofort zugeht, macht Hintergrundempfang unmoeglich. Nicht aus
-            // Bequemlichkeit — der Relay verlangt eine Unterschrift mit dem
-            // Identitaetsschluessel, und der liegt hinter der Sperre.
-            if (st.empfangsTakt.an && !st.empfangMoeglich) ...[
-              const SizedBox(height: 10),
-              _hinweisKasten(
-                  st.empfangsTakt.angestossen
-                      ? '${t('bgConflict')} ${t('n_meldungen.anstossGesperrt')}'
-                      : t('bgConflict'),
-                  warnend: false),
-            ]
-            // Und die mildere Form davon: bei 1 oder 5 Minuten empfaengt die
-            // App nur, bis die Frist um ist — sie verlaengert sich dafuer
-            // nicht (AppState, "Sperren im Hintergrund").
-            else if (st.empfangEndetMitFrist) ...[
-              const SizedBox(height: 10),
-              _hinweisKasten(t('bgUntilLock'), warnend: false),
-            ],
-
-            // WAS GERADE NICHT GEHT, obwohl es eingestellt ist. Eine Wahl, die
-            // still nicht gilt, ist schlimmer als keine.
-            if (st.empfangsHindernis != null || (st.pushGestoert && st.empfangsTakt.angestossen)) ...[
-              const SizedBox(height: 10),
-              KeyedSubtree(
-                key: const ValueKey('empfang-hindernis'),
-                child: _hinweisKasten(t(st.empfangsHindernis != null
-                    ? 'n_meldungen.hindernis'
-                    : st.pushFremd
-                        ? 'n_meldungen.pushFremd'
-                        : 'n_meldungen.pushGestoert')),
-              ),
-            ],
-
-            // AKKU-OPTIMIERUNG DER HERSTELLER (nur Android): Xiaomi, Samsung
-            // u. a. beenden Apps im Hintergrund, auch mit Dienst. Das kann die
-            // App nicht abstellen — nur der Mensch in den Systemeinstellungen.
-            if (akkuHinweisZeigen(takt: st.empfangsTakt, android: _nurAufAndroid)) ...[
-              const SizedBox(height: 10),
-              Container(
-                key: const ValueKey('akku-hinweis'),
-                width: double.infinity,
-                padding: const EdgeInsets.all(Masse.innen),
-                decoration: _deko(
-                    color: _apple?.fuellHauch ?? p.surf2,
-                    borderRadius: BorderRadius.circular(_apple == null ? 8 : 16),
-                    border: Border.all(color: p.line)),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(t('empfang_hinweise.akkuTitel'),
-                      style: mono(size: 11.5, weight: FontWeight.w600, color: p.ink, height: 1.5)),
-                  const SizedBox(height: 4),
-                  Text(t('empfang_hinweise.akkuText'),
-                      style: mono(size: 11.5, color: p.muted, height: 1.5)),
-                  const SizedBox(height: 8),
-                  _kleinerKnopf(t('empfang_hinweise.akkuOeffnen'),
-                      () => FremdeApp.oeffneAkkuEinstellungen()),
-                ]),
-              ),
-            ],
+            for (final (luft, w) in _empfangSaetze()) ...[SizedBox(height: luft), w],
           ]));
+
+  /// Was am Empfang gerade nicht stimmt oder zu wissen ist, jedes mit dem Abstand davor.
+  List<(double, Widget)> _empfangSaetze() => [
+        // Hier und nicht unter "Zugriff", wo es bis 25.12.2026 stand.
+        if (empfangFehler != null) (10, _RolltInsBild(child: _hinweisKasten(empfangFehler!))),
+
+        // Die Anleitung bleibt erreichbar, auch wenn Push schon laeuft:
+        // ntfy kann nach einer Neuinstallation wieder auf seinem eigenen
+        // Server stehen, und dann geht es ohne erkennbaren Grund nicht mehr.
+        if (st.empfangsTakt.angestossen) (8, _pushAnleitungLink()),
+
+        // DER WIDERSPRUCH, DEN DER NUTZER KENNEN MUSS: eine Sperre, die
+        // sofort zugeht, macht Hintergrundempfang unmoeglich. Nicht aus
+        // Bequemlichkeit — der Relay verlangt eine Unterschrift mit dem
+        // Identitaetsschluessel, und der liegt hinter der Sperre.
+        if (st.empfangsTakt.an && !st.empfangMoeglich)
+          (
+            10,
+            _hinweisKasten(
+                st.empfangsTakt.angestossen
+                    ? '${t('bgConflict')} ${t('n_meldungen.anstossGesperrt')}'
+                    : t('bgConflict'),
+                warnend: false)
+          )
+        // Und die mildere Form davon: bei 1 oder 5 Minuten empfaengt die
+        // App nur, bis die Frist um ist — sie verlaengert sich dafuer
+        // nicht (AppState, "Sperren im Hintergrund").
+        else if (st.empfangEndetMitFrist)
+          (10, _hinweisKasten(t('bgUntilLock'), warnend: false)),
+
+        // WAS GERADE NICHT GEHT, obwohl es eingestellt ist. Eine Wahl, die
+        // still nicht gilt, ist schlimmer als keine.
+        if (st.empfangsHindernis != null || (st.pushGestoert && st.empfangsTakt.angestossen))
+          (
+            10,
+            KeyedSubtree(
+              key: const ValueKey('empfang-hindernis'),
+              child: _hinweisKasten(t(st.empfangsHindernis != null
+                  ? 'n_meldungen.hindernis'
+                  : st.pushFremd
+                      ? (st.eigenerServer == null ? 'n_meldungen.pushFremd' : 'n_server.pushFremd')
+                      : 'n_meldungen.pushGestoert')),
+            )
+          ),
+
+        // AKKU-OPTIMIERUNG DER HERSTELLER (nur Android): Xiaomi, Samsung
+        // u. a. beenden Apps im Hintergrund, auch mit Dienst. Das kann die
+        // App nicht abstellen — nur der Mensch in den Systemeinstellungen.
+        if (akkuHinweisZeigen(takt: st.empfangsTakt, android: _nurAufAndroid)) (10, _akkuHinweis()),
+      ];
+
+  Widget _pushAnleitungLink() {
+    void auf() => setState(() {
+          lockFehler = null;
+          enroll = 'pushHilfe';
+        });
+    return _m3 != null
+        ? Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: M3Knopf(gross(t('pushGuideLink')), auf, ansage: t('pushGuideLink'), art: M3Art.getoent))
+        : GestureDetector(
+            onTap: auf,
+            child: Text(gross(t('pushGuideLink')),
+                style: mono(
+                    size: 10, weight: FontWeight.w600, color: p.accLight, spacing: 1.2)),
+          );
+  }
+
+  Widget _akkuHinweis() => _m3 != null
+      ? _m3AkkuHinweis()
+      : Container(
+          key: const ValueKey('akku-hinweis'),
+          width: double.infinity,
+          padding: const EdgeInsets.all(Masse.innen),
+          decoration: _deko(
+              color: _apple?.fuellHauch ?? p.surf2,
+              borderRadius: BorderRadius.circular(_apple == null ? 8 : 16),
+              border: Border.all(color: p.line)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(t('empfang_hinweise.akkuTitel'),
+                style: mono(size: 11.5, weight: FontWeight.w600, color: p.ink, height: 1.5)),
+            const SizedBox(height: 4),
+            Text(t('empfang_hinweise.akkuText'),
+                style: mono(size: 11.5, color: p.muted, height: 1.5)),
+            const SizedBox(height: 8),
+            _kleinerKnopf(t('empfang_hinweise.akkuOeffnen'),
+                () => FremdeApp.oeffneAkkuEinstellungen()),
+          ]),
+        );
 
   Widget _naheAmIphone() => KeyedSubtree(
               key: const ValueKey('iphone-nahbereich'),
@@ -566,7 +586,9 @@ extension _Einstellungen on _HomeState {
               child: settingHead(
                   t("screenshot"),
                   t(_aufIphone
-                      ? 'n_apple.screenshotIphone'
+                      ? st.vorschauVerbergen
+                          ? 'n_apple.screenshotIphone'
+                          : 'n_apple.screenshotIphoneOffen'
                       : _amMac
                           ? 'n_apple.screenshotMac'
                           : 'n_pcstart.keinScreenshotSchutz')));
@@ -623,9 +645,6 @@ extension _Einstellungen on _HomeState {
           else
             outlineBtn(t('wipeCodeSet'), _richteCodewortEin,
                 accent: false, padding: const EdgeInsets.all(9)),
-          const SizedBox(height: 6),
-          outlineBtn(t('wipeHow'), _zeigeFernErklaerung,
-              accent: false, padding: const EdgeInsets.all(9)),
         ]));
 
   /// Die zwoelf Woerter in Teile zerlegt (Shamir, core/crypto/teilgeheimnis.dart). Einige
@@ -654,7 +673,7 @@ extension _Einstellungen on _HomeState {
   Widget _sicherungKarte() => settingCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           settingHead(t('backup'), t('sicherung.untertitel')),
           // Auch hier und nicht nur im Dialog: den gibt es im Browser nicht.
-          Text(t('n_zustellung.sicherungOhne'), style: mono(size: 11, color: p.dim)),
+          Text(t('n_zustellung.sicherungOhne'), style: _zeilenText),
           const SizedBox(height: 8),
           _knopfPaar(
               outlineBtn(t('backupCreate'),
@@ -718,9 +737,8 @@ extension _Einstellungen on _HomeState {
                     children: [
                       Text(t('connTestRow'),
                           style: _zeilenTitel),
-                      const SizedBox(height: 2),
-                      Text(t('connTestRowSub'),
-                          style: mono(size: 11, color: p.dim)),
+                      if (_m3 == null) const SizedBox(height: 2),
+                      Text(t('connTestRowSub'), style: _zeilenText),
                     ]),
               ),
               _weiterPfeil,
@@ -728,7 +746,12 @@ extension _Einstellungen on _HomeState {
 
   Widget _meineIdZeile() => settingCard(
           onTap: () => go('id'),
-          child: Row(children: [
+          child: _m3 != null && _grosseSchrift
+              ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(t('myIdQr'), style: _zeilenTitel),
+                  Text(shortId(meineAdresseAnzeige), style: _alsKennung(_zeilenText)),
+                ])
+              : Row(children: [
             // Expanded: auf Deutsch ist die Beschriftung laenger, und die Zeile
             // lief bei 420 Punkten Breite um 38 ueber (Widget-Test 25.09.2026).
             Expanded(child: Text(t('myIdQr'), maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -757,8 +780,9 @@ extension _Einstellungen on _HomeState {
           const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(t('keyArt'), style: _zeilenTitel),
-            const SizedBox(height: 3),
-            Text(t('keyArtSelf'), style: mono(size: 10.5, color: p.dim, height: 1.45)),
+            if (_m3 == null) const SizedBox(height: 3),
+            Text(t('keyArtSelf'),
+                style: _m3 != null ? _zeilenText : mono(size: 10.5, color: p.dim, height: 1.45)),
           ])),
         ]));
 
@@ -778,6 +802,10 @@ extension _Einstellungen on _HomeState {
                 ),
               ]),
               () => setState(() => panic = true))
+      : _m3 != null
+      ? _m3PanikZeile(() => setState(() => panic = true))
+      : _retro != null
+      ? _retroPanikZeile(() => setState(() => panic = true))
       : Semantics(container: true, button: true, child: _Bedienbar(
           imFenster: _imFenster,
           onTap: () => setState(() => panic = true),
@@ -806,7 +834,7 @@ extension _Einstellungen on _HomeState {
   /// DIE REIHENFOLGE IST NICHT KOSMETISCH: ntfy baut die Anstoss-Adresse beim
   /// Anmelden aus dem eingestellten Standardserver. Wer erst hier einschaltet,
   /// bekommt eine Adresse auf ntfy.sh — und BitDM lehnt sie ab, weil der Relay
-  /// nur den eigenen Push-Server annimmt.
+  /// nur den eigenen Push-Server annimmt. Warum, steht in der Hilfe (hilfe.push).
   Widget pushHilfeModal() {
     return scrim(
       titel: t('pushGuideTitle'),
@@ -855,10 +883,10 @@ extension _Einstellungen on _HomeState {
         Container(
           width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
-          margin: const EdgeInsets.only(left: 32, bottom: 14),
+          margin: EdgeInsets.only(left: _m3 != null ? 48 : 32, bottom: 14),
           decoration: _deko(
               color: p.surf2,
-              borderRadius: BorderRadius.circular(6),
+              borderRadius: BorderRadius.circular(_m3 != null ? 12 : 6),
               border: Border.all(color: p.line)),
           child: Text(copied ? t('copied') : pushBasis,
               style: mono(size: 12, color: copied ? p.accLight : p.ink)),
@@ -867,11 +895,11 @@ extension _Einstellungen on _HomeState {
         _schritt(3, t('pushStep3'), t('pushStep3Sub')),
         _schritt(4, t('pushStep4'), t('pushStep4Sub')),
 
-        _hinweisKasten(t('pushOrderWarning'), warnend: false),
+        _mehrDazuImFenster(context, 'push'),
         const SizedBox(height: 14),
 
         outlineBtn(t('close'), _schliesseBlatt,
-            padding: const EdgeInsets.all(11)),
+            padding: EdgeInsets.all(_m3 != null ? 12 : 11)),
       ]),
     );
   }

@@ -293,14 +293,21 @@ void main() {
           state: ContactState.active));
       lage.gesendet.clear();
       await kern.sendMessage(bob.adresse, 'das geht ans Tablet');
-      await warteBis(() => lage.gesendet.any((g) => g.an == kern.myId));
+      // AUF BEIDE WARTEN, den Spiegel und die Nachricht an Bob: sie gehen
+      // nacheinander hinaus. Bis 27.12.2026 wartete der Test nur auf den
+      // Spiegel; Bobs Umschlag kam dann manchmal mitten in das Lesen darunter.
+      await warteBis(() =>
+          lage.gesendet.any((g) => g.an == kern.myId) &&
+          lage.gesendet.any((g) => g.an == bob.adresse));
       expect(lage.gesendet.where((g) => g.an == kern.myId).map((g) => g.geraet),
           [2],
           reason: 'ein Text MUSS an das eigene Zweitgeraet gespiegelt werden — '
               'sonst misst der Rest nichts');
 
       Future<List<Payload>> gelesen() async => [
-            for (final g in lage.gesendet.where((g) => g.an == kern.myId))
+            for (final g in lage.gesendet
+                .where((g) => g.an == kern.myId)
+                .toList())
               Payload.fromBytes(await Envelope.fromBytes(g.umschlag)
                   .decrypt(chiffreVon(zweit.store, geraet: 2), adr(kern.myId)))
           ];

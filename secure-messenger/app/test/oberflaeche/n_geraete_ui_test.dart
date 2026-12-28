@@ -360,10 +360,7 @@ void main() {
         .instance.defaultBinaryMessenger
         .setMockMethodCallHandler(const MethodChannel('bitdm/fenster'), null));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    for (final (plattform, da) in const [
-      (TargetPlatform.windows, true),
-      (TargetPlatform.android, false),
-    ]) {
+    for (final plattform in const [TargetPlatform.windows, TargetPlatform.android]) {
       debugDefaultTargetPlatformOverride = plattform;
       final zustand = AppState(FakeMessengerCore());
       await tester.binding.setSurfaceSize(const Size(1280, 800));
@@ -374,8 +371,7 @@ void main() {
             () => Future<void>.delayed(const Duration(milliseconds: 20)));
         await tester.pump(const Duration(milliseconds: 200));
       }
-      expect(find.byKey(const ValueKey('start-mitbenutzen')),
-          da ? findsOneWidget : findsNothing,
+      expect(find.text(textFuer('en', 'restoreLink').toUpperCase()), findsOneWidget,
           reason: '$plattform');
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 1));

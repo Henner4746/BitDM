@@ -32,6 +32,8 @@ import '../../themen.dart';
 import '../app_thema.dart';
 import '../apple_teile.dart';
 import '../lesbar.dart';
+import '../m3_stil.dart';
+import '../m3_teile.dart';
 import '../systemschrift.dart';
 
 /// Oeffnet das Blatt. Ohne eigene ID geschieht nichts: dann gibt es nichts,
@@ -57,6 +59,27 @@ Future<bool> zeigeEinladenBlatt(BuildContext context, AppState st,
         st: st, perMail: perMail, beimBenutzen: () => benutzt = true),
   );
   return benutzt;
+}
+
+/// Gibt die Einladung mit dem Link von [id] weiter: hier und in Schritt 3 des
+/// Einstiegs (erster_kontakt.dart).
+///
+/// Android und iPhone oeffnen den Teilen-Dialog ([dialog]). Alle anderen kopieren: den
+/// Kanal zum Teilen gibt es dort nicht, und ein Text in der Zwischenablage passt
+/// in jeden Chat. [meldung] ist der Schluessel des Satzes dazu, oder null.
+Future<({bool ok, String? meldung})> teileEinladung(String id, String lang,
+    {required bool dialog}) async {
+  final text = einladungsText(id, lang);
+  if (dialog) {
+    final ok = await FremdeApp.teile(text, titel: textFuer(lang, 'freund_einladen.knopf'));
+    return (ok: ok, meldung: ok ? null : 'shareFailed');
+  }
+  try {
+    await Clipboard.setData(ClipboardData(text: text));
+  } on Object {
+    return (ok: false, meldung: 'freund_einladen.kopierFehler');
+  }
+  return (ok: true, meldung: 'freund_einladen.kopiert');
 }
 
 class EinladenBlatt extends StatefulWidget {
@@ -114,21 +137,10 @@ class _EinladenBlattState extends State<EinladenBlatt> {
     }
   }
 
-  /// Android und iPhone oeffnen den Teilen-Dialog. Alle anderen kopieren: den
-  /// Kanal zum Teilen gibt es dort nicht, und ein Text in der Zwischenablage passt
-  /// in jeden Chat.
   Future<String?> _teile() async {
-    final text = einladungsText(st.meineAdresse, _lang);
-    if (_teilenDialog) {
-      final ok = await FremdeApp.teile(text, titel: t('freund_einladen.knopf'));
-      return ok ? null : t('shareFailed');
-    }
-    try {
-      await Clipboard.setData(ClipboardData(text: text));
-    } on Object {
-      return t('freund_einladen.kopierFehler');
-    }
-    return t('freund_einladen.kopiert');
+    final (ok: _, :meldung) =
+        await teileEinladung(st.meineAdresse, _lang, dialog: _teilenDialog);
+    return meldung == null ? null : t(meldung);
   }
 
   Future<String?> _mail() async =>
@@ -163,6 +175,80 @@ class _EinladenBlattState extends State<EinladenBlatt> {
         await datei.delete();
       } catch (_) {}
     }
+  }
+
+  /// In "Material" (m3_stil.dart): der Code auf Weiss in der Mitte, darunter ein grosser Knopf und
+  /// die leiseren.
+  Widget _m3(BuildContext ctx, double kante) {
+    final s = M3Stil.fest(ctx).s;
+    final titel = t('freund_einladen.knopf');
+    String wort(String w) => M3Stil.versalienImTest ? w.toUpperCase() : w;
+    Widget knopf(String text, Future<String?> Function() tun, String schluessel, String zeichen,
+            {bool haupt = false}) =>
+        M3Knopf(wort(text), _beschaeftigt ? null : () => unawaited(_tu(tun)),
+            key: ValueKey(schluessel),
+            ansage: text,
+            art: haupt ? M3Art.gefuellt : M3Art.getoent,
+            klein: !haupt,
+            breit: true,
+            zeichen: zeichen);
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Semantics(
+              header: true,
+              child: Text(wort(titel),
+                  semanticsLabel: titel,
+                  textAlign: TextAlign.center,
+                  style: M3Schrift.kopfKlein(s.onSurface))),
+          const SizedBox(height: 8),
+          Text(t('n_einladen.blattText'),
+              textAlign: TextAlign.center, style: M3Schrift.textMittel(s.onSurfaceVariant)),
+          const SizedBox(height: 20),
+          Center(
+            child: Semantics(
+              image: true,
+              label: t('n_einladen.qrAnsage'),
+              child: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                    color: Colors.white, borderRadius: BorderRadius.circular(M3Ecke.sehrGross)),
+                child: QrBild(
+                  einladungsLink(st.meineAdresse),
+                  key: const ValueKey('einladen-qr'),
+                  vordergrund: const Color(0xFF0B0B10),
+                  hintergrund: Colors.white,
+                  kante: kante,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          knopf(t(_teilenDialog ? 'n_einladen.linkTeilen' : 'n_einladen.einladungKopieren'), _teile,
+              'einladen-teilen', _teilenDialog ? 'square.and.arrow.up' : 'doc.on.doc',
+              haupt: true),
+          const SizedBox(height: 8),
+          if (widget.perMail != null)
+            knopf(t('freund_einladen.mail'), _mail, 'einladen-mail', 'message'),
+          knopf(t('n_einladen.alsBild'), _speichere, 'einladen-bild', 'square.and.arrow.down'),
+          if (_meldung case final m?) ...[
+            const SizedBox(height: 8),
+            Semantics(
+              liveRegion: true,
+              child: Text(m,
+                  key: const ValueKey('einladen-meldung'),
+                  textAlign: TextAlign.center,
+                  style: M3Schrift.textMittel(s.primary)),
+            ),
+          ],
+          const SizedBox(height: 12),
+          Text(t('n_einladen.blattFuss'),
+              textAlign: TextAlign.center, style: M3Schrift.textKlein(s.onSurfaceVariant)),
+        ]),
+      ),
+    );
   }
 
   @override
@@ -221,6 +307,7 @@ class _EinladenBlattState extends State<EinladenBlatt> {
         // Ruhezone). Auf einem kleinen Bildschirm soll "Link teilen" noch
         // ohne Rollen zu sehen sein.
         final kante = MediaQuery.sizeOf(ctx).height < 700 ? 225.0 : 270.0;
+        if (thema.m3 != null) return _m3(ctx, kante);
         final hell = thema.apple != null ? Colors.white : const Color(0xFFF2F2F2);
 
         return SafeArea(

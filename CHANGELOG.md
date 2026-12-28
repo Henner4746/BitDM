@@ -4,6 +4,62 @@ Alle Fassungen der App BitDM. Details und Belege je Funktion:
 [`secure-messenger/docs/FUNKTIONSVERGLEICH.md`](secure-messenger/docs/FUNKTIONSVERGLEICH.md).
 Downloads: [GitHub-Releases](https://github.com/Henner4746/BitDM/releases) und <https://bitdm.net>.
 
+## 3.1.0 (29.12.2026)
+
+**Auf Android sieht BitDM jetzt aus wie eine Android-App.** Das Aussehen heißt „Material“. Voreingestellt ist es nur bei neuen Installationen.
+
+- Hast du BitDM schon, bleibt dein Thema. In den Einstellungen steht einmal ein Angebot zum Ausprobieren, das du wegtippen kannst.
+- Hell und Dunkel folgen deinem Gerät. Ab Android 12 nimmt BitDM auch dessen Farben.
+- Auf anderen Geräten kannst du es wählen: Einstellungen › Aussehen & Sprache.
+
+**Neues Thema „Retro“:** BitDM wie ein Programm auf einem alten PC der Neunziger, mit grauen Fenstern und Titelleisten. Du kannst es auf jedem Gerät und im Browser wählen, von selbst ist es nicht an.
+
+**In drei Schritten eingerichtet:** deine Identität, deine zwölf Wörter, dein erster Kontakt.
+
+- Bei den zwölf Wörtern gibt es „Später“. Solange sie nicht gesichert sind, erinnert dich eine Karte über den Chats.
+- App-Passwort, Wörter prüfen und Wörter aufteilen kommen danach, wenn du sie brauchst. Du findest sie in den Einstellungen.
+- Benutzt du BitDM schon auf einem anderen Gerät, tippe am Anfang auf „Ich habe BitDM schon“.
+
+**Viel weniger Text in der App.** Jede Seite sagt nur noch, was du dort tun kannst. Alles Weitere steht in der Hilfe, und das Fragezeichen oder „Mehr dazu“ öffnet gleich die passende Antwort. Warnungen bleiben dort, wo du sie brauchst.
+
+**Dein eigener Server, einstellbar in der App.** Einstellungen › Verbindung › Server, oder schon im ersten Schritt beim Einrichten. Selbst bauen musst du BitDM dafür nicht mehr.
+
+- Adresse eintippen oder QR-Code scannen. BitDM prüft vorher, ob dort ein passender BitDM-Server steht und ob Fotos und Dateien gehen.
+- Schreiben kannst du danach nur mit Leuten am selben Server. Nachrichten an alle anderen warten und gehen von selbst hinaus, sobald sie dort sind.
+- Zurück zu bitdm.net geht jederzeit an derselben Stelle. Weitere Geräte stellst du einzeln um.
+- Kein Link, kein QR-Code und keine Nachricht kann deinen Server ändern.
+- Im Browser lässt sich der Server nicht wählen.
+- Kennt der Server ein Gruppenmitglied gerade nicht, bekommt es die Nachricht bis zu 14 Tage nachgereicht. Bisher fehlte sie ihm.
+
+**Deine zwölf Wörter im Passwortmanager.** Auf Android ab 14 und im Browser kannst du sie dort speichern und beim Einrichten wieder holen.
+
+- BitDM warnt dich vorher: Wer in deinen Passwortmanager kommt, hat deine ganze Identität. Der Eintrag bleibt dort, auch wenn du BitDM löschst.
+- In den Apps für iPhone, Mac, Windows und Linux kannst du die Wörter weiter nur kopieren.
+
+**Die Hilfe hat eine Suche.** Sie versteht auch Alltagswörter, etwa „Handy geklaut“ oder „Bitwarden“, und was du eintippst, bleibt auf deinem Gerät.
+
+**Hat der Server Daten verloren, bringen deine Geräte ihn wieder auf den Stand.**
+
+- Deine Geräteliste kommt von selbst zurück, sobald sich ein Gerät meldet, das der Server noch kennt.
+- Kennt der Server nur ein anderes Gerät, fragt BitDM oben in der Chatliste, welches du weiter benutzen willst. Kontakte und Nachrichten auf diesem Gerät bleiben, und deine Kontakte erreichen dich danach sofort wieder.
+- Für eigene Server: erst den Server aktualisieren, dann die App.
+
+**Die Themen „Glas“ und „Liquid Glass“ fühlen sich lebendiger an.** Die anderen Themen bleiben, wie sie sind.
+
+- Die Auswahl in der unteren Leiste kannst du greifen und hinüberziehen. Sie wird dabei zur Linse und rastet beim Loslassen ein. Das geht auch bei Feldern nebeneinander und bei Schaltern.
+- Dein Handy tippt zurück, zum Beispiel beim Wechseln, Senden, Antworten und Entsperren. Schaltest du das im Gerät ab, ist es auch in BitDM aus.
+- Menüs wachsen auf dem Handy aus ihrem Knopf, und Listen geben am Ende nach.
+
+**Behoben:**
+
+- Meldungen am unteren Rand lassen Tipps durch. Bisher lag manchmal eine auf dem Knopf, den du gerade brauchtest.
+- Eine Nachricht gilt als gesendet, auch wenn der Server eines der Geräte gerade nicht kennt. Dieses bekommt sie nachgereicht.
+- Links über mehrere Zeilen reagieren auch zwischen den Zeilen.
+- „Meinen Code zeigen“ bei der Prüfnummer rollt den ganzen QR-Code ins Bild.
+- Mit der größten Schrift bleiben Reaktionen ganz in ihrem Kreis.
+- iPhone: Vom linken Rand zurückwischen geht in jedem Thema, nicht nur in „Liquid Glass“. Wählst du in BitDM eine andere Sprache, gilt sie ab dem nächsten Start auch für die Menüs von iOS.
+- Mac: Die Tastenübersicht nennt die Tasten des Macs. VoiceOver sagt, was ausgewählt ist, und öffnet das Menü einer Nachricht.
+
 ## 3.0.0 (26.12.2026)
 
 **Nachrichten über Bluetooth (Android): Aktualisiert beide Handys.** Alte und neue Versionen sehen sich über Bluetooth nicht. Nachrichten gehen dann über den Server oder warten.

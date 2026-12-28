@@ -8,8 +8,6 @@
 const Map<String, Map<String, String>> texteNGeraete = {
   'en': <String, String>{
     // Startbildschirm am Rechner und im Browser. {knopf}: 'restoreLink'.
-    'n_geraete.startMitbenutzen':
-        'Already using BitDM on another device? Take "{knopf}" and use the same identity here too.',
 
     // Die Zeile in den Einstellungen.
     'n_geraete.zeileEins': 'Only this one. Add another here.',
@@ -29,7 +27,10 @@ const Map<String, Map<String, String>> texteNGeraete = {
 
     // Der Server hat Daten verloren, siehe listeBeimServerAelter.
     'n_geraete.listeAelter':
-        'The server has an older device list than this device and does not let it in. Your network is fine. Most likely the server lost data. The way back: create a backup in the settings, delete everything on this device, enter your 12 words, and confirm with a code from your other device. Then restore the backup.',
+        'The server lost data. Choose how to go on at the top of the chat list.',
+    'n_geraete.nachVerlustTitel': 'Which device do you want to keep?',
+    'n_geraete.nachVerlustText':
+        'The server lost data. Until you choose, nothing is sent or received here.',
 
     // Das Fenster mit dem Code.
     'n_geraete.codeOffen': 'Keep this window open until the device is added.',
@@ -40,8 +41,7 @@ const Map<String, Map<String, String>> texteNGeraete = {
     'n_geraete.codeNeu': 'New code',
     'n_geraete.codeAbbrechen': 'Cancel',
     'n_geraete.fertig': 'Done',
-    'n_geraete.kommtMit':
-        'Contacts and groups follow on their own in a moment. Older messages do not: create a backup in Settings under "{sicherung}" and restore it on the new device.',
+    'n_geraete.kommtMit': 'Contacts and groups follow shortly. Only a backup brings older messages.',
     'n_geraete.nameFrage': 'What should it be called?',
 
     // Am neuen Geraet.
@@ -56,13 +56,14 @@ const Map<String, Map<String, String>> texteNGeraete = {
     'n_geraete.neuTitel':
         'A new device wants to use your identity. Was that you?',
     'n_geraete.neuText':
-        'It knows your 12 words{art}. It gets no messages until you give it a code from here.',
+        'It knows your 12 words{art}. It only gets messages with a code from here.',
     'n_geraete.neuArt': ' (kind: {art})',
     'n_geraete.neuJa': 'Yes, show code',
     'n_geraete.neuNein': 'No',
     'n_geraete.neuNeinTitel': 'Then someone knows your 12 words',
     'n_geraete.neuNeinText':
-        'Do not give anyone a code. Whoever has your 12 words can still sign out your devices and take over. Look at your devices now, then create a new identity and give your contacts the new ID.',
+        'Do not give anyone a code. Whoever has your 12 words can take over '
+            'everything. Create a new identity and give your contacts the new ID.',
 
     // Unter einem Chat mit jemandem, den man anderswo blockiert hat.
     'n_geraete.chatBlockiert':
@@ -70,8 +71,6 @@ const Map<String, Map<String, String>> texteNGeraete = {
     'n_geraete.wiederFrei': 'Unblocked. You can write to each other again.',
   },
   'de': <String, String>{
-    'n_geraete.startMitbenutzen':
-        'Du benutzt BitDM schon auf einem anderen Gerät? Nimm „{knopf}“, dann gilt dieselbe Identität auch hier.',
 
     'n_geraete.zeileEins': 'Nur dieses. Hier fügst du ein weiteres hinzu.',
     'n_geraete.zeileMehr': '{n} Geräte. Hinzufügen, umbenennen, abmelden.',
@@ -87,7 +86,10 @@ const Map<String, Map<String, String>> texteNGeraete = {
     'n_geraete.nameSpeichern': 'Speichern',
 
     'n_geraete.listeAelter':
-        'Der Server hat eine ältere Geräteliste als dieses Gerät und lässt es nicht herein. An deinem Netz liegt es nicht. Wahrscheinlich hat der Server Daten verloren. So kommst du zurück: Erstelle in den Einstellungen eine Sicherung, lösche auf diesem Gerät alles, gib deine 12 Wörter ein und bestätige es mit einem Code von deinem anderen Gerät. Danach spielst du die Sicherung ein.',
+        'Der Server hat Daten verloren. Entscheide oben in der Chatliste, wie es weitergeht.',
+    'n_geraete.nachVerlustTitel': 'Welches Gerät willst du behalten?',
+    'n_geraete.nachVerlustText':
+        'Der Server hat Daten verloren. Bis du wählst, geht hier nichts raus und kommt nichts an.',
 
     'n_geraete.codeOffen':
         'Lass dieses Fenster offen, bis das Gerät hinzugefügt ist.',
@@ -99,7 +101,8 @@ const Map<String, Map<String, String>> texteNGeraete = {
     'n_geraete.codeAbbrechen': 'Abbrechen',
     'n_geraete.fertig': 'Fertig',
     'n_geraete.kommtMit':
-        'Kontakte und Gruppen kommen gleich von selbst mit. Ältere Nachrichten nicht: Erstelle dafür in den Einstellungen unter „{sicherung}“ eine Sicherung und spiel sie auf dem neuen Gerät ein.',
+        'Kontakte und Gruppen kommen gleich mit. Ältere Nachrichten holt nur eine '
+            'Sicherung.',
     'n_geraete.nameFrage': 'Wie soll es heißen?',
 
     'n_geraete.beitrittCodeZu':
@@ -112,13 +115,15 @@ const Map<String, Map<String, String>> texteNGeraete = {
     'n_geraete.neuTitel':
         'Ein neues Gerät möchte deine Identität benutzen. Warst du das?',
     'n_geraete.neuText':
-        'Es kennt deine 12 Wörter{art}. Nachrichten bekommt es erst, wenn du ihm von hier einen Code gibst.',
+        'Es kennt deine 12 Wörter{art}. Nachrichten bekommt es nur mit einem Code von '
+            'hier.',
     'n_geraete.neuArt': ' (Art: {art})',
     'n_geraete.neuJa': 'Ja, Code zeigen',
     'n_geraete.neuNein': 'Nein',
     'n_geraete.neuNeinTitel': 'Dann kennt jemand deine 12 Wörter',
     'n_geraete.neuNeinText':
-        'Gib niemandem einen Code. Wer deine 12 Wörter hat, kann deine Geräte trotzdem abmelden und selbst übernehmen. Sieh jetzt nach deinen Geräten. Leg danach eine neue Identität an und gib deinen Kontakten die neue ID.',
+        'Gib niemandem einen Code. Wer deine 12 Wörter hat, kann alles übernehmen. Leg '
+            'eine neue Identität an und gib deinen Kontakten die neue ID.',
 
     'n_geraete.chatBlockiert':
         'Du hast diese Person blockiert. Von ihr kommt nichts mehr an.',

@@ -19,6 +19,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../support/einst.dart';
 import '../support/woerter_probe_hilfe.dart';
+import '../support/zeichen_finder.dart';
 
 const _woerter = 'abandon abandon abandon abandon abandon abandon '
     'abandon abandon abandon abandon abandon about';
@@ -97,13 +98,22 @@ void main() {
   /// onboard → 'phrase'.
   Future<void> bisZuDenWoertern(WidgetTester tester) async {
     await starte(tester);
-    await tester.tap(find.text('CREATE IDENTITY'));
+    await tester.tap(find.text('GET STARTED'));
     await warte(tester, 600);
-    expect(find.text('YOUR 12 WORDS'), findsOneWidget);
+    expect(find.text('YOUR TWELVE WORDS'), findsOneWidget);
   }
 
-  final knopf = find.byKey(const ValueKey('woerter-kopieren'));
+  final knopf = inMaterial
+      ? find.descendant(of: find.byKey(const ValueKey('woerter-kopieren')), matching: rueckfrageKnopf())
+      : find.byKey(const ValueKey('woerter-kopieren'));
   final hinweis = find.byKey(const ValueKey('woerter-kopiert'));
+
+  /// In "Material" sind die Zeilen hoeher, und der Knopf steht erst nach einem Wisch im Bild.
+  Future<void> druecke(WidgetTester tester) async {
+    await tester.ensureVisible(knopf);
+    await tester.pump();
+    await tester.tap(knopf);
+  }
 
   /// Was der Hinweis unter dem Knopf sagt.
   String hinweisText(WidgetTester tester) =>
@@ -117,7 +127,7 @@ void main() {
         findsOneWidget);
     expect(hinweis, findsNothing, reason: 'Hinweis vor dem Kopieren');
 
-    await tester.tap(knopf);
+    await druecke(tester);
     await warte(tester);
 
     expect(aufrufe, hasLength(1));
@@ -137,25 +147,21 @@ void main() {
     // Der Weg weiter ist derselbe wie vorher.
     await woerterNotiert(tester);
     await warte(tester);
-    expect(find.text('SKIP FOR NOW'), findsOneWidget);
+    expect(find.byKey(const ValueKey('schritt-3')), findsOneWidget);
   });
 
   testWidgets('NACH DER FRIST STEHT DER HINWEIS NICHT WIEDER DA, wenn man die Woerter noch '
       'einmal zeigt', (tester) async {
     addTearDown(() => Home.jetzt = DateTime.now);
     await bisZuDenWoertern(tester);
-    await tester.tap(knopf);
+    await druecke(tester);
     await warte(tester);
     expect(hinweis, findsOneWidget);
 
+    // Die Seite baut sich neu auf, etwa weil sie "Mehr erfahren" zeigt.
     Future<void> hinUndZurueck() async {
-      await tester.ensureVisible(find.text('I WROTE THEM DOWN'));
-      await tester.tap(find.text('I WROTE THEM DOWN'));
-      await warte(tester);
-      expect(hinweis, findsNothing);
-      final liste = find.byKey(const ValueKey('probe-liste'));
-      await tester.ensureVisible(liste);
-      await tester.tap(liste);
+      await tester.pumpWidget(BitApp(state: st));
+      st.notifyListeners();
       await warte(tester);
       expect(knopf, findsOneWidget);
     }
@@ -208,7 +214,7 @@ void main() {
       addTearDown(tester.view.reset);
       await bisZuDenWoertern(tester);
 
-      await tester.tap(knopf);
+      await druecke(tester);
       await warte(tester);
       expect(aufrufe.single.arguments, containsPair('text', _woerter));
       expect(hinweis, findsOneWidget);
@@ -232,14 +238,14 @@ void main() {
       // Und der Hinweis "wird in 60 s geloescht" ist mit der Frist gegangen.
       await tester.pump();
       expect(hinweis, findsNothing);
-      await tester.tap(knopf);
+      await druecke(tester);
       await warte(tester);
       expect(hinweis, findsOneWidget, reason: 'noch einmal kopiert, kein Hinweis');
       await tester.pump(const Duration(seconds: 61));
 
       await woerterNotiert(tester);
       await warte(tester);
-      expect(find.text('SKIP FOR NOW'), findsOneWidget);
+      expect(find.byKey(const ValueKey('schritt-3')), findsOneWidget);
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }
@@ -270,7 +276,8 @@ void main() {
 
     await oeffne();
     final imDialog = find.descendant(
-        of: find.byKey(const ValueKey('woerter-dialog')), matching: knopf);
+        of: find.byKey(const ValueKey('woerter-dialog')),
+        matching: find.byKey(const ValueKey('woerter-kopieren')));
     expect(imDialog, findsOneWidget, reason: 'kein Kopierknopf im Dialog');
     expect(schutz.last, isTrue);
 
@@ -291,7 +298,7 @@ void main() {
     // sperre_oberflaeche_test findet ihn genau so.
     await tester.tap(find.descendant(
         of: find.byKey(const ValueKey('woerter-dialog')),
-        matching: find.byType(TextButton)));
+        matching: rueckfrageKnopf()));
     await warte(tester);
     expect(find.byKey(const ValueKey('woerter-dialog')), findsNothing);
     expect(schutz.last, isFalse);
@@ -301,14 +308,14 @@ void main() {
     expect(hinweis, findsNothing);
     await tester.tap(find.descendant(
         of: find.byKey(const ValueKey('woerter-dialog')),
-        matching: find.byType(TextButton)));
+        matching: rueckfrageKnopf()));
     await warte(tester);
   });
 
   testWidgets('IDENTITAET GELOESCHT: die Woerter gehen aus der Zwischenablage',
       (tester) async {
     await bisZuDenWoertern(tester);
-    await tester.tap(knopf);
+    await druecke(tester);
     await warte(tester);
     expect(GeheimeAblage.wartet, isTrue);
 

@@ -19,6 +19,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../support/woerter_probe_hilfe.dart';
+import '../support/zeichen_finder.dart';
 
 class FunkAttrappe implements Nahfunk {
   @override
@@ -95,16 +96,10 @@ void main() {
     await tester.runAsync(() async => st.boot());
     await tester.pumpWidget(BitApp(state: st));
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('CREATE IDENTITY'));
+    await tester.tap(find.text('GET STARTED'));
     await tester.pump(const Duration(milliseconds: 600));
     await warte(tester, 600);
-    await woerterNotiert(tester);
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('SKIP FOR NOW'));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.byKey(const ValueKey('ohne-schutz-weiter')));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('CHATS').last);
+    await bisInDieChats(tester);
     await tester.pump(const Duration(milliseconds: 400));
   }
 
@@ -131,6 +126,7 @@ void main() {
     expect(st.offeneAnfragen, isNotEmpty, reason: 'keine Anfrage da');
     final id = st.offeneAnfragen.first.id;
 
+    await oeffneAnfrageMenue(tester, id);
     await tippe(tester, find.byKey(ValueKey('anfrage-melden-$id')));
     expect(find.byKey(const ValueKey('melden-id')), findsOneWidget,
         reason: 'das Meldeblatt ging nicht auf');
@@ -179,7 +175,7 @@ void main() {
     final antwort = verlauf.firstWhere((m) => m.text == 'Yes, everything arrived.');
 
     // Das Blatt der Unterhaltung, dort "Melden".
-    await tester.tap(find.textContaining('DETAILS').first, warnIfMissed: false);
+    await tester.tap(kopfDetails.first, warnIfMissed: false);
     await warte(tester);
     await tippe(tester, find.byKey(const ValueKey('chat-melden')));
     expect(find.byKey(const ValueKey('melden-id')), findsOneWidget,

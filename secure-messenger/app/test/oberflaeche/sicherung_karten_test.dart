@@ -53,16 +53,9 @@ void main() {
     await tester.runAsync(() async => st.boot());
     await tester.pumpWidget(BitApp(state: st));
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('CREATE IDENTITY'));
+    await tester.tap(find.text('GET STARTED'));
     await warte(tester, 600);
-    await woerterNotiert(tester);
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('SKIP FOR NOW'));
-    await tester.pump(const Duration(milliseconds: 400));
-    // Seit 23.11.2026 fragt die App, bevor es ohne Schutz weitergeht (SEC-H1).
-    await tester.tap(find.byKey(const ValueKey('ohne-schutz-weiter')));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('CHATS'));
+    await bisInDieChats(tester);
     await warte(tester);
   }
 
@@ -86,11 +79,6 @@ void main() {
     await warte(tester, 1600);
 
     expect(st.hatIdentitaet, isTrue, reason: 'die Wiederherstellung lief nicht');
-    // Seit 22.12.2026 kommt vorher der Schutz-Schritt, wie nach dem Anlegen.
-    await tester.tap(find.text('SKIP FOR NOW'));
-    await warte(tester);
-    await tester.tap(find.byKey(const ValueKey('ohne-schutz-weiter')));
-    await warte(tester);
     expect(find.byKey(angebot), findsOneWidget);
     expect(find.text(textFuer('en', 'sicherung.angebotText')), findsOneWidget);
     expect(inKarte(angebot, 'RESTORE BACKUP'), findsOneWidget);

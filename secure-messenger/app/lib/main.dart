@@ -11,6 +11,7 @@ import 'core/real_messenger_core.dart';
 import 'core/fido/stick_zugang.dart';
 import 'core/glas.dart';
 import 'core/glas_stand_eigen.dart';
+import 'core/material_farben.dart';
 import 'core/lock/geraete_fach.dart';
 import 'core/lock/key_vault.dart';
 import 'core/lock/vault_store.dart';
@@ -29,6 +30,8 @@ import 'core/dateien.dart' show SystemDateiWahl;
 import 'core/einladung_eingang.dart';
 import 'core/empfang.dart';
 import 'core/empfangswecker.dart';
+import 'core/passwortmanager.dart';
+import 'core/passwortmanager_zugang.dart';
 import 'core/push.dart';
 import 'core/store/sqlite_zugang.dart' show datenbankFestschreiben;
 import 'core/update/update_ablauf.dart';
@@ -41,10 +44,14 @@ import 'oberflaeche/app_thema.dart';
 import 'oberflaeche/apple_stil.dart';
 import 'oberflaeche/buehne.dart';
 import 'oberflaeche/doppeltipp.dart';
+import 'oberflaeche/glas_bewegung.dart' show AppleRollen;
 import 'oberflaeche/glas_start.dart';
 import 'oberflaeche/home.dart';
 import 'oberflaeche/lesbar.dart';
+import 'oberflaeche/m3_stil.dart';
 import 'oberflaeche/meldetexte.dart';
+import 'oberflaeche/retro_stil.dart';
+import 'oberflaeche/retro_teile.dart';
 import 'oberflaeche/sprach_ort.dart';
 import 'oberflaeche/tab_hinweis.dart';
 import 'oberflaeche/tab_titel.dart';
@@ -53,7 +60,8 @@ export 'oberflaeche/app_thema.dart' show anzeigeThema, bitThema;
 export 'oberflaeche/einbrennschutz.dart';
 export 'oberflaeche/home.dart' show Home, zugriffsZeilen, zeilenArt;
 
-/// Wohin sich die App verbindet.
+/// Wohin sich die App verbindet, solange niemand in den Einstellungen einen
+/// anderen Server waehlt (core/serverwechsel.dart).
 ///
 /// Ueberschreibbar beim Bauen:
 ///   flutter build apk --dart-define=BITDM_RELAY=https://relay.example.org
@@ -115,6 +123,9 @@ Future<void> main(List<String> args) async {
   if (kIsWeb) {
     WidgetsBinding.instance.addObserver(AdressWechsel(einladungen.nimmId));
   }
+
+  // Gefragt wird erst, wenn die Oberflaeche steht (Home.initState), benutzt nur auf Tipp.
+  Passwortmanager.dieser = passwortmanagerHier();
 
   // IM BROWSER ARBEITET NUR EIN TAB (core/browser/tab_waechter.dart). Ist
   // schon einer da, haelt main() HIER an und zeigt nur den Hinweis: weder die
@@ -273,8 +284,12 @@ Future<void> main(List<String> args) async {
     // Ueberall sonst heisst es "Glas", und BitDM zeichnet es selbst.
     await EigenerGlasStand.starte();
   }
+  // Und "Material" mit den Farben des Systems.
+  await MaterialFarben.instanz.starte();
   for (final thema in bauThemen(
-      glas: Glas.instanz.stand.value, hoherKontrast: zustand.anzeigeKontrast)) {
+      glas: Glas.instanz.stand.value,
+      material: MaterialFarben.instanz.stand.value,
+      hoherKontrast: zustand.anzeigeKontrast)) {
     if (thema.id == zustand.anzeigeThemaId) anzeigeThema.value = thema;
   }
 
@@ -389,16 +404,26 @@ class BitApp extends StatelessWidget {
           builder: (_, thema, _) => MaterialApp(
             title: kIsWeb ? tabTitel(state.ungelesenGesamt) : 'BitDM',
             debugShowCheckedModeBanner: false,
+            // Am Ende einer Liste nachgeben wie bei Apple, nur in diesem Thema.
+            scrollBehavior: thema.apple != null && appleHand
+                ? const AppleRollen()
+                : thema.retro != null ? const RetroRollen() : null,
             // Kalender, Uhr und ihre Knoepfe in der Sprache der App.
             locale: sprachOrt(
                 state.anzeigeSprache, WidgetsBinding.instance.platformDispatcher.locale),
             supportedLocales: appSprachen,
             localizationsDelegates: appSprachpakete,
-            theme: switch ((lesbarePalette(thema.pal, hoch: state.anzeigeKontrast), thema.apple)) {
-              (final p, final apple?) => appleThemaDaten(p, apple),
-              (final p, _) => bitThema(p,
+            theme: switch ((lesbarePalette(thema.pal, hoch: state.anzeigeKontrast), thema.apple, thema.m3)) {
+              (final p, final apple?, _) => appleThemaDaten(p, apple),
+              (_, _, final m3?) => m3.themaDaten,
+              _ when thema.retro != null => retroThemaDaten(thema.retro!),
+              (final p, _, _) => bitThema(p,
                   dunkel: thema.dunkel, mono: thema.monoSchrift, text: thema.textSchrift),
             },
+            // HELL UND DUNKEL WECHSELT MATERIAL OHNE UEBERBLENDEN: das Fenster von Home blendet
+            // auch nicht, und ein Dialog darueber haette sonst kurz die alten Farben.
+            themeAnimationDuration:
+                thema.m3 == null && thema.retro == null ? kThemeAnimationDuration : Duration.zero,
             builder: (context, kind) {
               final schrift = LesbarSkalierer(
                   MediaQuery.textScalerOf(context), schriftFaktorVon(state.anzeigeSchrift));
@@ -408,7 +433,14 @@ class BitApp extends StatelessWidget {
                         thema.apple != null && appleHand ? AppleSkalierer(schrift) : schrift),
                 child: AppleStil(
                     farben: thema.apple,
-                    child: DoppeltippSchutz(child: kind ?? const SizedBox.shrink())),
+                    child: M3Stil(
+                        farben: thema.m3,
+                        child: RetroStil(
+                            farben: thema.retro,
+                            child: DoppeltippSchutz(
+                                child: M3Stil.gespiegeltImTest
+                                    ? Directionality(textDirection: TextDirection.rtl, child: kind!)
+                                    : kind ?? const SizedBox.shrink())))),
               );
             },
             navigatorObservers: [DoppeltippBeobachter()],

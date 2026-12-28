@@ -25,6 +25,7 @@ import 'package:bitdm/core/models.dart';
 import 'package:bitdm/core/real_messenger_core.dart';
 import 'package:bitdm/core/secret_store.dart';
 import 'package:bitdm/main.dart' show BitApp;
+import 'package:flutter/foundation.dart' show ValueKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:path_provider/path_provider.dart';
@@ -236,7 +237,7 @@ void main() {
     await tester.pumpWidget(BitApp(state: st));
     await tester.pumpAndSettle(const Duration(seconds: 2));
 
-    final erstellen = find.textContaining(RegExp(r'Identität erstellen|Create identity', caseSensitive: false));
+    final erstellen = find.byKey(const ValueKey('einstieg-los'));
     expect(erstellen, findsWidgets, reason: 'Startbildschirm ohne "Identitaet erstellen"');
     await tester.tap(erstellen.first);
     await tester.pumpAndSettle(const Duration(seconds: 3));

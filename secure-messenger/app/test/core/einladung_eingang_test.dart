@@ -164,6 +164,8 @@ void main() {
       expect(darf(identitaet: false), isFalse);
       expect(darf(gesperrt: true), isFalse);
       expect(darf(beschaeftigt: true), isFalse);
+      // Schritt 3 des Einstiegs zeigt sie selbst.
+      expect(darf(bildschirm: 'erstkontakt'), isTrue);
       for (final s in ['onboard', 'creating', 'phrase', 'secure', 'restore']) {
         expect(darf(bildschirm: s), isFalse, reason: s);
       }

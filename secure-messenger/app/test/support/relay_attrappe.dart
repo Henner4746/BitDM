@@ -110,6 +110,9 @@ class Relaylage {
   bool nurFassungEinsAlsAnlage = false;
   final beitritte = <String, List<Map<String, Object?>>>{};
 
+  /// Jede Fassung, die jemand einreichte, angenommen oder nicht.
+  final eingereicht = <({Geraeteliste liste, String? zweck})>[];
+
   /// DER RELAY, DER EINE ABMELDUNG VERSCHWEIGT (docs/GERAETEABMELDUNG.md
   /// §12): er nimmt jede neue Fassung an und bestaetigt sie, liefert aber
   /// weiter aus, was in [listen] steht.
@@ -164,7 +167,8 @@ class RelayAttrappe implements RelayClient {
       lage.kenntListen ? lage.listen[userId] : null;
 
   @override
-  Future<int> setzeGeraeteliste(Geraeteliste liste) async {
+  Future<int> setzeGeraeteliste(Geraeteliste liste, {String? zweck}) async {
+    lage.eingereicht.add((liste: liste, zweck: zweck));
     if (!lage.kenntListen) {
       throw const RelayException('Not Found', statusCode: 404);
     }

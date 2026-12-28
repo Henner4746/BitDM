@@ -453,7 +453,7 @@ void main() {
     kern.simulateExistingIdentity = false;
     await auf(tester, groesse: _klein, () async {
       expect(farben(tester), isNotNull);
-      final los = find.text('Identität erstellen');
+      final los = find.text('Los geht’s');
       await tester.ensureVisible(los);
       await tippe(tester, los);
       await warte(tester);
@@ -497,7 +497,8 @@ void main() {
       for (final (gruppe, texte) in [
         ('meldungen', ['meldungenHandSub', 'empfangIphone']),
         ('verbindung', ['naheHandSub']),
-        ('privat', ['screenshotIphone']),
+        // Hier ist keine Sperre eingerichtet (AP-044).
+        ('privat', ['screenshotIphoneOffen']),
         ('sperre', ['stickHand']),
       ]) {
         await tippe(tester, find.byKey(ValueKey('einst-$gruppe')));

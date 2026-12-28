@@ -22,6 +22,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../support/woerter_probe_hilfe.dart';
+import '../support/zeichen_finder.dart';
 
 class FunkAttrappe implements Nahfunk {
   @override
@@ -69,24 +70,19 @@ void main() {
     await tester.runAsync(() async => st.boot());
     await tester.pumpWidget(BitApp(state: st));
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('CREATE IDENTITY'));
+    await tester.tap(find.text('GET STARTED'));
     await tester.pump(const Duration(milliseconds: 600));
     await tester.runAsync(
           () async => Future<void>.delayed(const Duration(milliseconds: 10)));
     await tester.pump(const Duration(milliseconds: 600));
-    await woerterNotiert(tester);
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('SKIP FOR NOW'));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.byKey(const ValueKey('ohne-schutz-weiter')));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('CHATS'));
+    await bisInDieChats(tester);
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(
         find.byWidgetPredicate(
             (w) => w is Text && (w.data ?? '').contains('2L-X')).first,
         warnIfMissed: false);
     await tester.pump(const Duration(milliseconds: 600));
+    await bisSieSteht(tester);
     final id = st.offeneUnterhaltung;
     expect(id, isNotNull, reason: 'die Unterhaltung ist nicht aufgegangen');
     return id!;
@@ -94,7 +90,7 @@ void main() {
 
   /// Oeffnet das Verschluesselungs-Blatt ueber die Kopfzeile.
   Future<void> oeffneBlatt(WidgetTester tester) async {
-    final kopf = find.textContaining('DETAILS');
+    final kopf = kopfDetails;
     expect(kopf, findsWidgets, reason: 'die Kopfzeile ist nicht zu finden');
     await tester.tap(kopf.first, warnIfMissed: false);
     await tester.pump(const Duration(milliseconds: 600));
@@ -127,12 +123,38 @@ void main() {
   final kopfAbzeichen = find.byKey(const ValueKey('kopf-geprueft'));
   final blattAbzeichen = find.byKey(const ValueKey('blatt-geprueft'));
 
+  testWidgets('"MEINEN CODE ZEIGEN" ZEIGT IHN GANZ, auch im niedrigen Fenster (AP-036)',
+      (tester) async {
+    await inDieUnterhaltung(tester);
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(411, 560);
+    addTearDown(tester.view.reset);
+    await tester.pump(const Duration(milliseconds: 300));
+    await oeffneBlatt(tester);
+    final knopf = textEgalWie('Show my code');
+    // DER KNOPF STEHT GANZ UNTEN im Blatt, der Code erscheint darunter.
+    await Scrollable.ensureVisible(tester.element(knopf), alignment: 1);
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(knopf);
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    final code = tester.getRect(find.byKey(const ValueKey('pruef-qr')));
+    final blatt = tester.getRect(find
+        .ancestor(of: find.byKey(const ValueKey('pruef-qr')), matching: find.byType(Scrollable))
+        .first);
+    expect(blatt.height, greaterThan(code.height), reason: 'sonst prueft der Fall nichts');
+    expect(code.top, greaterThanOrEqualTo(blatt.top));
+    expect(code.bottom, lessThanOrEqualTo(blatt.bottom));
+    expect(code.bottom, lessThanOrEqualTo(560));
+  });
+
   testWidgets('DAS BLATT NENNT DAS ECHTE PROTOKOLL', (tester) async {
     await inDieUnterhaltung(tester);
     await oeffneBlatt(tester);
 
     expect(find.text('Signal Protocol'), findsOneWidget);
-    expect(find.textContaining('Kyber-1024'), findsOneWidget);
     expect(find.textContaining('Double-Ratchet, X25519'), findsNothing,
         reason: 'der Stand vor 2.0.0');
     expect(find.textContaining('session key'), findsNothing,
@@ -141,7 +163,7 @@ void main() {
 
   test('beide Sprachen nennen dieselben Bausteine', () {
     for (final sprache in ['en', 'de']) {
-      final text = textFuer(sprache, 'schluessel_pruefung.protokollDetail');
+      final text = textFuer(sprache, 'hilfe.pruefnummer.antwort');
       for (final teil in ['libsignal', 'PQXDH', 'X25519', 'Kyber-1024', 'Double Ratchet']) {
         expect(text, contains(teil), reason: '$sprache: $teil');
       }

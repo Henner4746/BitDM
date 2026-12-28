@@ -15,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../support/echte_schriften.dart';
 import '../support/verlauf_hilfe.dart';
 import '../support/zeit_kern.dart';
+import '../support/zeichen_finder.dart';
 
 const _gid = 'g-abcdefghijklmnopqrstuv';
 
@@ -85,7 +86,7 @@ void main() {
     await warte(tester);
     await tester.tap(find.text('Verein').first);
     await warte(tester, 600);
-    await tester.tap(find.text('i').last);
+    await tester.tap(zeichen('i').last);
     await warte(tester, 600);
   }
 
@@ -95,18 +96,18 @@ void main() {
     switch (was) {
       case 'Name':
         await oeffnePartner(tester);
-        await tester.tap(find.textContaining('DETAILS').first, warnIfMissed: false);
+        await tester.tap(kopfDetails.first, warnIfMissed: false);
         await warte(tester, 600);
         await tippe(tester, text(de ? 'Name geben' : 'Add name'));
         return find.byKey(const ValueKey('spitzname-feld'));
       case 'Zahlung':
         await oeffnePartner(tester);
-        await tester.tap(find.text('+').last);
+        await tester.tap(zeichen('+').last);
         await warte(tester, 600);
         await tippe(tester, text(de ? 'Zahlung anfordern' : 'Request payment').last);
         return find.byKey(const ValueKey('zahlung-notiz'));
       case 'Gruppe':
-        await tippe(tester, find.text(de ? '+ Neue Gruppe' : '+ New group'));
+        await tippe(tester, neueGruppeZeile(de ? 'Neue Gruppe' : 'New group'));
       case 'Umbenennen':
         await meineGruppe(tester);
         await tippe(tester, text(de ? 'Umbenennen' : 'Rename').last);
@@ -150,15 +151,22 @@ void main() {
       final feld = await oeffne(tester, was, 'de');
       await tester.enterText(feld, 'Lena');
       await tester.pump();
-      await tester.tapAt(const Offset(4, 4));
+      await tippeDaneben(tester);
       await warte(tester, 600);
       expect(find.byKey(const ValueKey('eingabe-verwerfen')), findsOneWidget);
       await tester.tap(find.text('Weiter schreiben'));
       await warte(tester, 600);
       expect(find.text('Lena'), findsOneWidget);
       // "Abbrechen" ist deutlich genug und fragt nicht.
-      await tester.tap(find.descendant(of: dialog, matching: find.text('Abbrechen')));
+      // Das × eines Formulars in Material schon: es liegt, wo man auch zurueckgehen will.
+      final ab = find.descendant(of: dialog, matching: find.text('Abbrechen'));
+      final x = schliesser(ab);
+      await tester.tap(x);
       await warte(tester, 600);
+      if (x != ab) {
+        await tester.tap(find.byKey(const ValueKey('eingabe-verwerfen')));
+        await warte(tester, 600);
+      }
       expect(dialog, findsNothing);
       await warte(tester, 2400);
     });
@@ -202,7 +210,7 @@ void main() {
     expect(dialog, findsOneWidget);
     final wer = find.descendant(of: dialog, matching: find.byType(CheckboxListTile)).first;
     await tippe(tester, wer);
-    await tester.tapAt(const Offset(4, 4));
+    await tippeDaneben(tester);
     await warte(tester, 600);
     await tester.tap(find.text('Weiter schreiben'));
     await warte(tester, 600);

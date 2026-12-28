@@ -22,7 +22,9 @@ import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/messenger_core.dart' hide ConnectionState;
 import 'package:bitdm/data.dart' show textFuer;
 import 'package:bitdm/main.dart';
+import 'package:bitdm/oberflaeche/glas_schrift.dart' show glasFest;
 import 'package:bitdm/oberflaeche/verlaufsliste.dart';
+import 'package:bitdm/oberflaeche/m3_teile.dart' show M3Flaeche;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
@@ -32,6 +34,8 @@ import '../support/einst.dart';
 import '../support/echte_schriften.dart';
 import '../support/n_dialoge_hilfe.dart';
 import '../support/sende_stelle.dart';
+import '../support/zeichen_finder.dart';
+import '../support/woerter_probe_hilfe.dart';
 
 const _klein = Size(360, 640), _mittel = Size(411, 891), _fenster = Size(1280, 800);
 
@@ -343,7 +347,7 @@ void main() {
     testWidgets('PLANEN STEHT AUCH IM PLUS-MENUE', (tester) async {
       await imChat(tester, _klein);
       Future<void> plusUndSpaeter() async {
-        await tester.tap(find.descendant(of: s('eingabezeile'), matching: find.text('+')));
+        await tester.tap(find.descendant(of: s('eingabezeile'), matching: zeichen('+')));
         await warte(tester);
         await tester.ensureVisible(find.text('Später senden'));
         await tester.tap(find.text('Später senden'));
@@ -379,7 +383,7 @@ void main() {
       tester.view.viewInsets = const FakeViewPadding(bottom: 180);
       await warte(tester);
       expect(tester.takeException(), isNull);
-      expect(find.text(txt('de', 'encDetails').toUpperCase()), findsNothing,
+      expect(find.byKey(const ValueKey('kopf-unterzeile')), findsNothing,
           reason: 'der Kopf soll hier nur den Namen zeigen');
       expect(tester.getSize(find.byType(Verlaufsliste)).height, greaterThan(60));
       expect(tester.getTopLeft(s('eingabezeile')).dy, lessThan(kopfVorher));
@@ -403,7 +407,7 @@ void main() {
         }
         await warte(tester);
         // Neu oeffnen, wie ein Mensch: zurueck und wieder hinein.
-        await tester.tap(find.text('‹').first);
+        await tester.tap(zeichen('‹').first);
         await warte(tester);
         await rolleBis(tester, textMit(demoEins), find.byType(ListView));
         await oeffneDemoChat(tester);
@@ -456,22 +460,30 @@ void main() {
       final woerter = st.frischePhrase!;
       for (final w in woerter) {
         final f = find.text(w).first;
-        expect(schriftVon(tester, f), 'Chivo Mono', reason: w);
+        expect(schriftVon(tester, f), inRetro ? glasFest : 'Chivo Mono', reason: w);
         expect(tester.widget<Text>(f).style!.fontSize, greaterThanOrEqualTo(17));
       }
-      await tester.tap(knopf('de', 'phraseDone'));
+      // Die Abfrage steht in den Einstellungen.
+      await bisInDieChats(tester);
+      await warte(tester);
+      await tippeReiter(tester, 'navSet');
+      await oeffneGruppe(tester, 'konto');
+      await tester.ensureVisible(s('woerter-pruefen'));
+      await tester.tap(s('woerter-pruefen'));
       await warte(tester);
       final wahl = find.byWidgetPredicate((w) =>
           w.key is ValueKey<String> &&
           (w.key! as ValueKey<String>).value.startsWith('probe-wahl-0-'));
       final wort = find.descendant(of: wahl.first, matching: find.byType(Text)).first;
-      expect(schriftVon(tester, wort), 'Chivo Mono');
+      expect(schriftVon(tester, wort), inRetro ? glasFest : 'Chivo Mono');
       final vorher = tester.widget<Text>(wort).style!.color!;
       await tester.ensureVisible(wahl.first);
       await tester.tap(wahl.first);
       await warte(tester);
       // Gewaehlt so gut lesbar wie jeder Text auf der getoenten Flaeche.
-      final flaeche = tester
+      final flaeche = inMaterial
+          ? tester.widget<M3Flaeche>(find.descendant(of: wahl.first, matching: find.byType(M3Flaeche)).first).farbe!
+          : tester
           .widgetList<Container>(
               find.descendant(of: wahl.first, matching: find.byType(Container)))
           .map((c) => c.decoration)
@@ -497,7 +509,7 @@ void main() {
 
       await tippeReiter(tester, 'navChats');
       await oeffneDemoChat(tester);
-      await tester.tap(find.text('i'));
+      await tester.tap(zeichen('i'));
       await warte(tester, 800);
       final gruppen = find.byWidgetPredicate(
           (w) => w is Text && RegExp(r'^\d{5}$').hasMatch(w.data ?? ''));
@@ -526,7 +538,7 @@ void main() {
       testWidgets('Chat-Infos ${groesse.width.toInt()} x$schrift', (tester) async {
         await starteApp(tester, groesse: groesse, sprache: 'de', systemSchrift: schrift);
         await oeffneDemoChat(tester);
-        await tester.tap(find.text('i'));
+        await tester.tap(zeichen('i'));
         await warte(tester, 800);
         expect(tester.takeException(), isNull, reason: 'das Blatt laeuft ueber');
         expect(einzeilig(tester, find.text(txt('de', 'protocol'))), isTrue);
@@ -588,7 +600,7 @@ void main() {
           expect(g.width, greaterThanOrEqualTo(48), reason: '$was: $g');
         }
 
-        gross(find.text('+').first, 'hinzufuegen');
+        gross(zeichen('+').first, 'hinzufuegen');
         for (final f in ['alle', 'ungelesen', 'gruppen', 'stern']) {
           final g = tester.getSize(s('filter-$f'));
           expect(g.height, greaterThanOrEqualTo(48), reason: f);
@@ -612,8 +624,8 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
         await rolleBis(tester, textMit(demoEins), roll);
         await oeffneDemoChat(tester);
-        gross(find.text('i'), 'i');
-        gross(find.text('‹').first, 'zurueck');
+        gross(zeichen('i'), 'i');
+        gross(zeichen('‹').first, 'zurueck');
         expect(tester.getSize(s('frist-knopf')).height, greaterThanOrEqualTo(48));
         // Das Zeichen passt in seinen 30er-Kasten.
         for (final z in ['i', '‹']) {
@@ -628,7 +640,7 @@ void main() {
       await oeffneDemoChat(tester);
       final name = find
           .descendant(
-              of: find.ancestor(of: find.text('i'), matching: find.byType(Row)).first,
+              of: find.ancestor(of: zeichen('i'), matching: find.byType(Row)).first,
               matching: textMit(demoEins))
           .first;
       final spalte = find.ancestor(of: name, matching: find.byType(Column)).first;
@@ -651,7 +663,7 @@ void main() {
     await tester.tap(zeile);
     await warte(tester);
     expect(zeile, findsNothing);
-    await tester.tap(find.text('‹').first);
+    await tester.tap(zeichen('‹').first);
     await warte(tester);
     expect(tester.getTopLeft(zeile).dy, moreOrLessEquals(vorher, epsilon: 1));
 
@@ -721,7 +733,7 @@ void main() {
           await tester.tap(knopf('de', 'create'));
           await warte(tester);
           final meldung = tester.getRect(find.text(txt('de', 'createFailed')));
-          final fuss = s('start-fuss');
+          final fuss = s('schritt-1-fuss');
           final unten = fuss.evaluate().isEmpty
               ? groesse.height
               : tester.getTopLeft(fuss).dy;

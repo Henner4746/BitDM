@@ -15,6 +15,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../support/einst.dart';
 import '../support/woerter_probe_hilfe.dart';
+import '../support/zeichen_finder.dart';
 
 /// Kommt mit dem Lesen der Fernloeschung nicht weiter, solange [klemmt].
 class _SpaeterKern extends FakeMessengerCore {
@@ -67,16 +68,9 @@ void main() {
     await tester.runAsync(() async => st.boot());
     await tester.pumpWidget(BitApp(state: st));
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('CREATE IDENTITY'));
+    await tester.tap(find.text('GET STARTED'));
     await warte(tester, 600);
-    await woerterNotiert(tester);
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('SKIP FOR NOW'));
-    await tester.pump(const Duration(milliseconds: 400));
-    // Seit 23.11.2026 fragt die App, bevor es ohne Schutz weitergeht (SEC-H1).
-    await tester.tap(find.byKey(const ValueKey('ohne-schutz-weiter')));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('CHATS'));
+    await bisInDieChats(tester);
     await warte(tester);
     final vertraute = st.aktiveKontakte.map((k) => k.id).take(2).toList();
     expect(vertraute, hasLength(2));
@@ -119,7 +113,7 @@ void main() {
         scrollable: find.byType(Scrollable).first);
     await tester.tap(knopf);
     await warte(tester);
-    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.byKey(const ValueKey('fern-einrichten')), findsOneWidget);
     await tun();
     await tester.pump();
     await tester.tap(find.text('Save'));
@@ -130,7 +124,7 @@ void main() {
       (tester) async {
     // Bis 2.2.0 lief er weiter, und nach zehn Minuten war alles weg.
     await bisZurListeMitSchutz(tester);
-    await stelleUm(tester, () => tester.tap(find.byType(SwitchListTile)));
+    await stelleUm(tester, () => tester.tap(fernSchalter));
     expect(find.byKey(const ValueKey('nachfrage')), findsOneWidget);
     expect(st.fernFrist, isNotNull, reason: 'ohne Bestaetigung laeuft er weiter');
     await tester.tap(find.text('Yes'));
@@ -188,11 +182,16 @@ void main() {
       spaet.klemmt = true;
       await tester.runAsync(() async {
         unawaited(st.entsperreMitPasswort(pw));
-        for (var i = 0; i < 400 && st.gesperrt; i++) {
+        // Die Kontakte kommen erst nach dem Entsperren, unter Last merklich spaeter.
+        for (var i = 0; i < 400 && (st.gesperrt || st.aktiveKontakte.isEmpty); i++) {
           await Future<void>.delayed(const Duration(milliseconds: 10));
         }
       });
       expect(st.gesperrt, isFalse, reason: 'Voraussetzung');
+      // Ein Kontakt, mit dem schon beide geschrieben haben: sonst gaebe es
+      // nichts zu fragen.
+      await tester.runAsync(() => st.unterhaltungOeffnen(
+          st.aktiveKontakte.firstWhere((k) => k.id.endsWith('q2lx')).id));
       // Dabei meldet sich der Zustand mehrmals, bevor er sie gelesen hat.
       await warte(tester);
       st.notifyListeners();
@@ -246,6 +245,6 @@ void main() {
     await tester.pump(const Duration(minutes: 11));
     await warte(tester, 800);
     expect(st.hatIdentitaet, isFalse, reason: 'die Fernloeschung lief nicht');
-    expect(find.text('CREATE IDENTITY'), findsOneWidget, reason: 'der Bildschirm blieb bei den Chats');
+    expect(find.text('GET STARTED'), findsOneWidget, reason: 'der Bildschirm blieb bei den Chats');
   });
 }

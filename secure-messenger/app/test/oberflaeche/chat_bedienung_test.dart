@@ -19,6 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../support/sende_stelle.dart';
 import '../support/woerter_probe_hilfe.dart';
+import '../support/zeichen_finder.dart';
 
 class FunkAttrappe implements Nahfunk {
   @override
@@ -81,17 +82,10 @@ void main() {
   /// Vom Onboarding bis zur Chatliste — ohne boot und pumpWidget, damit es
   /// nach einem Loeschen ein zweites Mal geht.
   Future<void> legeAn(WidgetTester tester) async {
-    await tester.tap(find.text('CREATE IDENTITY'));
+    await tester.tap(find.text('GET STARTED'));
     await tester.pump(const Duration(milliseconds: 600));
     await warte(tester, 600);
-    await woerterNotiert(tester);
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('SKIP FOR NOW'));
-    await tester.pump(const Duration(milliseconds: 400));
-    // Seit 23.11.2026 fragt die App, bevor es ohne Schutz weitergeht (SEC-H1).
-    await tester.tap(find.byKey(const ValueKey('ohne-schutz-weiter')));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('CHATS'));
+    await bisInDieChats(tester);
     await tester.pump(const Duration(milliseconds: 400));
   }
 
@@ -101,7 +95,7 @@ void main() {
   }
 
   Future<void> zurListe(WidgetTester tester) async {
-    await tester.tap(find.text('‹'));
+    await tester.tap(zeichen('‹'));
     await warte(tester);
   }
 
@@ -175,7 +169,7 @@ void main() {
 
     await tester.runAsync(() => st.allesLoeschen());
     await warte(tester, 600);
-    expect(find.text('CREATE IDENTITY'), findsOneWidget);
+    expect(find.text('GET STARTED'), findsOneWidget);
 
     // Der Entwurfskern legt dieselben Demo-Kontakte wieder an — ein
     // vergessener Entwurf kaeme also genau hier zurueck.
@@ -196,7 +190,7 @@ void main() {
     await warte(tester);
     expect(find.byKey(const ValueKey('befehl-timer')), findsNothing);
 
-    await tester.tap(find.text('+').last);
+    await tester.tap(zeichen('+').last);
     await warte(tester);
     await tester.tap(find.text('Commands (/timer, /poll …)'));
     await warte(tester);
@@ -206,7 +200,7 @@ void main() {
 
     // Mit Text im Feld fehlt der Eintrag — er wuerde ihn ueberschreiben.
     await tippe(tester, 'Hallo');
-    await tester.tap(find.text('+').last);
+    await tester.tap(zeichen('+').last);
     await warte(tester);
     expect(find.text('Commands (/timer, /poll …)'), findsNothing);
     expect(feld(tester), 'Hallo');
@@ -245,7 +239,7 @@ void main() {
     // Einstellungen.
     await tester.tap(uhr);
     await warte(tester);
-    expect(find.descendant(of: find.byKey(const ValueKey('frist-1h')), matching: find.text('✓')),
+    expect(find.descendant(of: find.byKey(const ValueKey('frist-1h')), matching: zeichen('✓')),
         findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('frist-std')));
     await warte(tester);
@@ -271,7 +265,7 @@ void main() {
     ScaffoldMessenger.of(tester.element(find.byType(TextField).last)).clearSnackBars();
     await warte(tester);
 
-    await tester.tap(find.text('i').last);
+    await tester.tap(zeichen('i').last);
     await warte(tester);
     final wahl = find.text('1 hour').last;
     await tester.ensureVisible(wahl);

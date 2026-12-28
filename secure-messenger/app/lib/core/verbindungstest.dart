@@ -29,6 +29,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show kIsWeb;
 
 import 'anhang/lager_client.dart';
+import 'net/eigener_server.dart';
 import 'net/eigenes_netz.dart';
 import 'net/netz_zugang.dart';
 import 'net/netzweg.dart';
@@ -318,7 +319,8 @@ class Verbindungstest {
     final r = await _messen(_frageServer);
     final lage = r.$1 == null
         ? Netzlage.da
-        : await netzlage(umgebung.relay, ohneNamen: tor != null);
+        : await netzlage(umgebung.relay,
+            ohneNamen: tor != null || istOnion(umgebung.relay));
     merke(switch (lage) {
       Netzlage.da => const Schritt('n_leitung.pruefInternet', Befund.gut),
       Netzlage.keinNetz => const Schritt(
@@ -379,7 +381,10 @@ class Verbindungstest {
             'n_leitung.leitungTot' ||
             'n_leitung.keineAntwort' =>
               'n_leitung.ratGleich',
-            'n_leitung.nurHttps' || 'n_geraete.listeAelter' => null,
+            'n_leitung.nurHttps' ||
+            'n_server.torNoetig' ||
+            'n_geraete.listeAelter' =>
+              null,
             final h? when h.startsWith('relay.') => null,
             _ => 'n_leitung.ratServer',
           }));
@@ -436,6 +441,9 @@ class Verbindungstest {
       // aussehen.
       if (!serverWegTaugt(umgebung.relay)) {
         throw const _Befundet('n_leitung.nurHttps');
+      }
+      if (istOnion(umgebung.relay) && umgebung.torProxy == null) {
+        throw const _Befundet('n_server.torNoetig');
       }
       if (listeAelter) throw const _Befundet('n_geraete.listeAelter');
       // Der Server hat gesagt, warum er nicht will.
@@ -541,7 +549,9 @@ class Verbindungstest {
       if (e.statusCode == 404) return g('n_leitung.idWeg');
       return g(null, e.statusCode == null ? null : 'HTTP ${e.statusCode}');
     }
-    if (e is SocketException) return g(null, e.osError?.message ?? e.message);
+    // NICHT e.message: darin steht der Name des Servers ("Failed host
+    // lookup: '…'"), und der Bericht wird weitergeschickt.
+    if (e is SocketException) return g(null, e.osError?.message);
     if (e is HandshakeException) return g(null, 'TLS');
     if (e is HttpException) return g(null, e.message);
     return g(null, e.runtimeType.toString());

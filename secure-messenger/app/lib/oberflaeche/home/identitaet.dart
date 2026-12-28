@@ -40,23 +40,19 @@ extension _Identitaet on _HomeState {
   Future<void> doCreate() async {
     if (screen != 'onboard') return;
     phraseCtl.clear();
-    _probe?.vergiss();
     setState(() {
       screen = 'creating';
       _anlegenGescheitert = false;
       wiped = false;
       woerterKopiert = null;
-      _probe = null;
-      _probeFalsch = const [];
-      _probeGeschafft = false;
-      _schutzNachUmzug = false;
+      _pmErgebnis = null;
+      _woerterKarteZu = false;
+      _ebenEingerichtet = true;
+      _erstGeteilt = false;
     });
-    // In DIESEM Lauf steht die Kontrolle auf dem Weg; erinnert wird erst beim
-    // naechsten Start ([_erinnereAnWoerter]).
-    _woerterErinnert = true;
     try {
       try {
-        await st.identitaetAnlegen(kontrolleOffen: true);
+        await st.identitaetAnlegen(ungesichert: true);
       } on AlteDatenException {
         // Hier liegen noch verschluesselte Nachrichten. Bis 2.2.0 loeschte
         // dieser Knopf sie ohne ein Wort.
@@ -68,7 +64,7 @@ extension _Identitaet on _HomeState {
           if (wahl == _AlteDatenWahl.woerter) _zurWiederherstellung();
           return;
         }
-        await st.identitaetAnlegen(alteDatenVerwerfen: true, kontrolleOffen: true);
+        await st.identitaetAnlegen(alteDatenVerwerfen: true, ungesichert: true);
       }
     } on Object {
       // STEHEN DIE WOERTER SCHON DA, gibt es die Identitaet, und es scheiterte
@@ -86,6 +82,9 @@ extension _Identitaet on _HomeState {
     }
     if (!mounted) return;
     setState(() => screen = 'phrase');
+    // DER ZWEITE KLICK EINES DOPPELKLICKS auf "Los geht’s" soll hier nichts
+    // treffen: an derselben Stelle steht jetzt "Aufgeschrieben".
+    DoppeltippSchutz.geoeffnet(context);
   }
 
   /// Zeigt die zwoelf Woerter — nach frischer Anmeldung und mit erzwungenem
@@ -119,7 +118,7 @@ extension _Identitaet on _HomeState {
                 width: 340,
                 child: SingleChildScrollView(
                   child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(t('phraseShowWarn'), style: mono(size: 11.5, color: p.tintInk, height: 1.5)),
+                    Text(t(_pmHier ? 'passwortmanager.zeigenWarn' : 'phraseShowWarn'), style: mono(size: 11.5, color: p.tintInk, height: 1.5)),
                     const SizedBox(height: 12),
                     _woerterListe(woerter, imDialog: true),
                     const SizedBox(height: 12),
@@ -131,6 +130,16 @@ extension _Identitaet on _HomeState {
               ),
               actions: [
                 TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('close'))),
+                // Solange sie nirgends stehen, geht hier auch die Karte ueber
+                // den Chats weg.
+                if (st.einstellungen.woerterPruefen)
+                  TextButton(
+                      key: const ValueKey('woerter-aufgeschrieben'),
+                      onPressed: () {
+                        st.merkeWoerterGesichert(true);
+                        Navigator.pop(ctx);
+                      },
+                      child: Text(t('phraseDone'))),
               ],
             );
           },
@@ -181,14 +190,16 @@ extension _Identitaet on _HomeState {
   /// je Zeile da ([_zweiSpaltenGitter]). Auch die Nummer waechst mit; in
   /// festen 20 Punkten brach die "12" bei grosser Schrift um.
   Widget _woerterListe(List<String> woerter, {bool imDialog = false}) {
-    final wortStil = _abschreibStil(size: imDialog ? 15 : 17);
-    final nummerStil = mono(size: 10, color: p.dim);
-    final rand = imDialog ? 9.0 : 11.0;
+    final wortStil = _m3 != null ? _m3WortStil(imDialog) : _abschreibStil(size: imDialog ? 15 : 17);
+    final nummerStil = _m3 != null ? M3Schrift.wortMittel() : mono(size: 10, color: p.dim);
+    final rand = _m3 != null ? (imDialog ? 10.0 : 14.0) : imDialog ? 9.0 : 11.0;
     var nummer = _textBreite('12', nummerStil) + 6;
     if (nummer < 20) nummer = 20;
     return _zweiSpaltenGitter(
       woerter.length,
-      (i) => Container(
+      (i) => _m3 != null
+          ? _m3WortFeld(i + 1, woerter[i], imDialog: imDialog, nummerBreit: nummer)
+          : Container(
         padding: EdgeInsets.symmetric(horizontal: rand, vertical: imDialog ? 7 : 9),
         decoration: _deko(color: p.surf2, borderRadius: BorderRadius.circular(4)),
         child: Row(children: [
@@ -218,11 +229,21 @@ extension _Identitaet on _HomeState {
       .map((w) => _textBreite(w, stil))
       .fold(0, (a, b) => a > b ? a : b);
 
-  /// Der Knopf "Kopieren" unter den zwoelf Woertern, und nach dem Kopieren
-  /// der Hinweis darunter — auf 'phrase' und im Dialog der Einstellungen.
+  /// Kopiert die zwoelf Woerter in die geheime Ablage.
+  Future<void> _kopiereWoerter(List<String> woerter, VoidCallback danach) async {
+    if (woerter.isEmpty) return;
+    // Mit einfachen Leerzeichen, klein, ohne Nummern — so nimmt sie jede
+    // Wiederherstellung an, auch die dieser App.
+    final ok = await GeheimeAblage.kopiere(woerter.join(' '));
+    if (!mounted) return;
+    ok ? danach() : _hinweis(t('copySecretFailed'));
+  }
+
+  /// Nach dem Kopieren: wie lange die Woerter in der Ablage bleiben. In Schritt
+  /// 2 und im Dialog der Einstellungen.
   ///
   /// DER HINWEIS STEHT AM KNOPF und nicht als Leiste am unteren Rand: im
-  /// Dialog laege die Leiste hinter dessen Abdunklung, und auf 'phrase' weit
+  /// Dialog laege die Leiste hinter dessen Abdunklung, und in Schritt 2 weit
   /// weg von dem, worauf er sich bezieht. ER GEHT MIT DER FRIST: "Wird in 60 s
   /// geloescht" stand sonst noch minutenlang da, und niemand wusste, ob es
   /// geschehen ist. Nur wo die Ablage nicht sicher geleert wird (im Browser),
@@ -230,37 +251,11 @@ extension _Identitaet on _HomeState {
   ///
   /// [kopiert]: wann zuletzt. Jedes Kopieren beginnt die Frist von vorn, ein
   /// neues Bild derselben Woerter nicht.
-  ///
-  /// NICHT HERVORGEHOBEN (accent: false): der Hauptweg bleibt Papier, und auf
-  /// 'phrase' ist der Hauptknopf "Habe ich notiert".
-  List<Widget> _woerterKopierknopf(
-      List<String> woerter, DateTime? kopiert, VoidCallback danach) {
+  List<Widget> _kopiertHinweis(DateTime? kopiert) {
     final rest = kopiert == null || !GeheimeAblage.leertSicher
         ? null
         : GeheimeAblage.frist - Home.jetzt().difference(kopiert);
     return [
-      KeyedSubtree(
-        key: const ValueKey('woerter-kopieren'),
-        child: _knopfBreite(outlineBtn(
-          t('copy'),
-          woerter.isEmpty
-              ? null
-              : () async {
-                  // Mit einfachen Leerzeichen, klein, ohne Nummern — so nimmt
-                  // sie jede Wiederherstellung an, auch die dieser App.
-                  final ok = await GeheimeAblage.kopiere(woerter.join(' '));
-                  if (!mounted) return;
-                  if (!ok) {
-                    _hinweis(t('copySecretFailed'));
-                    return;
-                  }
-                  danach();
-                },
-          accent: false,
-          padding: const EdgeInsets.all(11),
-          weight: FontWeight.w400,
-        )),
-      ),
       if (kopiert != null && (rest == null || rest > Duration.zero))
         _Fluechtig(
           key: ValueKey('kopiert-$kopiert'),
@@ -280,6 +275,34 @@ extension _Identitaet on _HomeState {
         ),
     ];
   }
+
+  /// "Kopieren" und der Passwortmanager unter den Woertern, im Dialog der
+  /// Einstellungen. NICHT HERVORGEHOBEN: der Hauptweg bleibt Papier.
+  List<Widget> _woerterKopierknopf(
+          List<String> woerter, DateTime? kopiert, VoidCallback danach) =>
+      [
+        KeyedSubtree(
+          key: const ValueKey('woerter-kopieren'),
+          child: _knopfBreite(outlineBtn(
+              t('copy'), () => unawaited(_kopiereWoerter(woerter, danach)),
+              accent: false, padding: const EdgeInsets.all(11), weight: FontWeight.w400)),
+        ),
+        ..._kopiertHinweis(kopiert),
+        if (!_pmHier)
+          ..._pmSpeichern(woerter)
+        else ...[
+          const SizedBox(height: 8),
+          KeyedSubtree(
+            key: const ValueKey('pm-speichern'),
+            child: _knopfBreite(outlineBtn(t('passwortmanager.speichern'), _pmTun(woerter),
+                accent: false, padding: const EdgeInsets.all(11), weight: FontWeight.w400)),
+          ),
+          if (Passwortmanager.dieser.weg == PmWeg.browser)
+            _textVerweis(t('passwortmanager.anderer'),
+                () => _pmTun(woerter, anderer: true)?.call(),
+                key: const ValueKey('pm-speichern-anderer')),
+        ],
+      ];
 
   /// Die eigene Adresse, wie der Entwurf sie zeigt: Vierergruppen mit
   /// Bindestrichen. Solange noch keine Identitaet da ist, bleibt es leer.
@@ -332,209 +355,6 @@ extension _Identitaet on _HomeState {
     }
   }
 
-  // ---- ONBOARD ----
-  Widget onboardScreen() {
-    // Im Browser steht anderes im Vordergrund (home/browser_start.dart).
-    if (imBrowser) return _apple == null ? _browserStart() : _glasBrowserStart();
-    if (_apple != null) return _appleWillkommen();
-    return LayoutBuilder(builder: (ctx, con) {
-      // IM FENSTER OBEN ANSCHLAGEN. Der Inhalt ist etwa 700 px hoch; in dem
-      // 984x1040 grossen Fenster vom 30.07.2026 blieben durch die Zentrierung
-      // oben und unten je ueber 160 px tote Flaeche, die die Seitenlinien der
-      // Spalte als fast leeren Kasten mitzeichneten.
-      //
-      // Damit fallen ConstrainedBox und IntrinsicHeight im Fenster weg: sie
-      // sind nur fuer die Zentrierung auf niedrigen Telefonen da, und
-      // IntrinsicHeight kostet bei jedem Aufbau einen zweiten Layout-Durchgang
-      // ueber den ganzen Teilbaum.
-      //
-      // PASST ES AM TELEFON NICHT AUF EIN BILD, stehen die Knoepfe fest unten,
-      // wie im Browser (browser_start.dart). Bei grosser Schrift lag
-      // "Identitaet erstellen" sonst unter dem Rand, und nichts sagte, dass da
-      // noch etwas kommt (Nachttest t12-13). Reicht der Platz nur fuer einen,
-      // bleibt der zweite Weg im Text; im Querformat rollt alles.
-      final skala = MediaQuery.textScalerOf(ctx).scale(13) / 13;
-      final fest = !_imFenster &&
-          con.maxHeight < 700 * skala &&
-          con.maxHeight - 20 - 70 * skala >= 200;
-      final beideFest = fest && con.maxHeight - 40 - 130 * skala >= 280;
-      final erstellen = _knopfBreite(
-          outlineBtn(t('create'), doCreate, padding: const EdgeInsets.all(15), fontSize: 13));
-      final zurueckholen = [
-        _knopfBreite(outlineBtn(t('restoreLink'), _zurWiederherstellung,
-            accent: false,
-            textColor: p.ink,
-            padding: const EdgeInsets.all(15),
-            fontSize: 13)),
-        const SizedBox(height: 8),
-        Text(t('restoreLinkSub'), style: mono(size: 11, color: p.dim, height: 1.5)),
-      ];
-      final Widget inhalt = Padding(
-              // 40 px Kopfabstand im Fenster, gemessen an 1040 px Fensterhoehe:
-              // weniger klebte das Zeichen an der Fensterkante, mehr fing an,
-              // wieder wie Zentrierung auszusehen. Die 22 sind der Rand der
-              // Abfolgen (Masse.rand).
-              padding: EdgeInsets.fromLTRB(22, _imFenster ? 40 : 22, 22, 22),
-              child: Column(
-                mainAxisAlignment: _imFenster
-                    ? MainAxisAlignment.start
-                    : MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 46, height: 46, alignment: Alignment.center,
-                    decoration: _deko(color: p.tint, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.tintLine)),
-                    child: Text('B', style: doto(size: 22, weight: FontWeight.w900, color: p.accLight)),
-                  ),
-                  const SizedBox(height: 16),
-                  // DIE UEBERSCHRIFT WAECHST NICHT MIT. [_schriftFaktor] ist
-                  // fuer Lesetext gedacht; 36 mal 1.15 waeren 41 pt und
-                  // brachen "SECURE MESSAGING" in der 560er Spalte um. 28 mal
-                  // 1.15 sind 32 pt — im Fenster also bewusst KLEINER als auf
-                  // dem Telefon, wo die Ueberschrift den ganzen Bildschirm
-                  // traegt (30.07.2026).
-                  Text('${t('h1a')}\n${t('h1b')}', style: doto(size: _imFenster ? 28 : 36, weight: FontWeight.w800, color: p.ink, height: 1.05, spacing: 0.4)),
-                  const SizedBox(height: 10),
-                  Text(t('intro'), style: mono(size: 13.5, weight: FontWeight.w300, color: p.muted, height: 1.6)),
-                  const SizedBox(height: 16),
-                  bullet(t('b1')), bullet(t('b2')), bullet(t('b3')),
-                  // Ein Einladungslink wartet, bis BitDM eingerichtet ist
-                  // (home/einladungslink.dart).
-                  ..._einladungWartet('einladungslink_app.wartetEinrichtung'),
-                  // Gerade abgemeldet (geraete_seite.dart): warum die App
-                  // aussieht wie frisch installiert, und wie es zurueckgeht.
-                  if (st.abgemeldetHinweis) ...[
-                    const SizedBox(height: 12),
-                    _hinweisKasten(abgemeldetText(st, t)),
-                  ] else if (st.alteDaten) ...[
-                    const SizedBox(height: 12),
-                    KeyedSubtree(
-                      key: const ValueKey('alte-daten-hinweis'),
-                      child: _hinweisKasten(t('n_sicher.alteDaten')),
-                    ),
-                  ],
-                  if (wiped) ...[
-                    const SizedBox(height: 12),
-                    Container(
-                      padding: const EdgeInsets.all(11),
-                      decoration: _deko(color: p.tint, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.tintLine)),
-                      child: Text(t('wiped'), style: mono(size: 12, color: p.tintInk)),
-                    ),
-                  ],
-                  if (_anlegenGescheitert) ...[
-                    const SizedBox(height: 12),
-                    // Der Knopf steht fest unten, die Meldung im Text darueber:
-                    // ungerollt saehe es aus, als haette er nichts getan.
-                    _RolltInsBild(child: _hinweisKasten(t('createFailed'))),
-                  ],
-                  const SizedBox(height: 20),
-                  // Der Satz gehoert zum Knopf: steht der fest unten, sagte
-                  // er allein im Text nichts mehr (Nachtest r9).
-                  if (!fest) ...[
-                    erstellen,
-                    const SizedBox(height: 8),
-                    Text(t('createNote'), style: mono(size: 11, color: p.dim)),
-                  ],
-
-                  // DER WEG ZURUECK. Er fehlte bis zum 25.07.2026 ganz —
-                  // waehrend der Bildschirm mit den zwoelf Woertern sagte,
-                  // sie seien "der einzige Weg zurueck, wenn dieses Telefon
-                  // verloren ist". Wer sie brav aufgeschrieben hatte, stand
-                  // auf einem neuen Telefon vor einer App, die sie nirgends
-                  // annahm.
-                  //
-                  // SEIT 20.12.2026 EIN ZWEITER KNOPF, GLEICH GROSS. Bis dahin
-                  // war das ein kleiner Verweis in 11 Punkt unter einer Linie —
-                  // leiser gesetzt, weil die meisten hier zum ersten Mal
-                  // ankommen. Im Erstnutzer-Bericht vom 20.12.2026 suchten ihn
-                  // aber gerade die, die ihn dringend brauchten (Telefon weg,
-                  // neues Geraet). Gleich gross, gleich lesbar; nur der Rahmen
-                  // bleibt ruhiger, damit "Identitaet erstellen" der erste Weg
-                  // bleibt.
-                  if (!beideFest) ...[const SizedBox(height: 16), ...zurueckholen],
-                  // AM RECHNER ist BitDM oft das ZWEITE Geraet. "Verloren oder
-                  // gewechselt?" trifft das nicht, und wer stattdessen neu
-                  // anfaengt, hat zwei Identitaeten.
-                  if (defaultTargetPlatform != TargetPlatform.android) ...[
-                    const SizedBox(height: 6),
-                    Text(
-                        t('n_geraete.startMitbenutzen')
-                            .replaceFirst('{knopf}', t('restoreLink')),
-                        key: const ValueKey('start-mitbenutzen'),
-                        style: mono(size: 11, color: p.dim, height: 1.5)),
-                  ],
-                  // Im Browser fehlt das: der kann weder SOCKS noch .onion.
-                  ..._torBeimStart(),
-                  ..._einladungAusAblage(),
-                ],
-              ),
-      );
-
-      if (fest) {
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Expanded(child: _ScrollMitLeiste(farbe: p.dim, child: inhalt)),
-          Container(
-            key: const ValueKey('start-fuss'),
-            decoration: _deko(border: Border(top: BorderSide(color: p.lineSoft))),
-            padding: const EdgeInsets.fromLTRB(22, 12, 22, 8),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              erstellen,
-              if (beideFest) ...[const SizedBox(height: 10), ...zurueckholen],
-            ]),
-          ),
-        ]);
-      }
-      return SingleChildScrollView(
-        child: _imFenster
-            ? inhalt
-            : ConstrainedBox(
-                constraints: BoxConstraints(minHeight: con.maxHeight),
-                child: IntrinsicHeight(child: inhalt),
-              ),
-      );
-    });
-  }
-
-  /// Tor VOR der ersten Verbindung (AppState.torBeimStart).
-  ///
-  /// EINE LEISE ZEILE GANZ UNTEN und kein eigener Schritt: die wenigsten
-  /// brauchen sie, und wer sie braucht, sucht sie. Die Erklaerung kommt erst
-  /// mit dem Haken dazu.
-  List<Widget> _torBeimStart() {
-    void um() => st.waehleTorBeimStart(!st.torBeimStart);
-    return [
-      const SizedBox(height: 8),
-      MergeSemantics(
-        child: InkWell(
-          key: const ValueKey('tor-beim-start'),
-          // Den Fokus nimmt der Haken selbst, sonst hielte Tab hier zweimal.
-          canRequestFocus: false,
-          onTap: um,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
-            child: Row(children: [
-              SizedBox(
-                width: 18,
-                height: 18,
-                child: Checkbox(
-                  value: st.torBeimStart,
-                  onChanged: (_) => um(),
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(child: Text(t('torTitle'), style: mono(size: 11.5, color: p.muted))),
-            ]),
-          ),
-        ),
-      ),
-      if (st.torBeimStart)
-        Text(t('n_sicher.torBeimStart'),
-            key: const ValueKey('tor-beim-start-text'),
-            style: mono(size: 11, color: p.dim, height: 1.5)),
-    ];
-  }
-
   /// Der Weg zur Wiederherstellung auf 'onboard'.
   ///
   /// WAS SCHON IM FELD STAND, BLEIBT: wer aus Versehen zurueckging, soll seine
@@ -555,8 +375,11 @@ extension _Identitaet on _HomeState {
   /// links anschlaegt, statt sich ueber die ganze Breite zu legen. So breit wie
   /// der Text (IntrinsicWidth), hoechstens aber wie der Platz (Flexible): bei
   /// grosser Schrift bricht ein laengerer Verweis um, statt ueberzulaufen.
-  Widget _textVerweis(String text, VoidCallback hin, {Key? key}) {
-    return Row(key: key, children: [
+  Widget _textVerweis(String text, VoidCallback hin, {Key? key, bool mittig = false}) {
+    return Row(
+        key: key,
+        mainAxisAlignment: mittig ? MainAxisAlignment.center : MainAxisAlignment.start,
+        children: [
       Flexible(child: IntrinsicWidth(child: _Bedienbar(
         imFenster: _imFenster,
         onTap: hin,
@@ -566,13 +389,14 @@ extension _Identitaet on _HomeState {
             onTap: hin,
             child: Text(
               gross(text),
+              textAlign: mittig ? TextAlign.center : null,
               style: mono(
                 size: 11,
                 weight: FontWeight.w600,
                 color: ueber || fokus ? p.accHover : p.accLight,
                 spacing: 1.2,
               ).copyWith(
-                decoration: ueber || fokus
+                decoration: ueber || fokus || _retro != null
                     ? TextDecoration.underline
                     : TextDecoration.none,
                 decorationColor: p.accHover,
@@ -608,8 +432,8 @@ extension _Identitaet on _HomeState {
             key: const ValueKey('ueber-bitdm'),
             child: settingCard(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('BitDM · ${t('einstieg.fassung').replaceFirst('{v}', appFassung)}',
-                    style: _zeilenTitel),
+                _VersionsZeile(
+                    'BitDM · ${t('einstieg.fassung').replaceFirst('{v}', appFassung)}', _zeilenTitel),
                 _textVerweis(t('einstieg.mehrErfahren'), _oeffneWebseite,
                     key: const ValueKey('ueber-mehr')),
               ]),
@@ -634,7 +458,7 @@ extension _Identitaet on _HomeState {
           child: Row(children: [
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(titel, style: _zeilenTitel),
+                _m3 != null ? M3Worte(titel, stil: _zeilenTitel) : Text(titel, style: _zeilenTitel),
                 Text(sub, style: mono(size: 11, color: p.dim, height: 1.4)),
               ]),
             ),
@@ -690,106 +514,108 @@ extension _Identitaet on _HomeState {
   // sich ausweisen und die Identitaet zurueckholen koennte — wer sie nicht
   // notiert hat, ist weg.
   //
-  // Gestaltet mit denselben Bausteinen wie der Rest, damit sich nichts
-  // Fremdes anfuehlt.
-  //
-  // DREI STAENDE AUF EINEM BILDSCHIRM (seit 20.12.2026): die Liste, danach
-  // die Kontrolle ([_probe], lib/core/woerter_probe.dart) und, wenn sie
-  // stimmt, der freiwillige naechste Schritt ([_probeGeschafft]). Alles bleibt
-  // 'phrase' — damit gelten Screenshot-Schutz (build in home.dart) und das
-  // gesperrte Zurueck (navigation.dart) fuer alle drei, ohne zweite Regel.
+  // SCHRITT 2 DES EINSTIEGS (einstieg.dart). KEINE ABFRAGE MEHR (27.12.2026):
+  // "Später" geht ohne ein Wort weiter, und die Karte ueber den Chats bleibt,
+  // bis die Woerter irgendwo stehen (woerter_sichern.dart). Die drei Fragen
+  // gibt es in den Einstellungen.
   Widget phraseScreen() {
-    final hand = _apple != null && appleHand;
-    final probe = _probe;
-    if (probe != null) return hand ? _handProbe(probe) : _probeScreen(probe);
-    if (_probeGeschafft) return hand ? _handProbeGut() : _probeGeschafftScreen();
-
     final woerter = st.frischePhrase ?? const <String>[];
-    if (hand) return _handWoerter(woerter);
-
-    final Widget knopf = _knopfBreite(outlineBtn(
-        t('phraseDone'), _woerterNotiert,
-        padding: const EdgeInsets.all(13)));
-
-    final Widget inhalt = Padding(
-      padding: EdgeInsets.fromLTRB(22, 17, 22, _imFenster ? 2 : 22),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        h2(t('phraseTitle')),
-        // DIE KONTROLLE GING DANEBEN: zurueck bei der Liste, und ganz oben
-        // steht, welche Nummer nicht stimmte.
-        if (_probeFalsch.isNotEmpty) ...[
+    final pm = _pmHier;
+    final List<Widget> fuss;
+    if (_pmErgebnis == PmStand.gespeichert) {
+      fuss = [
+        _einstiegKnopf(t('einstieg.weiter'), () => _woerterWeiter(gesichert: true),
+            key: const ValueKey('woerter-weiter')),
+      ];
+    } else {
+      // OB DER BROWSER WIRKLICH GESPEICHERT HAT, sagt er nicht. Dann sagt es
+      // der Mensch, mit diesem Knopf.
+      final gefragt = _pmErgebnis == PmStand.browserFragt;
+      fuss = [
+        if (pm) ...[
+          _einstiegKnopf(t('passwortmanager.speichern'), _pmTun(woerter),
+              key: const ValueKey('pm-speichern'), haupt: !gefragt),
           const SizedBox(height: 10),
-          Semantics(
-            liveRegion: true,
-            child: _hinweisKasten(_probeFalschText(_probeFalsch)),
-          ),
         ],
-        const SizedBox(height: 6),
-        // HIER NUR EIN KURZER SATZ, die Erklaerung steht UNTER den Woertern:
-        // darueber schob sie bei grosser Schrift alle zwoelf aus dem Bild.
-        Text(t('n_einstieg.woerterSub'),
-            style: mono(size: 12.5, weight: FontWeight.w300, color: p.muted, height: 1.6)),
-        const SizedBox(height: 12),
-        _woerterListe(woerter),
-        const SizedBox(height: 12),
-        ..._woerterKopierknopf(woerter, woerterKopiert, () {
-          setState(() => woerterKopiert = Home.jetzt());
-        }),
-        const SizedBox(height: 12),
-        Text(t('phraseSub'),
-            style: mono(size: 12.5, weight: FontWeight.w300, color: p.muted, height: 1.6)),
-        const SizedBox(height: 12),
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: _deko(
-            color: p.tint,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: p.tintLine),
-          ),
-          child: Text(t('phraseWarn'), style: mono(size: 11.5, color: p.tintInk, height: 1.5)),
-        ),
-      ]),
-    );
-
-    // DER SCHLUESSEL TRENNT DIE LISTE VON DER KONTROLLE. Ohne ihn hielt Flutter
-    // beide fuer dasselbe Rollfeld und behielt die Stelle: im niedrigen
-    // Fenster kam man nach einer falschen Antwort unten heraus, und welche
-    // Nummer nicht stimmte, stand ueber dem Bild.
-    //
-    // IM FENSTER STEHT DER KNOPF BEI DEN WOERTERN, nicht am unteren
-    // Fensterrand: dort klebte er weit weg von dem, worauf er sich bezieht.
-    // PASST NICHT ALLES HINEIN, bleibt er unten stehen, und nur der Text
-    // darueber rollt. Bis 25.12.2026 rollte er mit: im Fenster ab Werk (1280 x
-    // 720) war er nicht zu sehen, und nichts sagte, dass noch etwas kommt.
-    if (_imFenster) {
-      return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Flexible(
-              child: _ScrollMitLeiste(
-                  key: const ValueKey('woerter-lauf'), farbe: p.dim, child: inhalt),
-            ),
-            Padding(padding: const EdgeInsets.fromLTRB(22, 10, 22, 22), child: knopf),
-          ]);
+        _einstiegKnopf(t(gefragt ? 'n_einstieg.gesichert' : 'phraseDone'),
+            () => _woerterWeiter(gesichert: true),
+            key: const ValueKey('woerter-aufgeschrieben'), haupt: !pm || gefragt),
+        _einstiegLeise(t('n_einstieg.spaeter'), () => _woerterWeiter(gesichert: false),
+            key: const ValueKey('woerter-spaeter')),
+      ];
     }
-    // AUF DEM TELEFON SCROLLT ALLES, UND DER KNOPF STEHT FEST DARUNTER.
-    //
-    // Bis 22.12.2026 scrollten nur die Woerter, und zwar in dem, was die Texte
-    // darum herum uebrig liessen: bei Schrift 2,0 (oder 1,3 auf einem kleinen
-    // Telefon) war das NICHTS. "Habe ich notiert" stand da, und kein einziges
-    // Wort war zu sehen. Die sichtbare Leiste und die Linie ueber dem Knopf
-    // sagen, dass darunter noch etwas kommt.
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Expanded(child: _ScrollMitLeiste(farbe: p.dim, child: inhalt)),
-      Container(
-        key: const ValueKey('woerter-fuss'),
-        decoration: _deko(border: Border(top: BorderSide(color: p.lineSoft))),
-        padding: const EdgeInsets.fromLTRB(22, 10, 22, 14),
-        child: knopf,
-      ),
-    ]);
+    return _einstiegSeite(
+      nr: 2,
+      titel: t('phraseTitle'),
+      satz: t('n_einstieg.s2Satz'),
+      fussHoehe: pm ? 190 : 130,
+      kinder: [
+        // UEBER DEN WOERTERN: auf einem iPhone lag es sonst unter dem Rand, und
+        // wer nicht rollte, erfuhr es nicht. Die Woerter sucht jeder.
+        if (imBrowser) ...[_passwortImEinstieg(), const SizedBox(height: 14)],
+        _woerterListe(woerter),
+        ..._woerterKopieren(woerter),
+      ],
+      fuss: fuss,
+    );
   }
+
+  /// "Kopieren" klein unter den Woertern und daneben "Mehr dazu"; im
+  /// Browser dazwischen der Weg fuer Passwortmanager, die als Erweiterung
+  /// laufen.
+  List<Widget> _woerterKopieren(List<String> woerter) => [
+        const SizedBox(height: 4),
+        Wrap(spacing: 14, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          IntrinsicWidth(
+            key: const ValueKey('woerter-kopieren'),
+            child: _knopfMitZeichen(t('copy'),
+                () => unawaited(_kopiereWoerter(woerter, () {
+                      setState(() => woerterKopiert = Home.jetzt());
+                    })), 'doc.on.doc'),
+          ),
+          if (Passwortmanager.dieser.weg == PmWeg.browser)
+            IntrinsicWidth(
+              key: const ValueKey('pm-speichern-anderer'),
+              child: smallBtn(t('passwortmanager.anderer'),
+                  () => _pmTun(woerter, anderer: true)?.call()),
+            ),
+          IntrinsicWidth(child: _mehrDazuImFenster(context, 'woerter')),
+        ]),
+        ..._kopiertHinweis(woerterKopiert),
+      ];
+
+  /// Im Browser ist die Identitaet ohne App-Passwort nach dem Neuladen weg
+  /// (browser_start.dart). EIN SATZ UND EIN KNOPF, hier und nicht als eigene
+  /// Seite; ueber den Chats bleibt die Karte, die sich nicht wegtippen laesst.
+  Widget _passwortImEinstieg() => KeyedSubtree(
+        key: const ValueKey('einstieg-passwort'),
+        child: st.faktoren.isEmpty
+            ? webHinweis(t('n_einstieg.s2Passwort'),
+                knopf: t('n_browser.passwortKnopf'), beiKnopf: _richtePasswortEin)
+            : _hinweisKasten(t('n_browser.passwortDa'), warnend: false),
+      );
+
+  /// Weiter zu Schritt 3. Die Woerter sind ab hier vergessen
+  /// ([AppState.vergissFrischePhrase]).
+  void _woerterWeiter({required bool gesichert}) {
+    if (screen != 'phrase') return;
+    st.merkeWoerterGesichert(gesichert);
+    st.vergissFrischePhrase();
+    _zumErstenKontakt();
+  }
+
+  /// Speichert ueber den Passwortmanager und merkt sich, was herauskam. Null,
+  /// solange es nichts zu speichern gibt.
+  ///
+  /// Warnen, ausweisen und uebergeben macht [_PasswortmanagerWeg._pmSpeichere].
+  VoidCallback? _pmTun(List<String> woerter, {bool anderer = false}) => woerter.isEmpty
+      ? null
+      : () async {
+          final stand = await _pmSpeichere(woerter, anderer: anderer);
+          if (!mounted || stand == null) return;
+          if (stand == PmStand.gespeichert) st.merkeWoerterGesichert(true);
+          if (screen == 'phrase') setState(() => _pmErgebnis = stand);
+        };
 
   /// Welche Nummern bei der Kontrolle nicht stimmten, als Satz.
   ///
@@ -802,85 +628,6 @@ extension _Identitaet on _HomeState {
     final vorn = nummern.sublist(0, nummern.length - 1).join(', ');
     return t('n_einstieg.probeFalschMehr')
         .replaceFirst('{n}', '$vorn ${t('n_einstieg.und')} ${nummern.last}');
-  }
-
-  /// "Habe ich notiert": statt sofort weiter erst die kurze Kontrolle.
-  ///
-  /// Ohne Woerter (das kommt auf 'phrase' nicht vor) geht es weiter wie
-  /// frueher — eine Kontrolle ohne etwas zu pruefen haelt nur auf.
-  void _woerterNotiert() {
-    final woerter = st.frischePhrase;
-    if (woerter == null || woerter.isEmpty) {
-      _probeWeiter();
-      return;
-    }
-    _probe?.vergiss();
-    setState(() {
-      _probe = WoerterProbe.neu(woerter);
-      _probeFalsch = const [];
-      _probeGeschafft = false;
-      _woerterMehr = false;
-    });
-  }
-
-  /// "Pruefen": stimmt alles, kommt der naechste Schritt; sonst zurueck zur
-  /// Liste, mit dem Hinweis darueber.
-  void _probePruefen() {
-    final probe = _probe;
-    if (probe == null || !probe.vollstaendig) return;
-    final ok = probe.stimmt;
-    final falsch = probe.falscheNummern;
-    probe.vergiss();
-    setState(() {
-      _probe = null;
-      _probeFalsch = falsch;
-      _probeGeschafft = ok;
-    });
-    // ERST JETZT ist die Kontrolle erledigt — der Merker steht seit dem
-    // Anlegen ([doCreate]).
-    if (ok) unawaited(st.merkeWoerterPruefen(false));
-  }
-
-  /// "Woerter noch einmal zeigen": zurueck zur Liste, ohne Fehler.
-  void _probeZurListe() {
-    _probe?.vergiss();
-    setState(() {
-      _probe = null;
-      _probeFalsch = const [];
-    });
-  }
-
-  /// "Spaeter": weiter ohne Kontrolle — und beim naechsten Start EINMAL die
-  /// Erinnerung ([_erinnereAnWoerter]). In diesem Lauf nicht mehr: sie kaeme
-  /// sonst, sobald der erste Reiter aufgeht, also eine Minute nach dem Nein.
-  void _probeSpaeter() {
-    // Beides steht seit dem Anlegen; hier noch einmal, damit "Spaeter" auch
-    // dann erinnert, wenn das Speichern dort scheiterte.
-    _woerterErinnert = true;
-    unawaited(st.merkeWoerterPruefen(true));
-    _probeWeiter();
-  }
-
-  /// Weiter zur Absicherung — die Woerter sind ab hier vergessen
-  /// ([AppState.phraseBestaetigt]).
-  void _probeWeiter() {
-    _probe?.vergiss();
-    setState(() {
-      _probe = null;
-      _probeFalsch = const [];
-      _probeGeschafft = false;
-    });
-    st.phraseBestaetigt();
-    go('secure');
-  }
-
-  /// Was die Eingabetaste auf 'phrase' tut (tastatur.dart, [_hauptKnopf]):
-  /// dasselbe wie der Hauptknopf des jeweiligen Stands.
-  VoidCallback? get _phraseHauptknopf {
-    final probe = _probe;
-    if (probe != null) return probe.vollstaendig ? _probePruefen : null;
-    if (_probeGeschafft) return _probeWeiter;
-    return _woerterNotiert;
   }
 
   /// Die Fragen der Kontrolle: je Stelle "Wort 4" und vier Woerter zur Wahl,
@@ -913,7 +660,10 @@ extension _Identitaet on _HomeState {
             // gerade beim Antippen um.
             mindestBreite: 24 +
                 _textBreite('✓', mono(size: 13, weight: FontWeight.w700)) +
-                _breitestes(probe.auswahl[k], _abschreibStil())),
+                // IN MATERIAL ALLE FRAGEN GLEICH: eine in einer Spalte unter einer in zweien
+                // sah aus wie zwei verschiedene Listen.
+                _breitestes(_m3 != null ? probe.auswahl.expand((w) => w).toList() : probe.auswahl[k],
+                    _m3 != null ? M3Schrift.wortGross() : _abschreibStil())),
       ],
     ]);
   }
@@ -928,9 +678,10 @@ extension _Identitaet on _HomeState {
   Widget _probeWahl(String wort, bool gewaehlt, VoidCallback onTap, Key key) =>
       KeyedSubtree(
         key: key,
-        child: Semantics(
+        child: _m3 != null ? _m3ProbeWahl(wort, gewaehlt, onTap) : Semantics(
           button: true,
           selected: gewaehlt,
+          value: _gewaehltAmMac(gewaehlt),
           child: _Bedienbar(
             imFenster: _imFenster,
             onTap: onTap,
@@ -970,78 +721,6 @@ extension _Identitaet on _HomeState {
         ),
       );
 
-  /// Der Stand "Kontrolle" auf 'phrase'.
-  ///
-  /// SCROLLT IMMER, auch auf dem Telefon: drei Fragen mit je zwei Zeilen
-  /// Woertern, dazu drei Knoepfe — auf einem kleinen Bildschirm laeuft das
-  /// sonst in den Ueberlaufbalken.
-  Widget _probeScreen(WoerterProbe probe) {
-    final fertig = probe.vollstaendig;
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(22, 17, 22, 22),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        h2(t('einstieg.probeTitel')),
-        const SizedBox(height: 6),
-        Text(t('einstieg.probeSub'),
-            style: mono(size: 12.5, weight: FontWeight.w300, color: p.muted, height: 1.6)),
-        const SizedBox(height: 16),
-        _probeFragen(probe, setState),
-        const SizedBox(height: 18),
-        // ERST BEDIENBAR, WENN JEDE FRAGE EINE WAHL HAT — und dann auch so
-        // gezeichnet. Ein Knopf, der aussieht wie sonst und nichts tut, liest
-        // sich als kaputt.
-        KeyedSubtree(
-          key: const ValueKey('probe-pruefen'),
-          child: _knopfBreite(outlineBtn(
-            t('einstieg.probePruefen'),
-            fertig ? _probePruefen : null,
-            padding: const EdgeInsets.all(13),
-            textColor: fertig ? null : p.dim,
-            rahmen: fertig ? null : p.line,
-          )),
-        ),
-        const SizedBox(height: 8),
-        KeyedSubtree(
-          key: const ValueKey('probe-liste'),
-          child: _knopfBreite(outlineBtn(t('einstieg.probeListe'), _probeZurListe,
-              accent: false, padding: const EdgeInsets.all(11), weight: FontWeight.w400)),
-        ),
-        const SizedBox(height: 8),
-        KeyedSubtree(
-          key: const ValueKey('probe-spaeter'),
-          child: _knopfBreite(outlineBtn(t('einstieg.probeSpaeter'), _probeSpaeter,
-              accent: false, padding: const EdgeInsets.all(11), weight: FontWeight.w400)),
-        ),
-        const SizedBox(height: 6),
-        Text(t('einstieg.probeSpaeterSub'), style: mono(size: 11, color: p.dim, height: 1.5)),
-      ]),
-    );
-  }
-
-  /// Der Stand "Alles richtig" auf 'phrase': die Bestaetigung und der
-  /// freiwillige naechste Schritt.
-  Widget _probeGeschafftScreen() => SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(22, 17, 22, 22),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          h2(t('einstieg.probeTitel')),
-          const SizedBox(height: 10),
-          Semantics(
-            liveRegion: true,
-            child: Text(t('einstieg.probeGut'),
-                key: const ValueKey('probe-gut'),
-                style: mono(size: 13, color: p.ink, height: 1.5)),
-          ),
-          const SizedBox(height: 16),
-          _vertrauenHinweis(),
-          const SizedBox(height: 18),
-          KeyedSubtree(
-            key: const ValueKey('probe-weiter'),
-            child: _knopfBreite(outlineBtn(t('einstieg.weiter'), _probeWeiter,
-                padding: const EdgeInsets.all(13))),
-          ),
-        ]),
-      );
-
   /// Der freiwillige naechste Schritt nach den zwoelf Woertern: die Teile
   /// fuer Vertrauenspersonen (lib/core/crypto/teilgeheimnis.dart).
   ///
@@ -1068,75 +747,12 @@ extension _Identitaet on _HomeState {
         ]),
       );
 
-  // ---- ERINNERUNG AN DIE OFFENE KONTROLLE ----
-
-  /// Erinnert EINMAL an die Kontrolle, wenn sie beim Anlegen offen blieb: mit
-  /// "Spaeter", oder weil die App auf den Woertern oder mitten in der
-  /// Kontrolle geschlossen wurde ([AppPreferences.woerterPruefen]).
-  ///
-  /// Gerufen bei jeder Regung des AppState und nach dem Start (home.dart).
-  /// Nur auf den Reitern, entsperrt und mit Identitaet — nicht mitten in
-  /// einer Abfolge und nicht ueber dem Sperrbildschirm. Und nur einmal je
-  /// Lauf ([_woerterErinnert]); gespeichert "einmal" heisst: beim Zeigen
-  /// wird die Marke geloescht.
-  void _erinnereAnWoerter() {
-    if (_woerterErinnert) return;
-    if (!st.bereit || st.gesperrt || !st.hatIdentitaet) return;
-    if (!st.einstellungen.woerterPruefen) return;
-    if (!reiter.contains(screen)) return;
-    // Laeuft eine Fernloeschung, zaehlt nur ihr Balken. Ein Dialog darueber
-    // verdeckte ihn, und die Woerter fragt die App danach immer noch ab.
-    // ERST, WENN SIE GELESEN IST: bis 25.12.2026 kam die Erinnerung beim Start
-    // davor und legte sich in den letzten 60 Sekunden ueber "Abbrechen".
-    if (!st.fernloeschungBekannt || st.fernloeschung.faellig != null) return;
-    _woerterErinnert = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(_zeigeWoerterErinnerung());
-    });
-  }
-
-  Future<void> _zeigeWoerterErinnerung() async {
-    // GELOESCHT SCHON BEIM ZEIGEN, nicht erst bei einer Antwort: wer die App
-    // ueber dem Dialog schliesst, ist erinnert worden.
-    unawaited(st.merkeWoerterPruefen(false));
-    final jetzt = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => Rueckfrage(
-        key: const ValueKey('woerter-erinnerung'),
-        backgroundColor: p.surf,
-        title: Text(t('einstieg.erinnerungTitel'), style: doto(size: 17, color: p.ink)),
-        content: SizedBox(
-          width: 340,
-          // Bei grosser Schrift laenger als das Bild; ohne Rollen fehlte das
-          // Ende, und damit der Weg zu den Woertern.
-          child: SingleChildScrollView(
-            child: Text(
-                '${t('einstieg.erinnerungText')}\n\n${t('einstieg.erinnerungNurEinmal')}',
-                style: mono(size: 12, color: p.muted, height: 1.5)),
-          ),
-        ),
-        actions: [
-          TextButton(
-              key: const ValueKey('erinnerung-nein'),
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(t('einstieg.erinnerungNein'))),
-          TextButton(
-              key: const ValueKey('erinnerung-jetzt'),
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(t('einstieg.erinnerungJetzt'))),
-        ],
-      ),
-    );
-    if (jetzt == true && mounted) await _pruefeWoerterNachtraeglich();
-  }
-
-  /// Die Kontrolle nachtraeglich, in einem Dialog — dieselben Fragen wie auf
-  /// 'phrase'. Die Woerter kommen wie bei "Woerter zeigen" ([_zeigeWoerter])
+  /// Die Wortabfrage aus den Einstellungen, in einem Dialog. Die Woerter kommen wie bei "Woerter zeigen" ([_zeigeWoerter])
   /// nach frischer Anmeldung aus dem Schluesselspeicher und bleiben nur, so
   /// lange der Dialog offen ist; der Screenshot-Schutz gilt so lange auch.
   ///
-  /// Geht sie daneben, zeigt der Dialog die Liste — "zurueck zur Liste" wie
-  /// auf 'phrase' — und bietet die Kontrolle noch einmal an.
+  /// Geht sie daneben, zeigt der Dialog die Liste und bietet die Abfrage noch
+  /// einmal an.
   Future<void> _pruefeWoerterNachtraeglich() async {
     if (!await frischBestaetigt()) return;
     final List<String> woerter;
@@ -1166,6 +782,7 @@ extension _Identitaet on _HomeState {
                   falsch = probe.falscheNummern;
                   probe.vergiss();
                   stand = ok ? 'gut' : 'liste';
+                  if (ok) st.merkeWoerterGesichert(true);
                 });
             final Widget inhalt = switch (stand) {
               'gut' => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1264,6 +881,7 @@ extension _Identitaet on _HomeState {
     }
 
     if (_apple != null) return _appleMeineId();
+    if (_m3 != null) return _m3MeineId();
     final bloecke = meineAdresseAnzeige.split('-');
 
     return SingleChildScrollView(

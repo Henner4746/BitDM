@@ -43,9 +43,11 @@ const Map<String, Map<String, String>> texteNVerlauf = {
     'n_verlauf.linkFuehrtZu': 'It leads to this site:',
     'n_verlauf.linkGanz': 'Full address:',
     'n_verlauf.linkName':
-        'Careful: this link pretends to be another site. Everything before the @ is only a name. The real site is the one shown above.',
+        'Careful: this link pretends to be another site. The real one is above, the '
+            'part before the @ is just a name.',
     'n_verlauf.linkZeichen':
-        'Careful: this address contains special letters. Above you see what the site is really called. It may imitate another one.',
+        'Careful: this address contains unusual letters. It may be imitating another '
+            'site.',
     'n_verlauf.linkOffen':
         'This address is not encrypted. Others on the network can see what you do there.',
     'n_verlauf.linkBrowser': 'Open in browser',
@@ -92,9 +94,11 @@ const Map<String, Map<String, String>> texteNVerlauf = {
     'n_verlauf.linkFuehrtZu': 'Er führt zu dieser Seite:',
     'n_verlauf.linkGanz': 'Die ganze Adresse:',
     'n_verlauf.linkName':
-        'Vorsicht: Dieser Link gibt sich als andere Seite aus. Alles vor dem @ ist nur ein Name. Die echte Seite steht oben.',
+        'Vorsicht: Dieser Link gibt sich als andere Seite aus. Die echte steht oben, '
+            'vor dem @ steht nur ein Name.',
     'n_verlauf.linkZeichen':
-        'Vorsicht: In dieser Adresse stehen besondere Buchstaben. Oben siehst du, wie die Seite wirklich heißt. Sie kann eine andere nachahmen.',
+        'Vorsicht: In dieser Adresse stehen besondere Buchstaben. Vielleicht ahmt sie '
+            'eine andere Seite nach.',
     'n_verlauf.linkOffen':
         'Diese Adresse ist nicht verschlüsselt. Andere im selben Netz können sehen, was du dort tust.',
     'n_verlauf.linkBrowser': 'Im Browser öffnen',

@@ -41,4 +41,32 @@ void main() {
       expect(html, isNot(matches(RegExp(r'<[a-z][^>]*\son[a-z]+\s*=\s*"'))), reason: f.path);
     }
   });
+
+  group('web/passwortmanager.js', () {
+    final js = File('web/passwortmanager.js').readAsStringSync();
+    final code = js.split('\n').where((z) => !z.trimLeft().startsWith('//')).join('\n');
+
+    test('WIRD GELADEN, bevor es ein Passwortfeld gibt', () {
+      final html = File('web/index.html').readAsStringSync();
+      final hier = html.indexOf('<script src="passwortmanager.js"></script>');
+      expect(hier, greaterThan(0));
+      expect(hier, lessThan(html.indexOf('flutter_bootstrap.js" async')));
+    });
+
+    test('SCHREIBT DIE WOERTER NIRGENDS HIN', () {
+      expect(code, isNot(matches(RegExp(
+          r'console|localStorage|sessionStorage|indexedDB|\.action|\.name\s*=|XMLHttpRequest|sendBeacon|innerHTML'))));
+      // Die einzige Abfrage holt eine feste eigene Datei.
+      expect(RegExp(r'fetch\(').allMatches(code), hasLength(1));
+      expect(code, contains("fetch('favicon.png', { cache: 'no-store', credentials: 'omit' })"));
+      expect(RegExp(r'history\.\w+\([^)]*\)').allMatches(code).map((m) => m.group(0)),
+          ["history.replaceState(history.state, '')"]);
+    });
+
+    test('DER BROWSER GIBT DEN EINTRAG NIE STILL HER', () {
+      expect(RegExp(r'credentials\.get\(').allMatches(code), hasLength(1));
+      expect(code, contains("credentials.get({ password: true, mediation: 'required' })"));
+      expect(RegExp(r'nieStill\(\);').allMatches(code), hasLength(2));
+    });
+  });
 }

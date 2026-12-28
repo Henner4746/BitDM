@@ -83,8 +83,6 @@ void main() {
         }
       }
     }
-    // Die Suche in "Liquid Glass" gehoert zum Umbau fuer Mac und iPhone.
-    ohne.removeWhere((f) => f.contains('/apple_'));
     expect(ohne, isEmpty);
   });
 }

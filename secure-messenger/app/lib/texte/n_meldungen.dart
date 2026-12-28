@@ -28,16 +28,15 @@ const Map<String, Map<String, String>> texteMeldungen = {
 
     // Einstellungen, Abschnitt Empfang.
     'n_meldungen.hindernis':
-        'Live receiving is not running right now: Android stopped it. For now BitDM checks every 15 minutes. It tries again the next time you put the app away.',
+        'Android stopped live receiving. For now BitDM checks every 15 minutes.',
     'n_meldungen.pushGestoert':
-        'Push is not working right now: the push app refuses, does not answer or is gone. For now BitDM checks every 15 minutes itself. Open ntfy once, or choose another way here.',
+        'Push is not working. For now BitDM checks every 15 minutes. Open ntfy once.',
     'n_meldungen.anstossGesperrt':
         'With push, BitDM at least tells you that a message may be waiting.',
 
     // Die Frage nach dem Einrichten der ersten Sperre.
     'n_meldungen.sperreTitel': 'When should BitDM lock?',
-    'n_meldungen.sperreText':
-        'While BitDM is locked, no messages and no notifications arrive. The time counts from when you put BitDM away.',
+    'n_meldungen.sperreText': 'While BitDM is locked, nothing arrives.',
     'n_meldungen.sperre5': 'After 5 minutes (recommended)',
     'n_meldungen.sperre5Sub': 'Short breaks without unlocking. Receives until then.',
     'n_meldungen.sperreNie': 'Not by itself',
@@ -46,7 +45,6 @@ const Map<String, Map<String, String>> texteMeldungen = {
     'n_meldungen.sperreSofort': 'Right away',
     'n_meldungen.sperreSofortSub':
         'The safest. Messages only arrive once you unlock.',
-    'n_meldungen.sperreSpaeter': 'You can change this at any time in the settings.',
 
     // Die Erlaubnis fuer Hinweise.
     'n_meldungen.erlaubnisTitel': 'Should BitDM let you know?',
@@ -65,8 +63,7 @@ const Map<String, Map<String, String>> texteMeldungen = {
 
     // Wenn Hinweise aus sind.
     'n_meldungen.ausTitel': 'Notifications are off',
-    'n_meldungen.ausText':
-        'BitDM cannot tell you when something arrives. You only see it when you open the app.',
+    'n_meldungen.ausText': 'You only see new messages when you open BitDM.',
     'n_meldungen.ausTextWeb':
         'The browser does not let BitDM show notifications. You can allow it in the site settings, next to the address.',
     'n_meldungen.ausKnopf': 'Turn on',
@@ -82,7 +79,8 @@ const Map<String, Map<String, String>> texteMeldungen = {
 
     // Die Push-App nutzt einen fremden Server.
     'n_meldungen.pushFremd':
-        'The push app uses a different server, so push does not work. For now BitDM checks every 15 minutes itself. Change the server as shown in the guide, then turn push off and on again here.',
+        'The push app uses a different server. Change it as in the guide and choose '
+            'push again.',
     'n_meldungen.pushWahl': 'Which push app should BitDM use?',
 
     // Der Meldungskanal in den Einstellungen von Android.
@@ -106,15 +104,16 @@ const Map<String, Map<String, String>> texteMeldungen = {
     'n_meldungen.zusage': 'Deine Kontaktanfrage wurde angenommen',
 
     'n_meldungen.hindernis':
-        'Der ständige Empfang läuft gerade nicht: Android hat ihn beendet. BitDM sieht solange alle 15 Minuten nach. Beim nächsten Weglegen der App versucht es BitDM neu.',
+        'Android hat den ständigen Empfang beendet. BitDM sieht solange alle 15 '
+            'Minuten nach.',
     'n_meldungen.pushGestoert':
-        'Push geht gerade nicht: Die Push-App lehnt ab, antwortet nicht oder ist weg. BitDM sieht solange selbst alle 15 Minuten nach. Öffne ntfy einmal oder wähle hier einen anderen Weg.',
+        'Push geht gerade nicht. BitDM sieht solange alle 15 Minuten nach. Öffne ntfy '
+            'einmal.',
     'n_meldungen.anstossGesperrt':
         'Bei Push sagt BitDM dir aber Bescheid, dass vielleicht eine Nachricht wartet.',
 
     'n_meldungen.sperreTitel': 'Wann soll BitDM sperren?',
-    'n_meldungen.sperreText':
-        'Solange BitDM gesperrt ist, kommen keine Nachrichten und keine Hinweise an. Die Zeit zählt ab dem Moment, in dem du BitDM weglegst.',
+    'n_meldungen.sperreText': 'Solange BitDM gesperrt ist, kommt nichts an.',
     'n_meldungen.sperre5': 'Nach 5 Minuten (empfohlen)',
     'n_meldungen.sperre5Sub': 'Kurze Pausen ohne Entsperren. Bis dahin empfängt BitDM.',
     'n_meldungen.sperreNie': 'Nicht von selbst',
@@ -123,7 +122,6 @@ const Map<String, Map<String, String>> texteMeldungen = {
     'n_meldungen.sperreSofort': 'Sofort',
     'n_meldungen.sperreSofortSub':
         'Am sichersten. Nachrichten kommen erst an, wenn du entsperrst.',
-    'n_meldungen.sperreSpaeter': 'Du kannst das jederzeit in den Einstellungen ändern.',
 
     'n_meldungen.erlaubnisTitel': 'Soll BitDM Bescheid sagen?',
     'n_meldungen.erlaubnisAnfrage':
@@ -139,8 +137,7 @@ const Map<String, Map<String, String>> texteMeldungen = {
     'n_meldungen.erlaubnisNein': 'Jetzt nicht',
 
     'n_meldungen.ausTitel': 'Hinweise sind aus',
-    'n_meldungen.ausText':
-        'BitDM kann dir nicht sagen, wenn etwas ankommt. Du siehst es erst, wenn du die App öffnest.',
+    'n_meldungen.ausText': 'Du siehst Neues erst, wenn du BitDM öffnest.',
     'n_meldungen.ausTextWeb':
         'Der Browser lässt BitDM keine Hinweise zeigen. Erlauben kannst du es in den Einstellungen der Seite, neben der Adresse.',
     'n_meldungen.ausKnopf': 'Einschalten',
@@ -154,7 +151,8 @@ const Map<String, Map<String, String>> texteMeldungen = {
     'n_meldungen.uhrFehler': 'Diese Uhrzeit gibt es nicht',
 
     'n_meldungen.pushFremd':
-        'Die Push-App nutzt einen anderen Server, deshalb geht Push nicht. BitDM sieht solange selbst alle 15 Minuten nach. Stell den Server wie in der Anleitung um. Schalte Push danach hier aus und wieder ein.',
+        'Die Push-App nutzt einen anderen Server. Stell ihn wie in der Anleitung um '
+            'und wähle Push neu.',
     'n_meldungen.pushWahl': 'Welche Push-App soll BitDM nutzen?',
 
     'n_meldungen.kanal': 'Nachrichten',

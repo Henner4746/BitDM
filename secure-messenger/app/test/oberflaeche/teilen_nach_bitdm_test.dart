@@ -26,6 +26,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/sende_stelle.dart';
+import '../support/zeichen_finder.dart';
 
 class FakeBasis implements SecretStore {
   Uint8List? inhalt = Uint8List.fromList(List.generate(16, (i) => i + 7));
@@ -309,7 +310,7 @@ void main() {
     await starte(tester);
     await tester.tap(find.text('CHATS').first);
     await warte(tester);
-    await tester.tap(find.text('+').first);
+    await tester.tap(zeichen('+').first);
     await warte(tester);
     expect(find.text('SEND REQUEST'), findsOneWidget, reason: 'nicht auf Kontakt hinzufuegen');
 

@@ -17,6 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../support/einst.dart';
 import '../support/n_dialoge_hilfe.dart';
 import '../support/n_notfall_hilfe.dart';
+import '../support/zeichen_finder.dart';
 
 final _balken = find.byKey(const ValueKey('fern-banner'));
 
@@ -96,7 +97,10 @@ void main() {
       (tester) async {
     final st = await starteApp(tester, groesse: const Size(411, 891));
     await _loeseAus(tester, st);
-    await tester.runAsync(() => st.merkeWoerterPruefen(true));
+    st.merkeWoerterGesichert(false);
+    // Ein Kontakt, mit dem schon beide geschrieben haben.
+    await tester.runAsync(() => st.unterhaltungOeffnen(
+        st.aktiveKontakte.firstWhere((k) => k.id.endsWith('q2lx')).id));
     await warte(tester);
     expect(find.byKey(const ValueKey('woerter-erinnerung')), findsNothing,
         reason: 'die Frage lag ueber dem Balken');
@@ -141,7 +145,7 @@ void main() {
     expect(st.fernloeschung.vertraute, [drei[1]]);
     await _zuDenEinstellungen(tester, 'en');
     await oeffneGruppe(tester, 'notfall');
-    final hinweis = find.textContaining('too few trusted contacts');
+    final hinweis = find.textContaining('Too few trusted contacts');
     expect(hinweis, findsOneWidget);
     expect(textMit('of 1 contacts'), findsNothing, reason: '"An (2 von 1 Kontakten)"');
     await tester.runAsync(() => st.blockiere(drei[1]));
@@ -187,7 +191,7 @@ void main() {
     }
 
     await oeffne();
-    final haken = find.descendant(of: dialog, matching: find.byType(CheckboxListTile));
+    final haken = find.descendant(of: dialog, matching: fernHaken);
     await tippe(haken.at(0));
     await tippe(haken.at(1));
     await tester.tap(find.text(textFuer('en', 'actSave')));
@@ -200,7 +204,7 @@ void main() {
 
     // Mit dem Schalter steht der Satz nicht da.
     await oeffne();
-    await tippe(find.descendant(of: dialog, matching: find.byType(SwitchListTile)));
+    await tippe(find.descendant(of: dialog, matching: fernSchalter));
     await tester.tap(find.text(textFuer('en', 'actSave')));
     await warte(tester);
     expect(st.fernloeschung.an, isTrue);
@@ -249,7 +253,7 @@ void main() {
           // Die Grenze steht als Erstes da, ohne zu scrollen.
           expect(find.textContaining(textFuer(sprache, 'n_notfall.fernGrenze')).hitTestable(
               at: Alignment.topCenter), findsOneWidget);
-          final schalter = find.descendant(of: dialog, matching: find.byType(SwitchListTile));
+          final schalter = find.descendant(of: dialog, matching: fernSchalter);
           await tester.ensureVisible(schalter);
           await warte(tester);
           await tester.tap(schalter);
@@ -262,7 +266,7 @@ void main() {
           expect(fehler.hitTestable(), findsOneWidget,
               reason: 'die Meldung war nur nach dem Scrollen zu sehen');
           expect(tester.takeException(), isNull);
-          await tester.tap(find.text(textFuer(sprache, 'cancel')));
+          await tester.tap(fensterZu(textFuer(sprache, 'cancel')));
           await warte(tester);
           expect(st.fernloeschung.an, isFalse);
         }), plattform: plattform);

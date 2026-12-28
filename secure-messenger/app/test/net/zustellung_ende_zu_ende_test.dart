@@ -89,13 +89,15 @@ void main() {
       await anna.core.sendMessage(bob.core.myId, t);
     }
     await bob.core.connect();
-    expect(
-        await Nutzer.warteBis(() => bob.eingang.length >= 150,
-            frist: const Duration(seconds: 60)),
-        isTrue,
-        reason: 'angekommen sind ${bob.eingang.length}');
+    // SOLANGE ES WEITERGEHT, wird gewartet: jede Nachricht wird einzeln auf die Platte
+    // geschrieben, und die gehoert auf dem Pruefrechner auch dem Test nebenan.
+    for (var vorher = -1; bob.eingang.length < 150 && bob.eingang.length > vorher;) {
+      vorher = bob.eingang.length;
+      await Nutzer.warteBis(() => bob.eingang.length >= 150);
+    }
+    expect(bob.eingang.length, 150);
     expect(await bei(bob, anna), texte);
-  }, timeout: const Timeout(Duration(minutes: 3)));
+  }, timeout: const Timeout(Duration(minutes: 5)));
 
   test('HANDY VERLOREN, KEINE SICHERUNG: Annas Nachrichten kommen auf dem '
       'neuen Handy an, sobald Bob sie wieder hinzufuegt', () async {

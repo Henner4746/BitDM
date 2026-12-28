@@ -54,12 +54,14 @@ class Melder {
       return;
     }
     if (!(_streifen?.mounted ?? false)) return;
-    _streifen!.showSnackBar(SnackBar(
-        content: Text(text),
-        duration: dauer,
-        action: aktion,
-        // Sonst bliebe eine mit Knopf stehen, bis jemand sie wegwischt.
-        persist: bleibt));
+    _streifen!.showSnackBar(aktion == null
+        ? StilleMeldung(text, dauer: dauer)
+        : SnackBar(
+            content: Text(text),
+            duration: dauer,
+            action: aktion,
+            // Sonst bliebe sie stehen, bis jemand sie wegwischt.
+            persist: bleibt));
   }
 
   /// Nimmt weg, was ueber einem Fenster steht: beim Sperren und Loeschen.
@@ -68,6 +70,32 @@ class Melder {
     _obenauf = null;
     if (e != null && e.mounted) e.remove();
   }
+}
+
+/// Eine SnackBar ohne Knopf. WAS DARUNTER LIEGT, BLEIBT ZU BEDIENEN.
+///
+/// Bis 27.12.2026 fing sie jeden Tipp ab. "In der Zwischenablage ist keine Einladung" lag dann
+/// auf dem Knopf, den man gleich noch einmal braucht, "Gespeichert: …" auf "Panik-Modus", und
+/// ein Tipp dort tat vier Sekunden lang nichts (Funktionstest, AP-029).
+class StilleMeldung extends SnackBar {
+  StilleMeldung(String text, {Key? key, Duration dauer = const Duration(seconds: 4)})
+      : this._(key: key, content: Text(text), duration: dauer);
+
+  const StilleMeldung._({super.key, required super.content, super.duration, super.animation});
+
+  @override
+  SnackBar withAnimation(Animation<double> newAnimation, {Key? fallbackKey}) => StilleMeldung._(
+      key: key ?? fallbackKey, content: content, duration: duration, animation: newAnimation);
+
+  @override
+  State<SnackBar> createState() => _StilleMeldungState();
+}
+
+class _StilleMeldungState extends State<SnackBar> {
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+      child: SnackBar(
+          content: widget.content, duration: widget.duration, animation: widget.animation));
 }
 
 class _Obenauf extends StatefulWidget {

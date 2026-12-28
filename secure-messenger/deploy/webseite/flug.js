@@ -1,6 +1,5 @@
 // Senden im Chat der Startseite: der Pfeil zerfaellt in Pixel und wird zur Nachricht.
-// NUR AUF KLICK, UND WENIGE (Henrik, 27.12.2026: "nicht sowas was automatisch kommt und nicht so
-// viele"). Es gibt genau drei: die Lupe (suche.js), dies hier und das Panik-Bild (spiel.js).
+// NUR AUF KLICK, UND WENIGE. Es gibt genau drei: die Lupe (suche.js), dies hier und das Panik-Bild (spiel.js).
 (function () {
   'use strict';
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;

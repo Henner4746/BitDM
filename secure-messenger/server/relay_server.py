@@ -861,6 +861,12 @@ BEITRITTE_JE_ADRESSE = 3
 # Wiedereinspielen hilft nicht das Fenster, sondern beitritt_gesehen - das
 # Gedaechtnis dort muss nur so lange reichen wie dieses Fenster.
 BEITRITT_ZEITFENSTER = int(os.getenv("BITDM_BEITRITT_ZEITFENSTER", 24 * 3600))
+# Wie alt die Unterschrift sein darf, wenn ein Geraet, das nicht in der
+# gespeicherten Liste steht, auf sich allein zuruecksetzt (§8.3). Zuruecksetzen
+# entscheidet ein Mensch, jetzt; eine frueher unterschriebene Liste ist keins.
+ZURUECK_ZEITFENSTER = 24 * 3600
+# Dasselbe, wenn es dabei mehr als eine Fassung ueberspringt.
+ZURUECK_SPRUNG_ZEITFENSTER = 3600
 # So viele merkt sich der Relay je Adresse, die neuesten. Ein wartendes Geraet
 # fragt hoechstens alle BEITRITT_TTL neu.
 BEITRITT_GESEHEN_JE_ADRESSE = 200
@@ -1438,6 +1444,18 @@ CREATE TABLE IF NOT EXISTS geraetelisten (
     -- hat, und seit wann die Adresse kein Geraet mehr hat (NULL = hat eines).
     angemeldet     INTEGER NOT NULL DEFAULT 0,
     verwaist_seit  REAL
+);
+
+-- Die hoechste gueltig unterschriebene Fassung ueber der gespeicherten, die
+-- hier nicht gelten konnte (GERAETEABMELDUNG.md §13): der Relay hat Daten
+-- verloren und kennt keinen Uebergang zu ihr. Er liefert sie mit der Liste aus,
+-- entscheiden tun die Geraete. Hoechstens eine je Liste.
+CREATE TABLE IF NOT EXISTS geraetelisten_belege (
+    user_id        TEXT PRIMARY KEY,
+    epoche         INTEGER NOT NULL,
+    liste          TEXT NOT NULL,
+    sig_identitaet BLOB NOT NULL,
+    sig_geraet     BLOB NOT NULL
 );
 
 -- Offene Beitrittsanfragen, hoechstens BEITRITTE_JE_ADRESSE fuer BEITRITT_TTL.
@@ -2852,6 +2870,10 @@ class GeraetelisteRequest(BaseModel):
     liste: str = Field(max_length=LISTE_MAX_ZEICHEN)
     sig_identitaet: str = Field(max_length=200)
     sig_geraet: str = Field(max_length=200)
+    # Wozu sie kommt (§13): "zuruecksetzen" (der Nutzer will nur noch dieses
+    # Geraet), "beleg" (nur zeigen, was gilt) oder nichts. Freiwillig: Apps bis
+    # 3.0.0 schicken es nicht.
+    zweck: str | None = Field(default=None, max_length=32)
 
 
 class BeitrittRequest(BaseModel):
@@ -2873,6 +2895,16 @@ class Geraeteliste(NamedTuple):
     unterzeichner: int
     sig_identitaet: bytes
     sig_geraet: bytes
+    zeit: int = 0
+
+
+class _BelegGemerkt(Exception):
+    """Abgelehnt, aber als Beleg aufgehoben (§13)."""
+
+    def __init__(self, absage: HTTPException, adresse: str,
+                 alt: tuple[int, dict[int, bytes]]):
+        super().__init__(absage.detail)
+        self.absage, self.adresse, self.alt = absage, adresse, alt
 
 
 class Beitritt(NamedTuple):
@@ -3016,7 +3048,7 @@ def lies_liste(roh: str, sig_identitaet: str, sig_geraet: str) -> Geraeteliste:
                             LISTE_PRAEFIX + roh.encode("ascii"), sig_i):
         raise HTTPException(403, "sig_identitaet passt nicht zur Adresse")
     return Geraeteliste(roh, obj["adresse"], obj["epoche"], geraete,
-                        obj["unterzeichner"], sig_i, sig_g)
+                        obj["unterzeichner"], sig_i, sig_g, obj["zeit"])
 
 
 def lies_beitritt(roh: str, sig_identitaet: str, sig_geraet: str) -> Beitritt:
@@ -3089,6 +3121,41 @@ def geraeteliste_als_json(user_id: str) -> dict | None:
             "sig_geraet": b64e(zeile[2])}
 
 
+def beleg_als_json(user_id: str) -> dict | None:
+    zeile = db.execute(
+        "SELECT liste, sig_identitaet, sig_geraet FROM geraetelisten_belege"
+        " WHERE user_id=?", (user_id,)).fetchone()
+    if zeile is None:
+        return None
+    return {"liste": zeile[0], "sig_identitaet": b64e(zeile[1]),
+            "sig_geraet": b64e(zeile[2])}
+
+
+def merke_beleg(neu: Geraeteliste, alt_epoche: int) -> bool:
+    """Eine hoehere Fassung aufheben, die hier nicht gelten kann (§13).
+    Rueckgabe: ob es etwas Neues war. Nur in der schreibsperre rufen.
+
+    Unterschrieben sein muss sie wie jede andere. Fehlt der Unterzeichner
+    darin (er hat sich damit abgemeldet), genuegt die Identitaet, wie in der
+    App. EINE UNTER DER HOECHSTEN ANLAGE, damit sich jede hier gemerkte noch
+    ueberholen laesst.
+    """
+    if not alt_epoche < neu.epoche < EPOCHE_ANLAGE_MAX:
+        return False
+    eigener = neu.geraete.get(neu.unterzeichner)
+    if eigener is not None and not verify_signature(
+            eigener, LISTE_PRAEFIX + neu.roh.encode("ascii"), neu.sig_geraet):
+        raise HTTPException(403, "sig_geraet passt nicht")
+    with db:
+        return db.execute(
+            "INSERT INTO geraetelisten_belege VALUES (?,?,?,?,?)"
+            " ON CONFLICT(user_id) DO UPDATE SET epoche=excluded.epoche,"
+            " liste=excluded.liste, sig_identitaet=excluded.sig_identitaet,"
+            " sig_geraet=excluded.sig_geraet WHERE excluded.epoche > epoche",
+            (neu.adresse, neu.epoche, neu.roh, neu.sig_identitaet,
+             neu.sig_geraet)).rowcount > 0
+
+
 def geraete_signatur_ok(schluessel: bytes, nachricht: bytes,
                         roh: object) -> bool:
     """Die zweite Unterschrift bei der Anmeldung, mit dem Geraeteschluessel."""
@@ -3115,10 +3182,14 @@ def raeume_verwaiste_listen() -> int:
                    f" WHERE verwaist_seit IS NOT NULL AND NOT ({ohne})")
         db.execute(f"UPDATE geraetelisten SET verwaist_seit=?"
                    f" WHERE verwaist_seit IS NULL AND {ohne}", (jetzt,))
-        return db.execute(
+        weg = db.execute(
             "DELETE FROM geraetelisten WHERE verwaist_seit IS NOT NULL AND"
             " (verwaist_seit < ? OR (angemeldet = 0 AND geaendert < ?))",
             (jetzt - GERAETELISTE_TTL, jetzt - NIE_VERBUNDEN_TTL)).rowcount
+        if weg:
+            db.execute("DELETE FROM geraetelisten_belege WHERE user_id NOT IN"
+                       " (SELECT user_id FROM geraetelisten)")
+        return weg
 
 
 def raeume_beitritte_auf() -> int:
@@ -3424,7 +3495,32 @@ def register_challenge(req: ChallengeRequest, request: Request):
     # Dieselbe Ankuendigung wie in der WS-Challenge, siehe
     # ANMELDUNG_WS_PRAEFIX. Apps bis 2.0.0 lesen nur `nonce`.
     namen = relay_namen()
-    return {"nonce": b64e(nonce), **({"relay": list(namen)} if namen else {})}
+    return {"nonce": b64e(nonce), "server": server_auskunft(),
+            **({"relay": list(namen)} if namen else {})}
+
+
+# WAS DIESER SERVER KANN, fuer jemanden, der ihn in der App einstellen will
+# (app/lib/core/net/server_pruefung.dart). Apps bis 3.0 ueberlesen das Feld.
+#
+# IN DER CHALLENGE und nicht unter einem eigenen Pfad: die nginx-Vorlage
+# (deploy/install-relay.sh) laesst nur bekannte Pfade durch, ein neuer kaeme bei
+# jedem schon laufenden Server als 404 zurueck.
+#
+# SERVER_FASSUNG steigt, wenn eine App etwas Neues VORAUSSETZEN darf,
+# APP_MINDESTENS, wenn dieser Server aeltere Apps nicht mehr bedient.
+SERVER_FASSUNG = 1
+APP_MINDESTENS = 1
+
+
+def server_auskunft() -> dict:
+    """Nichts, was nicht ohnehin jeder ausprobieren koennte. Keine Zahlen ueber
+    Nutzer, keine Adressen auf dem Rechner."""
+    try:
+        lager = bool(blob_geheimnis())
+    except OSError:
+        lager = False
+    return {"fassung": SERVER_FASSUNG, "mindestens": APP_MINDESTENS,
+            "lager": lager, "push": sorted(PUSH_ANGESAGT)}
 
 
 def oeffentlicher_schluessel_ok(roh: bytes) -> bool:
@@ -4165,11 +4261,17 @@ def hole_geraeteliste(user_id: str, request: Request):
     zu verschluesseln. Was sie verraet, verraet /prekey?nur_geraete=1 schon
     (wie viele Geraete, welche Kennungen); Namen stehen nur verschluesselt
     darin.
+
+    `beleg` (§13): eine hoehere Fassung, die hier nicht gelten konnte, oder
+    null. Dass das Feld da ist, sagt der App zugleich, dass dieser Relay
+    `zweck` versteht.
     """
     bremse_herkunft(request, "pk")
-    antwort = geraeteliste_als_json(kanonische_adresse(user_id))
+    adresse = kanonische_adresse(user_id)
+    antwort = geraeteliste_als_json(adresse)
     if antwort is None:
         raise HTTPException(404, "keine Geraeteliste")
+    antwort["beleg"] = beleg_als_json(adresse)
     return antwort
 
 
@@ -4210,6 +4312,18 @@ async def _melde_an_geraete(user_id: str, geraete, rahmen: dict,
 
 @app.post("/geraeteliste")
 async def setze_geraeteliste(req: GeraetelisteRequest, request: Request):
+    """Eine neue Fassung der Geraeteliste, oder ein Beleg (§8.3, §13)."""
+    try:
+        return await _setze_geraeteliste(req, request)
+    except _BelegGemerkt as b:
+        # Die verbundenen Geraete sehen nach und finden ihn.
+        epoche, geraete = b.alt
+        await _melde_an_geraete(b.adresse, list(geraete),
+                                {"type": "geraeteliste", "epoche": epoche})
+        raise b.absage from None
+
+
+async def _setze_geraeteliste(req: GeraetelisteRequest, request: Request):
     """Eine neue Fassung der Geraeteliste (GERAETEABMELDUNG.md §8.3).
 
     ASYNC, nicht im Threadpool wie /register: abgemeldete Geraete werden
@@ -4230,6 +4344,10 @@ async def setze_geraeteliste(req: GeraetelisteRequest, request: Request):
     with schreibsperre:
         alt = gespeicherte_liste(uid)
         if alt is None:
+            # Ein Beleg legt nichts an: wer ihn schickt, steht vielleicht in
+            # keiner Liste dieser Adresse.
+            if req.zweck == "beleg":
+                raise HTTPException(409, "keine Geraeteliste")
             # Ein Dach ueber die ganze Tabelle, wie bei den Identitaeten: auch
             # eine gueltige, selbstsignierte Liste belegt sonst dauerhaft
             # Platz. Es trifft nur die Anlage, nicht spaetere Fassungen.
@@ -4265,27 +4383,51 @@ async def setze_geraeteliste(req: GeraetelisteRequest, request: Request):
             pruefschluessel = neu.geraete[neu.unterzeichner]
         else:
             alt_epoche, alt_geraete = alt
+            bisher = alt_geraete.get(neu.unterzeichner)
+            mitglied = (bisher is not None and
+                        neu.geraete.get(neu.unterzeichner, bisher) == bisher)
             # GENAU +1. Zwei Geraete, die gleichzeitig aendern, bekommen so
             # nicht beide recht: der zweite sieht 409, holt die neue Fassung
-            # und entscheidet neu. Ein Sprung nach vorn wuerde nichts
-            # schuetzen, nur die Epoche verbrauchen.
-            if neu.epoche != alt_epoche + 1:
-                raise HTTPException(409, f"Epoche passt nicht (aktuell {alt_epoche})")
-            bisher = alt_geraete.get(neu.unterzeichner)
-            if bisher is not None and neu.geraete.get(neu.unterzeichner, bisher) == bisher:
+            # und entscheidet neu.
+            #
+            # WEITER NUR, UM NACHZUHOLEN, WAS DIESER RELAY VERLOREN HAT (§13):
+            # ein Mitglied der gespeicherten Liste, das jede Aenderung ohnehin
+            # Schritt fuer Schritt einreichen duerfte, oder ein ausdrueckliches
+            # Zuruecksetzen. Hoechstens bis zur Grenze der Anlage.
+            schritt = neu.epoche == alt_epoche + 1
+            sprung = alt_epoche + 1 < neu.epoche <= EPOCHE_ANLAGE_MAX
+            if mitglied and (schritt or sprung):
                 # Ein Mitglied aendert — auch, wenn es sich selbst abmeldet
                 # (dann fehlt es in der neuen Fassung). Gegen seinen Schluessel
                 # aus der ALTEN Fassung: der neue Eintrag ist ja gerade das,
                 # was es setzt.
                 pruefschluessel = bisher
+            elif not (schritt or sprung):
+                raise HTTPException(409, f"Epoche passt nicht (aktuell {alt_epoche})")
             else:
                 # ZURUECKSETZEN: wer nicht drinsteht, kommt nur allein hinein
                 # und wirft dabei alle anderen hinaus. Das kann jeder mit den
                 # Woertern — auch ein Dieb, der sie hat. Deshalb ist es laut:
                 # jedes andere Geraet faellt sichtbar heraus und erfaehrt es.
-                if list(neu.geraete) != [neu.unterzeichner]:
-                    raise HTTPException(403, "Nur ein Geraet der Liste darf "
-                                             "Geraete hinzufuegen")
+                #
+                # UND NUR AUF WUNSCH, JETZT: eine frueher unterschriebene Liste,
+                # die ein Geraet nur nachreicht, setzt nichts zurueck.
+                absage = None
+                allein = list(neu.geraete) == [neu.unterzeichner]
+                alter = time.time() - neu.zeit
+                if schritt and not allein:
+                    absage = HTTPException(403, "Nur ein Geraet der Liste darf "
+                                                "Geraete hinzufuegen")
+                elif not allein or req.zweck == "beleg" or not (
+                        alter < ZURUECK_ZEITFENSTER if schritt
+                        else req.zweck == "zuruecksetzen"
+                        and abs(alter) < ZURUECK_SPRUNG_ZEITFENSTER):
+                    absage = HTTPException(
+                        409, f"Epoche passt nicht (aktuell {alt_epoche})")
+                if absage is not None:
+                    if merke_beleg(neu, alt_epoche):
+                        raise _BelegGemerkt(absage, uid, alt)
+                    raise absage
                 pruefschluessel = neu.geraete[neu.unterzeichner]
         if not verify_signature(pruefschluessel, nachricht, neu.sig_geraet):
             raise HTTPException(403, "sig_geraet passt nicht")
@@ -4335,6 +4477,8 @@ async def setze_geraeteliste(req: GeraetelisteRequest, request: Request):
                      time.time(), uid))
                 for g in weg:
                     kyber_weg += loesche_geraet(uid, g)
+                db.execute("DELETE FROM geraetelisten_belege"
+                           " WHERE user_id=? AND epoche<=?", (uid, neu.epoche))
                 # Erledigt: Anfragen fuer Kennungen, die jetzt in der Liste stehen.
                 db.executemany("DELETE FROM beitritte WHERE user_id=? AND device_id=?",
                                [(uid, g) for g in neu.geraete])
@@ -4448,7 +4592,18 @@ PUSH_ANTWORT_MAX = 64 * 1024
 # machte diesen Relay zu einem Werkzeug, mit dem sich beliebige fremde Server
 # anschreiben lassen — jemand traegt eine fremde Adresse ein und laesst den
 # Relay fuer sich klopfen.
-PUSH_ERLAUBTE_HOSTS = {"push.bitdm.net"}
+#
+# BITDM_PUSH_HOSTS, durch Kommas getrennt: der eigene Push-Server eines eigenen
+# Relays. Ohne die Angabe gilt push.bitdm.net, wie immer.
+#
+# ANGESAGT WIRD NUR, WAS DER BETREIBER HINGESCHRIEBEN HAT (server_auskunft): die
+# Vorgabe waere bei einem fremden Relay ein Versprechen, das er nicht haelt.
+# Sein Dienst darf gar nicht hinaus (IPAddressDeny=any).
+PUSH_ANGESAGT = {
+    name for name in (
+        n.strip().lower() for n in os.getenv("BITDM_PUSH_HOSTS", "").split(","))
+    if re.fullmatch(r"([a-z0-9-]{1,63}\.)+[a-z0-9-]{2,63}", name)}
+PUSH_ERLAUBTE_HOSTS = PUSH_ANGESAGT or {"push.bitdm.net"}
 
 # WOHIN der POST tatsaechlich geht. Der Client nennt die oeffentliche Adresse;
 # hinaus geht sie nicht.

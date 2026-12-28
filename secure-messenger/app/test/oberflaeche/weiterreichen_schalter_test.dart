@@ -24,6 +24,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../support/einst.dart';
 import '../support/woerter_probe_hilfe.dart';
+import '../support/zeichen_finder.dart';
 
 class FunkMitZustand implements Nahfunk {
   FunkMitZustand(this.z);
@@ -62,27 +63,22 @@ void main() {
     await tester.runAsync(() async => st.boot());
     await tester.pumpWidget(BitApp(state: st));
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('CREATE IDENTITY'));
+    await tester.tap(find.text('GET STARTED'));
     await tester.pump(const Duration(milliseconds: 600));
     await tester.runAsync(
           () async => Future<void>.delayed(const Duration(milliseconds: 10)));
     await tester.pump(const Duration(milliseconds: 600));
-    await woerterNotiert(tester);
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('SKIP FOR NOW'));
-    await tester.pump(const Duration(milliseconds: 400));
-    // Seit 23.11.2026 fragt die App, bevor es ohne Schutz weitergeht (SEC-H1).
-    await tester.tap(find.byKey(const ValueKey('ohne-schutz-weiter')));
+    await bisInDieChats(tester);
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('SETTINGS'));
     await tester.runAsync(
           () async => Future<void>.delayed(const Duration(milliseconds: 10)));
     await tester.pump(const Duration(milliseconds: 400));
     await oeffneGruppe(tester, 'verbindung');
-    // Unter dem Block steht der Link zur Anleitung; ist er zu sehen, ist der
+    // Der letzte Schalter des Blocks; ist er zu sehen, ist der
     // Block gebaut.
     await tester
-        .ensureVisible(find.text(en('nearGuideLink').toUpperCase()));
+        .ensureVisible(find.text(en('nearOnly')));
     await tester.pump(const Duration(milliseconds: 200));
   }
 
@@ -169,7 +165,11 @@ void main() {
   Future<void> zumFunk(WidgetTester tester, {String sprache = 'en'}) async {
     if (find.byKey(const ValueKey('einst-verbindung')).evaluate().isNotEmpty) {
       await oeffneGruppe(tester, 'verbindung');
+      // Ist die Zeile gleich zu sehen, kommt die Frage schon jetzt. Ein Wisch, waehrend das
+      // Blatt noch hereinfaehrt, schoebe es wieder zu.
+      await warte(tester);
     }
+    if (frage.evaluate().isNotEmpty) return;
     final ziel = find.text(strings[sprache]!['nearbyUse']!);
     final liste = find
         .ancestor(of: ziel, matching: find.byType(Scrollable))
@@ -334,7 +334,8 @@ void main() {
       ]) {
         testWidgets(
             'SIE PASST: ${glas ? 'Glas' : 'normal'}, $sprache, $groesse, Schrift $schrift',
-            (tester) async {
+            // Stellt sich Glas und das Grundthema selbst ein.
+            skip: inMaterial, (tester) async {
           Glas.instanz = Glas();
           GlasGuete.nimm('');
           addTearDown(() {

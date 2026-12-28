@@ -28,9 +28,14 @@ class WischZumAntworten extends StatefulWidget {
     required this.child,
     required this.onAntworten,
     required this.pfeilFarbe,
+    this.beiSchwelle,
   });
 
   final Widget child;
+
+  /// Weit genug: ab jetzt antwortet das Loslassen. Einmal je Wischen, auch wenn der Finger
+  /// wieder zurueckgeht.
+  final VoidCallback? beiSchwelle;
 
   /// Null heisst: hier gibt es nichts zu beantworten (widerrufene Nachricht,
   /// Gruppe ohne Mitgliedschaft). Dann bleibt die Blase, wo sie ist.
@@ -52,6 +57,8 @@ class _WischZumAntwortenState extends State<WischZumAntworten>
     with SingleTickerProviderStateMixin {
   /// Wie weit die Blase gerade verschoben ist.
   double _weg = 0;
+
+  bool _gemeldet = false;
 
   /// Von wo sie zuletzt zurueckspringt.
   double _abgang = 0;
@@ -102,14 +109,25 @@ class _WischZumAntwortenState extends State<WischZumAntworten>
         PointerDeviceKind.stylus,
         PointerDeviceKind.invertedStylus,
       },
-      onHorizontalDragStart: an ? (_) => _zurueck?.stop() : null,
+      onHorizontalDragStart: an
+          ? (_) {
+              _gemeldet = false;
+              _zurueck?.stop();
+            }
+          : null,
       onHorizontalDragUpdate: an
-          ? (d) => setState(() {
+          ? (d) {
+              setState(() {
                 // Nur nach rechts. Nach links gibt es nichts, und eine Blase,
                 // die auch dorthin mitgeht, fuehlt sich an, als koennte sie es.
                 _weg = (_weg + d.delta.dx)
                     .clamp(0.0, WischZumAntworten.hoechstens);
-              })
+              });
+              if (!_gemeldet && _weg >= WischZumAntworten.schwelle) {
+                _gemeldet = true;
+                widget.beiSchwelle?.call();
+              }
+            }
           : null,
       onHorizontalDragEnd: an ? (_) => _loslassen(zaehlt: true) : null,
       onHorizontalDragCancel: an ? () => _loslassen(zaehlt: false) : null,

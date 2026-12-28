@@ -771,7 +771,15 @@ void main() {
         return aus;
       }
 
-      final ohne = await bilder(const GlasStand()), mit = await bilder(stand(s));
+      // IN DERSELBEN MINUTE: in der Liste stehen Uhrzeiten, und sprang sie zwischen den Bildern um,
+      // wichen ihre Ziffern ab (28.12.2026, zweimal im vollen Lauf).
+      late List<Uint8List> ohne, mit;
+      int minute;
+      do {
+        minute = DateTime.now().minute;
+        ohne = await bilder(const GlasStand());
+        mit = await bilder(stand(s));
+      } while (DateTime.now().minute != minute);
       for (final (i, b) in ohne.indexed) {
         // Wo sie abweichen, nicht nur dass.
         var n = 0;

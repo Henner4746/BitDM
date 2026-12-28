@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../support/woerter_probe_hilfe.dart';
+import '../support/zeichen_finder.dart';
 
 class FunkAttrappe implements Nahfunk {
   @override
@@ -57,17 +58,10 @@ void main() {
     await tester.runAsync(() async => st.boot());
     await tester.pumpWidget(BitApp(state: st));
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('CREATE IDENTITY'));
+    await tester.tap(find.text('GET STARTED'));
     await tester.pump(const Duration(milliseconds: 600));
     await warte(tester, 600);
-    await woerterNotiert(tester);
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('SKIP FOR NOW'));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.byKey(const ValueKey('ohne-schutz-weiter')));
-    await tester.pump(const Duration(milliseconds: 400));
-    // In der breiten Ansicht steht das Wort auch ueber der Liste.
-    await tester.tap(find.text('CHATS').last);
+    await bisInDieChats(tester);
     await warte(tester);
     if (leeren) {
       for (final id in st.kontakte.map((k) => k.id).toList()) {
@@ -77,17 +71,16 @@ void main() {
     }
   }
 
-  testWidgets('LEERE LISTE ZEIGT DIE KARTE MIT DREI SCHRITTEN UND DREI KNOEPFEN',
+  testWidgets('LEERE LISTE ZEIGT DIE KARTE MIT DREI SCHRITTEN UND ZWEI KNOEPFEN',
       (tester) async {
     await zurListe(tester);
     expect(find.byKey(const ValueKey('erste-schritte')), findsOneWidget);
     expect(textEgalWie('Wait for a yes'), findsOneWidget);
-    expect(find.textContaining('accepts'), findsOneWidget,
+    expect(find.textContaining('accepted'), findsOneWidget,
         reason: 'es fehlt der Hinweis, dass der andere annehmen muss');
     expect(textEgalWie('Invite a friend'), findsOneWidget);
     expect(textEgalWie('Add a contact'), findsOneWidget);
-    expect(textEgalWie('How it works'), findsOneWidget);
-    expect(find.textContaining('12 words'), findsOneWidget);
+    expect(find.byKey(const ValueKey('mehr-dazu-finden')), findsOneWidget);
   });
 
   testWidgets('MIT KONTAKT BLEIBT DIE KARTE WEG', (tester) async {
@@ -131,20 +124,16 @@ void main() {
     expect(gruppen, findsNothing, reason: 'jetzt gibt es eine');
   });
 
-  testWidgets('SO FUNKTIONIERT ES OEFFNET EIN BLATT, VERSTANDEN SCHLIESST ES',
-      (tester) async {
+  testWidgets('DAS FRAGEZEICHEN FUEHRT IN DIE HILFE UND ZURUECK ZUR LISTE', (tester) async {
     await zurListe(tester);
-    await tester.ensureVisible(textEgalWie('How it works'));
+    await tester.ensureVisible(find.byKey(const ValueKey('mehr-dazu-finden')));
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(textEgalWie('How it works'));
+    await tester.tap(find.byKey(const ValueKey('mehr-dazu-finden')));
     await warte(tester);
-    expect(find.byKey(const ValueKey('so-funktioniert-es')), findsOneWidget);
-    expect(find.textContaining('swap IDs'), findsOneWidget);
-    await tester.ensureVisible(textEgalWie('Got it'));
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(textEgalWie('Got it'));
+    expect(find.byKey(const ValueKey('hilfe-finden-antwort')), findsOneWidget);
+    await tester.tap(zeichen('‹').first);
     await warte(tester);
-    expect(find.byKey(const ValueKey('so-funktioniert-es')), findsNothing);
+    expect(find.byKey(const ValueKey('erste-schritte')), findsOneWidget);
   });
 
   testWidgets('KONTAKT HINZUFUEGEN FUEHRT DORTHIN, FREUND EINLADEN LAEDT EIN',
@@ -157,7 +146,7 @@ void main() {
     expect(find.byKey(const ValueKey('erste-schritte')), findsNothing);
     expect(textEgalWie('Send request'), findsWidgets);
 
-    await tester.tap(find.text('‹').first, warnIfMissed: false);
+    await tester.tap(zeichen('‹').first, warnIfMissed: false);
     await warte(tester);
     await tester.ensureVisible(textEgalWie('Invite a friend'));
     await tester.pump(const Duration(milliseconds: 300));

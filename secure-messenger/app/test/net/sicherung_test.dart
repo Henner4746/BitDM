@@ -72,7 +72,13 @@ void main() {
     expect(await Nutzer.warteBis(() => alice.eingang.any((m) => m.id == vonBob.id)),
         isTrue);
     await bob.core.reagiere(alice.core.myId, vonAlice.id, '👍');
-    await Future<void>.delayed(const Duration(milliseconds: 500));
+    // Die Sicherung nimmt nur mit, was schon da ist.
+    for (var i = 0;
+        i < 200 &&
+            (await alice.core.getReaktionen(bob.core.myId))[vonAlice.id] == null;
+        i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
 
     // Was sonst noch an diesem Geraet hing (sicherung_dazu.dart).
     final cara = nutzer('cara');

@@ -59,10 +59,11 @@ class Netzweg {
   /// relay.bitdm.net lautet, bricht den Aufbau ab.
   static final Map<String, String> zertifikatsName = {};
 
-  /// Ein HttpClient, der dem aktuellen Weg folgt.
-  static HttpClient httpClient() {
+  /// Ein HttpClient, der dem aktuellen Weg folgt, oder dem ueber [ueber]
+  /// (net/server_pruefung.dart: im Einstieg gilt noch keine Einstellung).
+  static HttpClient httpClient({SocksZiel? ueber}) {
     final c = HttpClient();
-    final p = proxy;
+    final p = ueber ?? proxy;
     if (p == null) return c;
     c.findProxy = (_) => 'DIRECT';
     c.connectionFactory = (uri, _, _) async {

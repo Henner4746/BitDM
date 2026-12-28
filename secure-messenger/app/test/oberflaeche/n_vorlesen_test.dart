@@ -20,6 +20,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../support/einst.dart';
 import '../support/echte_schriften.dart';
 import '../support/n_dialoge_hilfe.dart';
+import '../support/zeichen_finder.dart';
 
 const _telefon = Size(411, 891);
 
@@ -127,7 +128,7 @@ void main() {
     final da = ansagen(tester);
     expect(da.first, 'Delete everything?');
     expect(da[1], 'Delete everything?', reason: 'Ueberschrift');
-    expect(da[2], startsWith('This identity, all contacts'));
+    expect(da[2], startsWith('Identity, contacts and messages'));
     expect(da.skip(3), ['Cancel', 'Delete'],
         reason: 'hinter der Warnung wird noch vorgelesen');
     expect(davor.length, greaterThan(5), reason: 'sonst prueft das hier nichts');
@@ -468,7 +469,7 @@ void main() {
 
   aufDemTelefon('KEIN MITTELPUNKT, KEINE BEISPIEL-ID', (tester) async {
     await starteApp(tester, groesse: _telefon);
-    await tester.tap(find.text('+'));
+    await tester.tap(zeichen('+'));
     await warte(tester);
     expect(halt(tester, 'BitDM ID'), isSemantics(isTextField: true, hasTapAction: true));
     final beispiel = beispielAdresse.replaceAll(RegExp('[^A-Za-z0-9]'), '').substring(0, 8);
@@ -663,7 +664,7 @@ void main() {
     await tester.runAsync(st.boot);
     await tester.pumpWidget(BitApp(state: st));
     await warte(tester);
-    expect(halt(tester, 'Create identity'), isSemantics(isButton: true));
+    expect(halt(tester, 'Get started'), isSemantics(isButton: true));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
   });
 }

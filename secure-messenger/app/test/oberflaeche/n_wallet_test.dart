@@ -21,6 +21,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../support/echte_schriften.dart';
 import '../support/esplora_attrappe.dart';
+import '../support/zeichen_finder.dart';
 
 const _ziel = 'bcrt1q6rz28mcfaxtmd6v789l9rrlrusdprr9pz3cppk';
 
@@ -597,7 +598,7 @@ void main() {
   testWidgets('Fund 17: nach "Aus meiner Wallet" geht wieder jede andere Adresse', (tester) async {
     await starte(tester);
     await anfrageImChat(tester);
-    await tester.tap(find.text('+').last);
+    await tester.tap(zeichen('+').last);
     await warte(tester);
     await tester.tap(find.textContaining(t('payReqNew')).last);
     await warte(tester);
@@ -612,7 +613,7 @@ void main() {
     await starte(tester);
     await anfrageImChat(tester);
     Future<void> oeffne() async {
-      await tester.tap(find.text('+').last);
+      await tester.tap(zeichen('+').last);
       await warte(tester);
       await tester.tap(find.textContaining(t('payReqNew')).last);
       await warte(tester);

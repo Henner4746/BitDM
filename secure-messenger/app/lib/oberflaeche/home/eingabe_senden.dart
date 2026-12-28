@@ -55,7 +55,9 @@ extension _EingabeSenden on _HomeState {
               container: true,
               button: true,
               label: t('voice'),
-              child: _AufnahmeKnopf(p: p, onTap: () => _starteAufnahme(cid)),
+              child: _retro != null
+                  ? _retroMikro(cid)
+                  : _AufnahmeKnopf(p: p, onTap: () => _starteAufnahme(cid)),
             );
           }
           return _sendeKnopf(bereit: !leer || bilder, mitWort: mitWort);
@@ -126,8 +128,9 @@ extension _EingabeSenden on _HomeState {
 
   /// Das Aussehen von Senden: der Pfeil, am Rechner mit Platz das Wort. Auch
   /// fuer eine laufende Aufnahme (sprach_blase.dart).
-  Widget _sendeFlaeche({required bool bereit, bool mitWort = false, bool fokus = false}) =>
-      AnimatedContainer(
+  Widget _sendeFlaeche({required bool bereit, bool mitWort = false, bool fokus = false}) => _retro != null
+      ? _retroSendeFlaeche(bereit: bereit, mitWort: mitWort, fokus: fokus)
+      : AnimatedContainer(
         duration: const Duration(milliseconds: 160),
         width: mitWort ? null : Masse.eingabeHoehe,
         height: Masse.eingabeHoehe,

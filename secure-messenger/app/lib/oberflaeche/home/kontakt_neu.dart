@@ -257,10 +257,12 @@ extension _KontaktNeu on _HomeState {
       Hinzugefuegt.wartetAufPlatz when st.speicherKlemmt => 'n_kontaktweg.wartetAufPlatz',
       // Voll wurde er erst mit dieser Anfrage.
       _ when st.anfrageWartetAufPlatz(kontakt) => 'n_kontaktweg.wartetAufPlatz',
-      _ when st.serverKenntNicht(kontakt.id) => 'n_leitung.idUnbekannt',
+      _ when st.serverKenntNicht(kontakt.id) =>
+        st.eigenerServer == null ? 'n_leitung.idUnbekannt' : 'n_server.anfrageWartet',
       _ => 'reqSentNote',
     });
     if (_apple != null) return _appleAnfrageGruppe(kontakt.id, satz, erg.art, offen: offen);
+    if (_m3 != null) return _m3AnfrageKarte(kontakt.id, satz, erg.art, offen: offen);
     return Container(
       margin: const EdgeInsets.only(top: 16),
       padding: const EdgeInsets.all(14),
@@ -348,14 +350,52 @@ extension _KontaktNeu on _HomeState {
     );
   }
 
+  /// Warum die Anfrage nicht hinausging, oder nichts.
+  List<Widget> _adressFehler() {
+    if (!st.adressFehler) return const [];
+    final text = t(switch (st.letzterFehler) {
+      'eigeneId' => 'n_einstieg.eigeneId',
+      'anfrageGingNicht' => 'n_einstieg.anfrageGingNicht',
+      _ => 'badAddress',
+    });
+    return [
+      const SizedBox(height: 12),
+      Semantics(
+        liveRegion: true,
+        child: _m3 != null
+            ? _m3AdressFehler(text)
+            : Text(text,
+                key: const ValueKey('adress-fehler'),
+                style: mono(size: 11.5, color: p.accLight, height: 1.5)),
+      ),
+    ];
+  }
+
   // ---- ADD ----
+
+  /// Der Kasten um das Feld fuer die ID.
+  Widget _idKasten(Widget feld) => _m3 != null
+      ? _m3Feldkasten(feld, name: t('idLabel'), fokus: _addFokus)
+      : Container(
+          decoration: _deko(
+              color: p.surf2,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                  color: _imFenster && _addFokus.hasFocus ? p.accent : p.line)),
+          padding: const EdgeInsets.all(11),
+          child: feld);
+
+  TextStyle _idFeldStil(Color farbe) => _m3 != null
+      ? M3Schrift.textGross(farbe).copyWith(letterSpacing: .8)
+      : _alsKennung(doto(size: 15, weight: _apple == null ? FontWeight.w600 : FontWeight.w400, color: farbe, spacing: 1.4, height: 1.7));
+
   Widget addScreen() {
     // IST SIE HINAUS, ist "Anfrage senden" nicht mehr der naechste Schritt. Kommt eine andere
     // ID ins Feld, ist es wieder da ([_addGeaendert]).
-    final hinaus = _apple != null &&
+    final hinaus = _eigeneForm &&
         st.kontakte.any((k) => k.id == reqErgebnis?.id);
     final knoepfe = [
-      smallBtn(t('paste'), _fuegeEin),
+      _knopfMitZeichen(t('paste'), _fuegeEin, 'doc.on.doc'),
       // KEIN QR-SCANNER AUSSERHALB VON ANDROID UND IPHONE. pubspec.lock
       // bringt nur camera_android_camerax, camera_avfoundation (iPhone)
       // und camera_web mit — auf Windows, Linux und dem Mac wirft `availableCameras()` eine
@@ -367,42 +407,38 @@ extension _KontaktNeu on _HomeState {
       // ein Bedienelement, das auf Tippen mit einem Fehler antwortet, laesst
       // am Rest der App zweifeln. Im Widget-Test meldet Flutter android,
       // dort bleibt der Knopf sichtbar.
-      if (_scannerGehtHier) smallBtn(t('scan'), _scanneQr),
+      if (_scannerGehtHier) _knopfMitZeichen(t('scan'), _scanneQr, 'qrcode'),
       // STATT DES SCANNERS AM PC UND IM BROWSER: ein QR-Code als Bild
       // (Bildschirmfoto, Bild aus einer Mail). Begruendung bei
       // [_qrBildGehtHier].
       if (_qrBildGehtHier)
-        smallBtn(t('qr_am_pc.bildOeffnen'), _qrAusBild),
+        _knopfMitZeichen(t('qr_am_pc.bildOeffnen'), _qrAusBild, 'photo'),
     ];
     final Widget inhalt = Padding(
       padding: _seitenRand(const EdgeInsets.fromLTRB(22, 17, 22, 22)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          iconBtn('‹', () => go('chats')),
-          if (_apple == null) const SizedBox(width: 11),
+          iconBtn('‹', _gehZurueck),
+          if (!_eigeneForm) const SizedBox(width: 11),
           // FEHLERBEHEBUNG, AUCH FUER ANDROID: ohne Expanded laeuft eine
           // laengere Uebersetzung aus der Row heraus ("Kontakt hinzufügen" auf
-          // einem schmalen Telefon). Dass 'restore', 'test' und 'nahHilfe' das
+          // einem schmalen Telefon). Dass 'restore' und 'test' das
           // Expanded schon hatten, macht es hier nicht zur Angleichung — es war
           // an dieser Stelle schlicht kaputt.
-          Expanded(child: h2(t('addTitle'), size: 20)),
+          Expanded(child: h2(t('addTitle'), size: 20, neben: 41 + Masse.antippMass)),
+          _mehrDazu('finden'),
         ]),
-        const SizedBox(height: 16),
-        // Der Name steht am Feld selbst.
-        ExcludeSemantics(child: Text(gross(t('idLabel')), style: mono(size: 10.5, color: p.dim, spacing: 1.6))),
-        const SizedBox(height: 6),
+        if (_m3 == null) ...[
+          const SizedBox(height: 16),
+          // Der Name steht am Feld selbst.
+          ExcludeSemantics(child: Text(gross(t('idLabel')), style: mono(size: 10.5, color: p.dim, spacing: 1.6))),
+          const SizedBox(height: 6),
+        ],
         // Strg+Eingabe schickt die Anfrage; Begruendung siehe 'restore'. Der
         // Rahmen zeigt den Fokus, damit man das leere Feld am Zug erkennt.
         _mitStrgEingabe(
           sendReq,
-          Container(
-          decoration: _deko(
-              color: p.surf2,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(
-                  color: _imFenster && _addFokus.hasFocus ? p.accent : p.line)),
-          padding: const EdgeInsets.all(11),
-          child: Semantics(
+          _idKasten(Semantics(
             // "BitDM-ID" STATT DER BEISPIEL-ID: die wurde Zeichen fuer Zeichen
             // vorgelesen und klang, als stuende schon etwas im Feld.
             container: true,
@@ -420,7 +456,7 @@ extension _KontaktNeu on _HomeState {
             textInputAction: _amRechner ? eingabeAktion(TextInputAction.done) : null,
             onEditingComplete: _amRechner ? () {} : null,
             onSubmitted: _amRechner ? (_) => unawaited(sendReq()) : null,
-            style: _alsKennung(doto(size: 15, weight: _apple == null ? FontWeight.w600 : FontWeight.w400, color: p.ink, spacing: 1.4, height: 1.7)),
+            style: _idFeldStil(p.ink),
             cursorColor: p.accent,
             decoration: InputDecoration.collapsed(
                 hintText: null,
@@ -429,13 +465,12 @@ extension _KontaktNeu on _HomeState {
                     child: Padding(
                         // Sonst steht die Schreibmarke auf dem ersten Buchstaben.
                         padding: EdgeInsets.only(left: _apple == null ? 0 : 2),
-                        child: Text(beispielAdresse, maxLines: 3, overflow: TextOverflow.ellipsis, style: _alsKennung(doto(size: 15, weight: _apple == null ? FontWeight.w600 : FontWeight.w400, color: p.dim, spacing: 1.4, height: 1.7)))))),
-          )),
-        ),
+                        child: Text(beispielAdresse, maxLines: 3, overflow: TextOverflow.ellipsis, style: _idFeldStil(p.dim))))),
+          ))),
         ),
         const SizedBox(height: 8),
         // Umbrechen darf sie nur auf dem Glas: ein `smallBtn` fuellte sonst je eine Zeile.
-        if (_apple == null) Row(spacing: 8, children: knoepfe) else Wrap(spacing: 8, runSpacing: 8, children: knoepfe),
+        if (!_eigeneForm && _retro == null) Row(spacing: 8, children: knoepfe) else Wrap(spacing: 8, runSpacing: 8, children: knoepfe),
         // Kam die ID aus einem Einladungslink: sagen, dass noch nichts
         // passiert ist (home/einladungslink.dart).
         if (_einladungsId != null) _einladungsHinweis(),
@@ -445,32 +480,16 @@ extension _KontaktNeu on _HomeState {
           _knopfBreite(outlineBtn(t('sendReq'), sendReq, padding: const EdgeInsets.all(13))),
         ],
         if (reqErgebnis case final erg?) _anfrageKarte(erg),
-        if (st.adressFehler) ...[
-          const SizedBox(height: 12),
-          Semantics(
-            liveRegion: true,
-            child: Text(
-                t(switch (st.letzterFehler) {
-                  'eigeneId' => 'n_einstieg.eigeneId',
-                  'anfrageGingNicht' => 'n_einstieg.anfrageGingNicht',
-                  _ => 'badAddress',
-                }),
-                key: const ValueKey('adress-fehler'),
-                style: mono(size: 11.5, color: p.accLight, height: 1.5)),
-          ),
-        ],
+        ..._adressFehler(),
         // WER KEINE ID HAT, WEIL DER ANDERE BITDM NOCH NICHT HAT, stand hier
         // vor einem Feld, das er nicht fuellen kann.
-        const SizedBox(height: 4),
-        _textVerweis(t('n_einladen.nochNicht'), freundEinladen,
-            key: const ValueKey('add-einladen')),
-        // Wie auf 'secure': im Fenster schob der Spacer die 11-pt-Fussnote an
-        // den unteren Fensterrand, mit mehreren hundert Pixeln Leere darueber.
-        // Und weil Spacer und Scrollview nicht zusammengehen, war der
-        // Bildschirm gleichzeitig nicht scrollbar — mit eingeblendetem
-        // Ergebnis-Kasten lief er in einem niedrigen Fenster ueber.
-        if (_imFenster) const SizedBox(height: 22) else const Spacer(),
-        Text(t('addFoot'), style: mono(size: 11, color: p.dim, height: 1.5)),
+        if (_m3 != null)
+          _m3NochNicht()
+        else ...[
+          const SizedBox(height: 4),
+          _textVerweis(t('n_einladen.nochNicht'), freundEinladen,
+              key: const ValueKey('add-einladen')),
+        ],
       ]),
     );
 

@@ -227,6 +227,10 @@ extension _Fotos on _HomeState {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (_m3 != null)
+                      _m3FotoGitter(auswahl,
+                          auswahl.length > 1 ? (f) => neu(() => auswahl.remove(f)) : null)
+                    else
                     Wrap(spacing: 8, runSpacing: 8, children: [
                       for (final f in auswahl)
                         _fotoKachel(f,

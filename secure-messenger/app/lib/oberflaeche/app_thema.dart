@@ -51,7 +51,7 @@ ThemeData bitThema(Pal p,
     // ohne eigene Schrift wieder, auch im Nachrichtentext der Blasen. Der ist
     // normalerweise in der Schrift des Systems gesetzt, weil sie sich in
     // Saetzen besser liest — nur die Terminal-Themen setzen ihn mono.
-    fontFamily: text,
+    fontFamily: text ?? geraeteSchrift,
     // ✓ ◷ ★ & Co. aus der App statt aus dem Netz, siehe [symbolSchriften].
     fontFamilyFallback: symbolSchriften,
     scaffoldBackgroundColor: p.bg,

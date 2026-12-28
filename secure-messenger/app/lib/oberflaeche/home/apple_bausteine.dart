@@ -260,6 +260,8 @@ extension _AppleBausteine on _HomeState {
   /// sich das hier, statt fuenfhundert Zeilen Einstellungen ein zweites Mal zu
   /// schreiben. Was keine Zeile ist, steckt in [_ausserhalb].
   List<Widget> _gruppiert(List<Widget> kinder) {
+    if (_m3 != null) return _m3Gruppiert(kinder);
+    if (_retro != null) return _retroGruppiert(kinder);
     if (_apple == null) return kinder;
     final f = _apple!;
     final aus = <Widget>[];
@@ -301,7 +303,7 @@ extension _AppleBausteine on _HomeState {
 
   /// Etwas in der Liste der Einstellungen, das keine Zeile ist: Ueberschriften und
   /// Fussnoten. In anderen Themen unveraendert.
-  Widget _ausserhalb(Widget kind) => _apple == null ? kind : _Ausserhalb(child: kind);
+  Widget _ausserhalb(Widget kind) => _eigeneForm || _retro != null ? _Ausserhalb(child: kind) : kind;
 
   /// Eine Art zu entsperren, wie eine Zeile in den Systemeinstellungen: ihr Zeichen auf
   /// einer farbigen Kachel, und rechts, was ein Klick tut.
@@ -380,37 +382,12 @@ extension _AppleBausteine on _HomeState {
     );
   }
 
-  /// NSSwitch: 54 mal 24, der Knopf 33 mal 20. UISwitch unter iOS 26: 63 mal 28 und 39 mal 24.
-  Widget _appleSchalter(bool an) {
-    final f = _apple!;
-    return AnimatedContainer(
-      duration: Bewegung.aus(context) ? Duration.zero : const Duration(milliseconds: 200),
-      curve: Curves.easeOut,
-      width: mass(54, 63),
-      height: mass(24, 28),
-      padding: const EdgeInsets.all(2),
-      alignment: an ? Alignment.centerRight : Alignment.centerLeft,
-      decoration: ShapeDecoration(
-          // AUF DEM IPHONE GRUEN, wie jeder Schalter dort.
-          color: an ? (appleHand ? f.gruen : f.akzent) : f.fuell,
-          shape: StadiumBorder(
-              side: f.stand.mehrKontrast || f.hoch ? BorderSide(color: f.text2) : BorderSide.none)),
-      child: Container(
-        width: mass(33, 39),
-        height: mass(20, 24),
-        decoration: const ShapeDecoration(
-          color: Colors.white,
-          shape: StadiumBorder(),
-          shadows: [BoxShadow(color: Color(0x26000000), blurRadius: 4, offset: Offset(0, 1))],
-        ),
-      ),
-    );
-  }
-
   /// NSSegmentedControl in Kapselform: grauer Grund, die Wahl eine Stufe kraeftiger.
   ///
   /// [nachText]: jedes so breit wie sein Wort und der Rest gleich verteilt, statt alle
   /// gleich breit. Dann passen auch vier verschieden lange, ohne dass eins kleiner wird.
+  ///
+  /// Die Wahl laesst sich greifen und ziehen (apple_gleiten.dart).
   Widget _appleSegmente(List<String> keys, List<String> labels, String cur, ValueChanged<String> onPick,
       {List<Widget?>? zeichen,
       List<Key>? schluessel,
@@ -437,31 +414,17 @@ extension _AppleBausteine on _HomeState {
       final luft = nachText ? math.max(0.0, c.maxWidth - summe) / keys.length : 0.0;
       final teil = nachText ? math.min(1.0, c.maxWidth / summe) : c.maxWidth / summe;
       final w = [for (final b in breit) b * teil + luft];
-      return Stack(children: [
-        // Die Wahl gleitet, wie im System.
-        if (wahl >= 0)
-          AnimatedPositioned(
-            duration: Bewegung.aus(context) ? Duration.zero : const Duration(milliseconds: 220),
-            curve: Curves.easeOutCubic,
-            left: w.take(wahl).fold(0.0, (a, b) => a! + b),
-            width: w[wahl],
-            top: 0,
-            bottom: 0,
-            child: Padding(
-              padding: const EdgeInsets.all(2),
-              child: DecoratedBox(
-                decoration: ShapeDecoration(
-                  color: f.dunkel ? const Color(0xFF636366) : Colors.white,
-                  shape: StadiumBorder(
-                      side: f.stand.mehrKontrast || f.hoch ? BorderSide(color: f.text2) : BorderSide.none),
-                  shadows: const [
-                    BoxShadow(color: Color(0x1F000000), blurRadius: 4, offset: Offset(0, 1)),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        Row(children: [
+      return GleitWahl(
+        links: [for (var i = 0; i < w.length; i++) w.take(i).fold(0.0, (a, b) => a + b)],
+        breiten: w,
+        wahl: wahl,
+        beiWahl: (i) => onPick(keys[i]),
+        fuellung: f.dunkel ? const Color(0xFF636366) : Colors.white,
+        saum: f.stand.mehrKontrast || f.hoch ? BorderSide(color: f.text2) : null,
+        schatten: true,
+        rand: 2,
+        waechst: mass(3, 5),
+        bau: (hervor) => Row(children: [
           for (final (i, k) in keys.indexed)
             SizedBox(
               width: w[i],
@@ -469,9 +432,13 @@ extension _AppleBausteine on _HomeState {
                 container: true,
                 button: true,
                 selected: i == wahl,
+                value: _gewaehltAmMac(i == wahl),
                 child: AppleDruck(
                   key: schluessel?[i],
-                  onTap: () => onPick(k),
+                  onTap: () {
+                    if (i != wahl) AppleHaptik.auswahl();
+                    onPick(k);
+                  },
                   bau: (ueber, druck, fokus) => AppleRing(
                     an: fokus,
                     farbe: f.akzent,
@@ -482,7 +449,7 @@ extension _AppleBausteine on _HomeState {
                       child: zeichen?[i] ??
                           FittedBox(
                             fit: BoxFit.scaleDown,
-                            child: Text(labels[i], maxLines: 1, style: stil(i == wahl)),
+                            child: Text(labels[i], maxLines: 1, style: stil(i == hervor)),
                           ),
                     ),
                   ),
@@ -490,7 +457,7 @@ extension _AppleBausteine on _HomeState {
               ),
             ),
         ]),
-      ]);
+      );
     });
     return Container(
         height: hoehe,

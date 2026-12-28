@@ -16,12 +16,29 @@ extension _Gruppen on _HomeState {
             : g.aktiv
                 ? t('groupNew')
                 : t(g.verlassen ? 'groupLeft' : 'n_gruppen.duEntfernt'));
-    if (_apple != null) {
+    if (_eigeneForm) {
       final zahl = screen == 'chat' && chat == g.id ? 0 : st.ungelesenIn(g.id);
       return _appleChatZeile(
         id: g.id,
         ansage: _zeilenAnsage(g.name, zahl, unterzeile, zeit, marken),
         bild: _appleGruppenbild(g, mass(40, 56)),
+        titel: g.name,
+        vorschau: unterzeile,
+        zeit: zeit,
+        zahl: zahl,
+        angeheftet: g.angeheftet,
+        stumm: g.stumm,
+        blass: !g.aktiv,
+        onTap: () => oeffneChat(g.id),
+        menue: (wo) => unterhaltungMenue(g.id, stelle: wo),
+      );
+    }
+    if (_retro != null) {
+      final zahl = screen == 'chat' && chat == g.id ? 0 : st.ungelesenIn(g.id);
+      return _retroChatZeile(
+        id: g.id,
+        ansage: _zeilenAnsage(g.name, zahl, unterzeile, zeit, marken),
+        bild: gruppenZeichen(g, 40),
         titel: g.name,
         vorschau: unterzeile,
         zeit: zeit,
@@ -40,6 +57,7 @@ extension _Gruppen on _HomeState {
       container: true,
       button: true,
       selected: _offenDaneben(g.id) ? true : null,
+      value: _gewaehltAmMac(_offenDaneben(g.id)),
       label: _zeilenAnsage(
           g.name,
           screen == 'chat' && chat == g.id ? 0 : st.ungelesenIn(g.id),
@@ -139,6 +157,7 @@ extension _Gruppen on _HomeState {
         const SizedBox(height: 8),
       ];
     }
+    if (_m3 != null) return _m3KontaktWahl(kandidaten, gewaehlt, lege);
     return [
       for (final k in kandidaten)
         CheckboxListTile(
@@ -179,6 +198,7 @@ extension _Gruppen on _HomeState {
     }
 
     await _zeigeEingabe(
+      voll: true,
       titel: t('groupCreate'),
       gefuellt: () => name.text.trim().isNotEmpty || gewaehlt.isNotEmpty,
       felder: () => [name],
@@ -238,6 +258,10 @@ extension _Gruppen on _HomeState {
         final wartende = st.wartendeIn(gid);
         if (_apple != null) {
           return _appleGruppenInfo(ctx, g,
+              admin: admin, ausgetreten: ausgetreten, voll: voll, wartende: wartende);
+        }
+        if (_m3 != null) {
+          return _m3GruppenInfo(ctx, g,
               admin: admin, ausgetreten: ausgetreten, voll: voll, wartende: wartende);
         }
         return SafeArea(
@@ -370,6 +394,8 @@ extension _Gruppen on _HomeState {
                     Navigator.pop(ctx);
                     await _loescheGruppeNachRueckfrage(gid);
                   }, accent: false, padding: const EdgeInsets.all(10)),
+                const SizedBox(height: 6),
+                _mehrDazuImFenster(ctx, 'gruppe'),
               ]),
             ),
           ),
@@ -542,6 +568,7 @@ extension _Gruppen on _HomeState {
     var versucht = false;
     bool zuViele() => gewaehlt.length > hoechstens;
     await _zeigeEingabe(
+      voll: true,
       titel: t('groupAdd'),
       gefuellt: () => gewaehlt.isNotEmpty,
       bereit: () => gewaehlt.isNotEmpty,
@@ -661,7 +688,7 @@ extension _Gruppen on _HomeState {
                 key: ValueKey('zustellung-$mitglied'),
                 padding: const EdgeInsets.symmetric(vertical: 5),
                 child: Row(children: [
-                  Identicon(mitglied, 22, avp, 5),
+                  _personBild(mitglied, 22, 5),
                   const SizedBox(width: 10),
                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(kontaktTitel(mitglied), maxLines: 1, overflow: TextOverflow.ellipsis,

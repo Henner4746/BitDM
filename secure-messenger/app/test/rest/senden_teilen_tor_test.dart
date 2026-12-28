@@ -155,8 +155,12 @@ void main() {
       await starte(t);
       await imMenue(t, 'attach');
       await t.tap(find.byKey(const ValueKey('datei-senden')));
-      await warte(t, 12);
+      for (var i = 0; i < 20 && k.gesendet.isEmpty; i++) {
+        await warte(t);
+      }
       expect(k.gesendet.single.name, 'Vertrag.txt');
+      // Bis der Versand durch ist: sonst laeuft sein Fortschritt am Testende noch.
+      await warte(t, 8);
     });
 
     testWidgets('ein Einmal-Foto: das Bild und was "einmal" heisst', (t) async {

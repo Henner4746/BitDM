@@ -57,8 +57,6 @@ extension _SperreFrage on _HomeState {
                     wahl(300, 'sperre5', empfohlen: true),
                     wahl(-1, 'sperreNie'),
                     wahl(0, 'sperreSofort'),
-                    Text(t('n_meldungen.sperreSpaeter'),
-                        style: mono(size: 11, color: p.dim, height: 1.5)),
                   ]),
             ),
           ),

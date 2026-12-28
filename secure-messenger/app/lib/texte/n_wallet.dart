@@ -13,7 +13,8 @@ const Map<String, Map<String, String>> texteNWallet = {
         'You already paid this request on {t}: {b}. If you pay again, the money goes out a second time. You cannot get it back.',
     'n_wallet.nochmalUnklarTitel': 'Maybe already paid',
     'n_wallet.nochmalUnklar':
-        'On {t} you sent {b} for this request, but the server did not confirm it. It may still have arrived.\n\nSending the same payment again is safe: it only counts once. A new payment may cost you the money twice.',
+        'On {t} you sent {b} for this, without confirmation. Sending the same payment '
+            'again is safe. A new one may cost you twice.',
     'n_wallet.nochmalNein': 'Do not pay again',
     'n_wallet.nochmalJa': 'Pay again anyway',
     'n_wallet.selbeNochmal': 'Send the same one again',
@@ -23,10 +24,12 @@ const Map<String, Map<String, String>> texteNWallet = {
     'n_wallet.sendetText': 'Waiting for the server to answer.',
     'n_wallet.gesendet': 'Sent',
     'n_wallet.gesendetText':
-        'The server accepted the payment. It counts once the network has confirmed it. That often takes 10 minutes or longer.',
+        'Accepted. It counts once the network confirms it, often after 10 minutes or '
+            'more.',
     'n_wallet.unklar': 'Unclear whether it was sent',
     'n_wallet.unklarText':
-        'The server did not answer clearly. The payment may still have gone out, so do not pay again.\n\nBitDM checks every time you open the wallet. You can also send the same payment again: it only counts once.',
+        'The payment may have gone out, so do not pay again. Sending the same one '
+            'again is safe.',
     'n_wallet.nichtsGesendet': 'Nothing was sent.',
     'n_wallet.abgelehnt': 'The server did not accept the payment. Nothing was sent.',
     'n_wallet.selbeAbgelehnt': 'The server does not accept it right now.',
@@ -46,11 +49,13 @@ const Map<String, Map<String, String>> texteNWallet = {
     'n_wallet.ansehen': 'Look at it',
     'n_wallet.vergessen': 'Remove entry',
     'n_wallet.vergessenFrage':
-        'Remove this entry? BitDM then no longer checks and no longer warns you before you pay again. The payment itself is not cancelled.',
+        'Remove this entry? BitDM then no longer warns you if you pay again. This does '
+            'not stop the payment itself.',
 
     // Der Server.
     'n_wallet.zuViele':
-        'The server is not taking any more questions right now. Wait a few minutes, then try again. You can also set another server on the wallet page.',
+        'The server is not accepting anything right now. Wait a few minutes or choose '
+            'another server.',
     'n_wallet.unerreichbar': 'No connection to {s}. Check your internet connection.',
     'n_wallet.keineAntwort': 'The server does not answer. Try again later.',
     'n_wallet.stoerung': 'The server has a problem right now (error {c}). Try again later.',
@@ -63,7 +68,7 @@ const Map<String, Map<String, String>> texteNWallet = {
     'n_wallet.serverNehmen': 'Use this server',
     'n_wallet.versuchen': 'Try again',
     'n_wallet.nichtGespeichert':
-        'The wallet could not be saved, so there is none now. Check that your device still has free space, then try again.',
+        'The wallet could not be saved, so there is none yet. Check the free space.',
     'n_wallet.serverNichtGespeichert':
         'That could not be saved. Check that your device still has free space, then try again.',
 
@@ -87,7 +92,8 @@ const Map<String, Map<String, String>> texteNWallet = {
         'Du hast diese Anfrage schon am {t} bezahlt: {b}. Zahlst du noch einmal, geht das Geld ein zweites Mal hinaus. Zurückholen kannst du es nicht.',
     'n_wallet.nochmalUnklarTitel': 'Vielleicht schon bezahlt',
     'n_wallet.nochmalUnklar':
-        'Am {t} hast du für diese Anfrage {b} gesendet, aber der Server hat es nicht bestätigt. Vielleicht kam es trotzdem an.\n\nDieselbe Zahlung noch einmal zu senden ist sicher: Sie gilt nur einmal. Eine neue Zahlung kostet dich das Geld womöglich doppelt.',
+        'Am {t} hast du dafür {b} gesendet, ohne Bestätigung. Dieselbe Zahlung noch '
+            'einmal zu senden ist sicher. Eine neue kostet vielleicht doppelt.',
     'n_wallet.nochmalNein': 'Nicht noch einmal',
     'n_wallet.nochmalJa': 'Trotzdem noch einmal bezahlen',
     'n_wallet.selbeNochmal': 'Dieselbe noch einmal senden',
@@ -96,10 +102,12 @@ const Map<String, Map<String, String>> texteNWallet = {
     'n_wallet.sendetText': 'BitDM wartet auf die Antwort des Servers.',
     'n_wallet.gesendet': 'Gesendet',
     'n_wallet.gesendetText':
-        'Der Server hat die Zahlung angenommen. Sie gilt, sobald das Netz sie bestätigt hat. Das dauert oft 10 Minuten oder länger.',
+        'Angenommen. Sie gilt, sobald das Netz sie bestätigt, oft nach 10 Minuten oder '
+            'mehr.',
     'n_wallet.unklar': 'Unklar, ob gesendet',
     'n_wallet.unklarText':
-        'Der Server hat nicht eindeutig geantwortet. Vielleicht ist die Zahlung trotzdem hinausgegangen, also bezahl nicht neu.\n\nBitDM sieht bei jedem Öffnen der Wallet nach. Du kannst auch dieselbe Zahlung noch einmal senden: Sie gilt nur einmal.',
+        'Vielleicht ist die Zahlung hinausgegangen, also bezahl nicht neu. Dieselbe '
+            'noch einmal zu senden ist sicher.',
     'n_wallet.nichtsGesendet': 'Es wurde nichts gesendet.',
     'n_wallet.abgelehnt':
         'Der Server hat die Zahlung nicht angenommen. Es wurde nichts gesendet.',
@@ -119,10 +127,12 @@ const Map<String, Map<String, String>> texteNWallet = {
     'n_wallet.ansehen': 'Ansehen',
     'n_wallet.vergessen': 'Eintrag entfernen',
     'n_wallet.vergessenFrage':
-        'Diesen Eintrag entfernen? BitDM sieht dann nicht mehr nach und warnt dich nicht mehr, wenn du noch einmal bezahlst. Die Zahlung selbst wird dadurch nicht gestoppt.',
+        'Diesen Eintrag entfernen? BitDM warnt dich dann nicht mehr, wenn du noch '
+            'einmal bezahlst. Die Zahlung selbst stoppt das nicht.',
 
     'n_wallet.zuViele':
-        'Der Server nimmt gerade keine weiteren Fragen an. Warte ein paar Minuten und versuch es dann noch einmal. Auf der Wallet-Seite kannst du auch einen anderen Server einstellen.',
+        'Der Server nimmt gerade nichts an. Warte ein paar Minuten oder wähl einen '
+            'anderen Server.',
     'n_wallet.unerreichbar': 'Keine Verbindung zu {s}. Prüfe deine Internetverbindung.',
     'n_wallet.keineAntwort': 'Der Server antwortet nicht. Versuch es später noch einmal.',
     'n_wallet.stoerung':
@@ -136,7 +146,8 @@ const Map<String, Map<String, String>> texteNWallet = {
     'n_wallet.serverNehmen': 'Diesen Server nehmen',
     'n_wallet.versuchen': 'Noch einmal versuchen',
     'n_wallet.nichtGespeichert':
-        'Die Wallet ließ sich nicht speichern, es gibt also noch keine. Prüf, ob auf dem Gerät noch Platz ist, und versuch es noch einmal.',
+        'Die Wallet ließ sich nicht speichern, es gibt also noch keine. Prüf den '
+            'freien Platz.',
     'n_wallet.serverNichtGespeichert':
         'Das ließ sich nicht speichern. Prüf, ob auf dem Gerät noch Platz ist, und versuch es noch einmal.',
 

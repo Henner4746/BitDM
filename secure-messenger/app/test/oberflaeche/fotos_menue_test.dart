@@ -18,6 +18,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/woerter_probe_hilfe.dart';
+import '../support/zeichen_finder.dart';
 
 class FunkAttrappe implements Nahfunk {
   @override
@@ -101,16 +102,10 @@ void main() {
     await tester.runAsync(() async => st.boot());
     await tester.pumpWidget(BitApp(state: st));
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('CREATE IDENTITY'));
+    await tester.tap(find.text('GET STARTED'));
     await tester.pump(const Duration(milliseconds: 600));
     await warte(tester, 600);
-    await woerterNotiert(tester);
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('SKIP FOR NOW'));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.byKey(const ValueKey('ohne-schutz-weiter')));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('CHATS').last);
+    await bisInDieChats(tester);
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(
         find.byWidgetPredicate(
@@ -119,20 +114,19 @@ void main() {
     await warte(tester, 600);
     final cid = st.offeneUnterhaltung ??
         st.aktiveKontakte.firstWhere((k) => k.id.isNotEmpty).id;
-    await tester.tap(find.text('+').last);
+    await tester.tap(zeichen('+').last);
     await warte(tester);
     return cid;
   }
 
-  InkWell eintrag(WidgetTester tester, String text) => tester.widget<InkWell>(
-      find.ancestor(of: textEgalWie(text), matching: find.byType(InkWell)).first);
+  VoidCallback? eintrag(WidgetTester tester, String text) => menueTun(tester, textEgalWie(text));
 
   group('Im Plus-Menue', () {
     testWidgets('ANDROID: KAMERA, FOTOS, UND DIE GRENZE STEHT DA', (tester) async {
       st = AppState(FakeMessengerCore())..funk = FunkAttrappe();
       await insPlusMenue(tester);
-      expect(eintrag(tester, 'Take a photo').onTap, isNotNull);
-      expect(eintrag(tester, 'Choose photos').onTap, isNotNull);
+      expect(eintrag(tester, 'Take a photo'), isNotNull);
+      expect(eintrag(tester, 'Choose photos'), isNotNull);
       expect(find.byKey(const ValueKey('anhang-grenze')), findsOneWidget);
       expect(textEgalWie('Up to 5 GB per file'), findsOneWidget,
           reason: 'die Grenze stand erst in der Fehlermeldung danach');
@@ -146,7 +140,7 @@ void main() {
           await insPlusMenue(tester);
           expect(textEgalWie('Take a photo'), findsNothing,
               reason: 'am PC gibt es keine Kamera — dann auch keinen Knopf');
-          expect(eintrag(tester, 'Choose photos').onTap, isNotNull);
+          expect(eintrag(tester, 'Choose photos'), isNotNull);
           expect(textEgalWie('Up to 5 GB per file'), findsOneWidget);
         } finally {
           debugDefaultTargetPlatformOverride = null;
@@ -162,7 +156,7 @@ void main() {
       // kameraFotoMoeglich() schaut auf kIsWeb, und das ist im Test false —
       // der Browser selbst steht in fotos_senden_test.dart. Hier zaehlt, dass
       // "Fotos auswaehlen" denselben Grund wie "Datei anhaengen" hat.
-      expect(eintrag(tester, 'Choose photos').onTap, isNull);
+      expect(eintrag(tester, 'Choose photos'), isNull);
       expect(find.byKey(const ValueKey('anhang-grenze')), findsNothing,
           reason: 'wo nichts geht, gehoert auch keine Grenze hin');
       expect(textEgalWie('That does not work in the browser'), findsOneWidget);
@@ -206,7 +200,7 @@ void main() {
       expect(
           tester.widget<Text>(find.byKey(const ValueKey('foto-grenze'))).data,
           contains('Up to 5 GB per file'));
-      expect(textEgalWie('Could not be opened and are left out: 1'), findsOneWidget);
+      expect(textEgalWie('Could not be opened: 1'), findsOneWidget);
       expect(find.byKey(const ValueKey('foto-unterschrift')), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('foto-abbrechen')));

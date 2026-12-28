@@ -31,6 +31,8 @@ SEITEN_WORTE = {
 }
 # Seiten mit eigenem, altem Text: Titel, ein Satz, Woerter
 WEITERE = [
+    ('screenshots.html', ('So sieht BitDM aus', 'What BitDM looks like'), ('Bilder aus der App, vom Einrichten bis zu jedem Thema.', 'Screenshots of the app, from setup to every theme.'),
+     'bilder bildschirmfoto bildschirmfotos screenshot screenshots ansehen aussehen design thema themen farben dunkel hell dunkelmodus oberfläche tablet vorschau', 'screenshots screenshot pictures images look looks design theme themes colours colors dark light mode interface tablet preview'),
     ('vs.html', ('Vergleich mit anderen Messengern', 'Compared with other messengers'), ('WhatsApp, Signal, Threema, Session und SimpleX.', 'WhatsApp, Signal, Threema, Session and SimpleX.'),
      'whatsapp signal threema telegram session simplex messenger besser alternative unterschied vergleichen warum nicht', 'whatsapp signal threema telegram session simplex messenger better alternative difference compare why not'),
     ('docs.html', ('Den Server selbst betreiben', 'Run your own server'), ('Mit einem Befehl auf der eigenen Maschine.', 'One command on your own machine.'),

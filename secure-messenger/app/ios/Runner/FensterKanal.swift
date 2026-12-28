@@ -3,6 +3,7 @@
 //
 //   setzeVorschauSperre  ob BitDM schon beim Ueberlagern verdeckt wird
 //                        (SceneDelegate.swift, "Vorhang")
+//   setzeSprache         die Sprache, in der iOS seine eigenen Menues zeigt
 //   teile                einen Text ueber das Teilen-Menue weitergeben
 //
 // 'setzeScreenshotSperre' FEHLT ABSICHTLICH: iOS gibt keiner App ein Mittel
@@ -25,6 +26,20 @@ final class FensterKanal {
       switch aufruf.method {
       case "setzeVorschauSperre":
         self?.vorschauVerbergen = felder?["an"] as? Bool ?? true
+        antwort(true)
+      case "setzeSprache":
+        if felder?["code"] as? String == "" {
+          UserDefaults.standard.removeObject(forKey: "AppleLanguages")
+          return antwort(true)
+        }
+        guard let code = felder?["code"] as? String, ["de", "en"].contains(code) else {
+          return antwort(false)
+        }
+        // Dieselbe Stelle, die "Bevorzugte Sprache" in den iOS-Einstellungen setzt. Steht die
+        // Sprache dort mit ihrem Land ("de-AT"), bleibt es dabei. Wirkt ab dem naechsten Start.
+        let bisher = Locale.preferredLanguages
+        let gewollt = bisher.first { $0 == code || $0.hasPrefix(code + "-") } ?? code
+        UserDefaults.standard.set([gewollt] + bisher.filter { $0 != gewollt }, forKey: "AppleLanguages")
         antwort(true)
       case "teile":
         guard let text = felder?["text"] as? String else { return antwort(false) }

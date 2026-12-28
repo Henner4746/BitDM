@@ -24,8 +24,7 @@ const Map<String, Map<String, String>> texteNGruppen = {
     'n_gruppen.angefragtNurNah': 'Contact request still open. With “Nearby only” on, none goes out.',
     'n_gruppen.fragtAn': 'Wants to be your contact. The request is in your chat list.',
     'n_gruppen.blockiert': 'Blocked. You do not see their new messages.',
-    'n_gruppen.nameHinweis':
-        'Only on this device. It is never sent, not even to your other devices, and it is not part of a backup.',
+    'n_gruppen.nameHinweis': 'Only on this device, not in the backup either.',
     'n_gruppen.ganzeId': 'Full ID',
     'n_gruppen.idKopieren': 'Copy ID',
     'n_gruppen.idKopiert': 'ID copied',
@@ -33,14 +32,16 @@ const Map<String, Map<String, String>> texteNGruppen = {
     'n_gruppen.zumChat': 'Open chat',
     'n_gruppen.anfrageGesendet': 'Request sent.',
     'n_gruppen.anfrageWartet': 'Saved. The request goes out as soon as there is a connection.',
-    'n_gruppen.anfrageNurNah': 'Saved, but not sent: with “Nearby only” on, no request goes out. It goes by itself once you switch that off.',
+    'n_gruppen.anfrageNurNah':
+        'Not sent yet: "Nearby only" is on. Switch it off and the request goes out.',
     'n_gruppen.jetztKontakt': 'Now in your contacts.',
     'n_gruppen.blockTitel': 'Block this person?',
 
     // Noch nicht bestaetigt
     'n_gruppen.wartet': 'Not confirmed yet',
     'n_gruppen.wartetErklaerung':
-        'Not confirmed yet means: the group has probably not arrived there, and neither have your messages. The device may be off, or you are not in their contacts. As soon as you are contacts of each other, the group follows by itself.',
+        'The group has probably not arrived there yet. Once you are contacts, it comes '
+            'by itself.',
     'n_gruppen.wartetChatEins':
         '1 person has not confirmed the group yet.',
     'n_gruppen.wartetChatViele':
@@ -61,9 +62,11 @@ const Map<String, Map<String, String>> texteNGruppen = {
 
     // Verlassen
     'n_gruppen.verlassenText':
-        'You will no longer receive its messages. The history stays on this device. You only get back in if {wer} adds you again.',
+        'You get nothing more from this group. The history stays here. Only {wer} can '
+            'add you again.',
     'n_gruppen.verlassenAdmin':
-        'You are the admin. {wer} will be the admin after you and will find out. You will no longer receive the group\'s messages. The history stays on this device. You only get back in if {wer} adds you again.',
+        '{wer} becomes admin after you. You get nothing more from this group. The '
+            'history stays here. Only {wer} can add you again.',
     'n_gruppen.verlassenAllein':
         'Nobody else is in this group. The history stays on this device. Nobody can add you again.',
 
@@ -102,8 +105,7 @@ const Map<String, Map<String, String>> texteNGruppen = {
     'n_gruppen.angefragtNurNah': 'Kontaktanfrage noch offen. Mit „Nur in der Nähe“ geht keine hinaus.',
     'n_gruppen.fragtAn': 'Möchte dein Kontakt werden. Die Anfrage steht in deiner Chatliste.',
     'n_gruppen.blockiert': 'Blockiert. Neue Nachrichten dieser Person siehst du nicht.',
-    'n_gruppen.nameHinweis':
-        'Nur auf diesem Gerät. Er wird nie gesendet, auch nicht an deine anderen Geräte, und steht nicht in der Sicherung.',
+    'n_gruppen.nameHinweis': 'Nur auf diesem Gerät, auch nicht in der Sicherung.',
     'n_gruppen.ganzeId': 'Ganze ID',
     'n_gruppen.idKopieren': 'ID kopieren',
     'n_gruppen.idKopiert': 'ID kopiert',
@@ -111,13 +113,16 @@ const Map<String, Map<String, String>> texteNGruppen = {
     'n_gruppen.zumChat': 'Chat öffnen',
     'n_gruppen.anfrageGesendet': 'Anfrage gesendet.',
     'n_gruppen.anfrageWartet': 'Gespeichert. Die Anfrage geht hinaus, sobald eine Verbindung da ist.',
-    'n_gruppen.anfrageNurNah': 'Gespeichert, aber nicht gesendet: Mit „Nur in der Nähe“ geht keine Anfrage hinaus. Sie geht von selbst, sobald du den Schalter ausschaltest.',
+    'n_gruppen.anfrageNurNah':
+        'Noch nicht gesendet: „Nur in der Nähe“ ist an. Schalte es aus, dann geht sie '
+            'hinaus.',
     'n_gruppen.jetztKontakt': 'Steht jetzt in deinen Kontakten.',
     'n_gruppen.blockTitel': 'Diese Person blockieren?',
 
     'n_gruppen.wartet': 'Noch nicht bestätigt',
     'n_gruppen.wartetErklaerung':
-        'Noch nicht bestätigt heißt: Dort sind die Gruppe und deine Nachrichten wahrscheinlich noch nicht angekommen. Vielleicht ist das Gerät aus, oder du stehst dort nicht in den Kontakten. Sobald ihr euch gegenseitig als Kontakt habt, kommt die Gruppe von selbst nach.',
+        'Dort ist die Gruppe wohl noch nicht angekommen. Seid ihr Kontakte, kommt sie '
+            'von selbst.',
     'n_gruppen.wartetChatEins':
         '1 Person hat die Gruppe noch nicht bestätigt.',
     'n_gruppen.wartetChatViele':
@@ -135,9 +140,11 @@ const Map<String, Map<String, String>> texteNGruppen = {
     'n_gruppen.verwerfenText': 'Der Name und deine Auswahl werden nicht gespeichert.',
 
     'n_gruppen.verlassenText':
-        'Du bekommst dann keine Nachrichten dieser Gruppe mehr. Der Verlauf bleibt auf diesem Gerät. Zurück kommst du nur, wenn {wer} dich wieder hinzufügt.',
+        'Du bekommst nichts mehr aus dieser Gruppe. Der Verlauf bleibt hier. Nur {wer} '
+            'kann dich wieder hinzufügen.',
     'n_gruppen.verlassenAdmin':
-        'Du bist Admin. Nach dir übernimmt {wer} und erfährt davon. Du bekommst dann keine Nachrichten dieser Gruppe mehr. Der Verlauf bleibt auf diesem Gerät. Zurück kommst du nur, wenn {wer} dich wieder hinzufügt.',
+        'Danach ist {wer} Admin. Du bekommst nichts mehr aus dieser Gruppe. Der '
+            'Verlauf bleibt hier. Nur {wer} kann dich wieder hinzufügen.',
     'n_gruppen.verlassenAllein':
         'Außer dir ist niemand in dieser Gruppe. Der Verlauf bleibt auf diesem Gerät. Wieder hinzufügen kann dich dann niemand.',
 

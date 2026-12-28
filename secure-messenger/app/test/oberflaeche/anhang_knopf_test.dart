@@ -30,6 +30,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../support/woerter_probe_hilfe.dart';
+import '../support/zeichen_finder.dart';
 
 class FunkAttrappe implements Nahfunk {
   @override
@@ -177,31 +178,21 @@ void main() {
       await tester.runAsync(() async => st.boot());
       await tester.pumpWidget(BitApp(state: st));
       await tester.pump(const Duration(milliseconds: 400));
-      await tester.tap(find.text('CREATE IDENTITY'));
+      await tester.tap(find.text('GET STARTED'));
       await tester.pump(const Duration(milliseconds: 600));
       await warte(tester, 600);
-      await woerterNotiert(tester);
-      await tester.pump(const Duration(milliseconds: 400));
-      await tester.tap(find.text('SKIP FOR NOW'));
-      await tester.pump(const Duration(milliseconds: 400));
-      // Seit 23.11.2026 fragt die App, bevor es ohne Schutz weitergeht (SEC-H1).
-      await tester.tap(find.byKey(const ValueKey('ohne-schutz-weiter')));
-      await tester.pump(const Duration(milliseconds: 400));
-      // Auf dem Schreibtisch steht "CHATS" zweimal: als Ueberschrift und in
-      // der Leiste. Der Eintrag in der Leiste ist der letzte.
-      await tester.tap(find.text('CHATS').last);
+      await bisInDieChats(tester);
       await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(
           find.byWidgetPredicate(
               (w) => w is Text && (w.data ?? '').contains('2L-X')).first,
           warnIfMissed: false);
       await warte(tester, 600);
-      await tester.tap(find.text('+').last);
+      await tester.tap(zeichen('+').last);
       await warte(tester);
     }
 
-    InkWell eintrag(WidgetTester tester, String text) => tester.widget<InkWell>(
-        find.ancestor(of: textEgalWie(text), matching: find.byType(InkWell)).first);
+    VoidCallback? eintrag(WidgetTester tester, String text) => menueTun(tester, textEgalWie(text));
 
     for (final pl in _mitKanal) {
       testWidgets('${pl.name}: DER DRUCK ERREICHT DIE DATEIAUSWAHL',
@@ -213,8 +204,8 @@ void main() {
 
           expect(find.byKey(const ValueKey('anhang-grund')), findsNothing,
               reason: 'hier geht es — dann gehoert auch kein Grund darunter');
-          expect(eintrag(tester, 'Attach file').onTap, isNotNull);
-          expect(eintrag(tester, 'Photo, view once').onTap, isNotNull);
+          expect(eintrag(tester, 'Attach file'), isNotNull);
+          expect(eintrag(tester, 'Photo, view once'), isNotNull);
 
           await tester.tap(textEgalWie('Attach file'));
           await warte(tester);
@@ -233,8 +224,8 @@ void main() {
         ..funk = FunkAttrappe();
       await insPlusMenue(tester);
 
-      expect(eintrag(tester, 'Attach file').onTap, isNull);
-      expect(eintrag(tester, 'Photo, view once').onTap, isNull);
+      expect(eintrag(tester, 'Attach file'), isNull);
+      expect(eintrag(tester, 'Photo, view once'), isNull);
       expect(find.byKey(const ValueKey('anhang-grund')), findsOneWidget);
       expect(textEgalWie('That does not work in the browser'), findsOneWidget);
 
@@ -244,7 +235,7 @@ void main() {
       // Das Blatt bleibt offen: der Grund ist weiter zu lesen.
       expect(textEgalWie('That does not work in the browser'), findsOneWidget);
       // Was dort geht, bleibt bedienbar.
-      expect(eintrag(tester, 'New poll').onTap, isNotNull);
+      expect(eintrag(tester, 'New poll'), isNotNull);
     });
 
     testWidgets('OHNE KANAL (fuchsia): GRAU MIT EIGENEM GRUND', (tester) async {
@@ -253,7 +244,7 @@ void main() {
         st = AppState(FakeMessengerCore())..funk = FunkAttrappe();
         await insPlusMenue(tester);
 
-        expect(eintrag(tester, 'Attach file').onTap, isNull);
+        expect(eintrag(tester, 'Attach file'), isNull);
         expect(textEgalWie('no file picker on this system'), findsOneWidget);
         expect(textEgalWie('in the browser'), findsNothing,
             reason: 'fuchsia ist kein Browser — der Grund muss stimmen');

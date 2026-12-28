@@ -84,13 +84,20 @@ extension _Melden on _HomeState {
               child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
+                  children: _meldeZeilen([
                     h2(t('melden.titel'), size: 20),
                     const SizedBox(height: 14),
                     label6(t('melden.id')),
-                    markierbar(adresseFormatiert(id),
-                        key: const ValueKey('melden-id'),
-                        style: _alsKennung(mono(size: 11, color: p.ink, height: 1.45))),
+                    if (_m3 != null)
+                      _m3Zeile(
+                          markierbar(adresseFormatiert(id),
+                              key: const ValueKey('melden-id'),
+                              style: _alsKennung(M3Schrift.textMittel(p.ink))),
+                          null)
+                    else
+                      markierbar(adresseFormatiert(id),
+                          key: const ValueKey('melden-id'),
+                          style: _alsKennung(mono(size: 11, color: p.ink, height: 1.45))),
                     const SizedBox(height: 16),
                     KeyedSubtree(key: gruende, child: label6(t('melden.grundFrage'))),
                     for (final g in MeldeGrund.values)
@@ -144,23 +151,28 @@ extension _Melden on _HomeState {
                     const SizedBox(height: 8),
                     Text(t('melden.mailHinweis'),
                         style: mono(size: 11, color: p.dim, height: 1.5)),
+                    _mehrDazuImFenster(ctx, 'melden'),
                     const SizedBox(height: 16),
                     KeyedSubtree(
                       key: const ValueKey('melden-senden'),
                       child: outlineBtn(t('melden.senden'), () => weiter('mail'),
-                          padding: const EdgeInsets.all(11)),
+                          padding: _meldeKnopf),
                     ),
                     const SizedBox(height: 6),
                     KeyedSubtree(
                       key: const ValueKey('melden-kopieren'),
                       child: outlineBtn(
                           t('melden.kopieren'), () => weiter('kopieren'),
-                          accent: false, padding: const EdgeInsets.all(11)),
+                          accent: false, padding: _meldeKnopf),
                     ),
                     const SizedBox(height: 6),
-                    outlineBtn(t('cancel'), () => Navigator.pop(ctx),
-                        accent: false, padding: const EdgeInsets.all(11)),
-                  ]),
+                    if (_m3 != null)
+                      M3Knopf(gross(t('cancel')), () => Navigator.pop(ctx),
+                          ansage: t('cancel'), art: M3Art.text, klein: false, breit: true)
+                    else
+                      outlineBtn(t('cancel'), () => Navigator.pop(ctx),
+                          accent: false, padding: _meldeKnopf),
+                  ])),
             ),
           ),
         );
@@ -209,8 +221,7 @@ extension _Melden on _HomeState {
     } else {
       ScaffoldMessenger.maybeOf(context)
         ?..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(
-            content: Text(satz), duration: const Duration(seconds: 6)));
+        ..showSnackBar(StilleMeldung(satz, dauer: const Duration(seconds: 6)));
     }
   }
 
@@ -226,10 +237,55 @@ extension _Melden on _HomeState {
         _ => t('melden.umfang').replaceFirst('{n}', '$n'),
       };
 
+  EdgeInsets get _meldeKnopf => EdgeInsets.all(_m3 != null ? 12 : 11);
+
+  /// In "Material" sind Gruende und Nachrichten je eine Gruppe, wie in den Einstellungen.
+  List<Widget> _meldeZeilen(List<Widget> kinder) {
+    if (_m3 == null) return kinder;
+    bool zeile(Widget w) => switch (w.key) {
+          ValueKey<String>(:final value) => value.startsWith('melden-grund-') ||
+              value.startsWith('melden-nachricht-') ||
+              value == 'melden-blockieren',
+          _ => false,
+        };
+    final aus = <Widget>[];
+    var gruppe = <Widget>[];
+    for (final w in [...kinder, null]) {
+      if (w != null && zeile(w)) {
+        gruppe.add(w);
+        continue;
+      }
+      if (gruppe.isNotEmpty) aus.add(M3Gruppe(zeilen: gruppe));
+      gruppe = [];
+      if (w != null) aus.add(w);
+    }
+    return aus;
+  }
+
   /// Eine Zeile der Gruende: Kreis wie bei einer Umfrage mit Einzelwahl.
-  Widget _meldeGrundZeile(MeldeGrund g, bool an, VoidCallback tun) => Semantics(
+  Widget _meldeGrundZeile(MeldeGrund g, bool an, VoidCallback tun) => _m3 != null
+      ? KeyedSubtree(
+          key: ValueKey('melden-grund-${g.name}'),
+          child: Semantics(
+            container: true,
+            button: true,
+            selected: an,
+            inMutuallyExclusiveGroup: true,
+            child: _m3Zeile(
+                Row(children: [
+                  wahlZeichen(an, false,
+                      ValueKey('melden-grund-${g.name}-${an ? 'an' : 'aus'}')),
+                  const SizedBox(width: 16),
+                  Expanded(child: Text(t(g.textSchluessel), style: _zeilenTitel)),
+                ]),
+                tun,
+                knopf: false),
+          ),
+        )
+      : Semantics(
         button: true,
         selected: an,
+        value: _gewaehltAmMac(an),
         inMutuallyExclusiveGroup: true,
         child: InkWell(
           key: ValueKey('melden-grund-${g.name}'),
@@ -249,7 +305,34 @@ extension _Melden on _HomeState {
       );
 
   /// Eine Nachricht zum Ankreuzen: wer, wann, und der Anfang des Textes.
-  Widget _meldeNachrichtZeile(Message m, bool an, VoidCallback tun) => Semantics(
+  Widget _meldeNachrichtZeile(Message m, bool an, VoidCallback tun) => _m3 != null
+      ? KeyedSubtree(
+          key: ValueKey('melden-nachricht-${m.id}'),
+          child: Semantics(
+            container: true,
+            button: true,
+            checked: an,
+            child: _m3Zeile(
+                Row(children: [
+                  wahlZeichen(an, true, ValueKey('melden-wahl-${m.id}-${an ? 'an' : 'aus'}')),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(
+                          '${m.isMine ? t('melden.du') : t('melden.text.gemeldet')} · ${zeitVon(m.timestamp)}',
+                          style: M3Schrift.textKlein(p.dim)),
+                      Text(_meldeInhalt(m),
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: M3Schrift.textMittel(p.ink)),
+                    ]),
+                  ),
+                ]),
+                tun,
+                knopf: false),
+          ),
+        )
+      : Semantics(
         button: true,
         checked: an,
         child: InkWell(

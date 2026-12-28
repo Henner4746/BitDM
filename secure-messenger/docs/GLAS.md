@@ -93,6 +93,43 @@ Programme liefen dort gleichzeitig.
 **Ein echtes Handy war nicht dabei.** Über Adreno und Mali, 120 Hz, Wärme und Akku sagt das nichts.
 Unter Linux lief es nur mit Grafik in Software; dort geht BitDM beim Rollen von selbst auf `flach`.
 
+## Greifen und ziehen
+
+Gilt auch für Mac und iPhone (`apple_gleiten.dart`): die Reiter, Felder nebeneinander und Schalter.
+
+* **Unter dem Finger wird die Wahl zur Linse:** etwas größer, durchsichtig, in Fahrtrichtung
+  gedehnt. Was darunter steht, ist in der Mitte ein Zehntel größer und am Rand gestaucht.
+* **Sie folgt ohne Verzug** und bleibt dort, wo man sie angefasst hat. Wer daneben beginnt, zu dem
+  kommt sie. Über jedem Feld ein Tick, gewählt wird beim Loslassen.
+* **Eine Feder statt einer Kurve** (`GleitLauf`): man kann jederzeit dazwischengreifen. Übernimmt
+  der Aufrufer die Wahl nicht in 0,6 Sekunden, federt sie zurück.
+* **Kein Filter, kein Shader:** das Kind wird je Bild bis zu neunmal gezeichnet, in Ringen
+  beschnitten. Auf der Stufe `einfach` zweimal, auf `flach` und bei hohem Kontrast einmal; dann
+  bleibt die Wahl eine Fläche. Was darin eine eigene Ebene hat, wird nicht gebrochen.
+* **„Weniger Bewegung“:** sie springt. Ziehen und Ticken bleiben. Tastatur und Vorlesehilfe wählen
+  wie bisher die Felder selbst.
+
+## Was man fühlt
+
+Alles in `apple_haptik.dart`, nur in diesem Thema. Grundlage sind Apples Richtlinien
+([Playing haptics](https://developer.apple.com/design/human-interface-guidelines/playing-haptics));
+welche Stelle zu welcher Art gehört, ist unsere Wahl.
+
+| Art | Wo | iPhone | Android |
+|---|---|---|---|
+| Auswahl | Reiter, Felder, Schalter, Zeitrad | `selectionChanged` | `CLOCK_TICK` |
+| Stoß | weit genug zum Antworten gewischt, Senden, Aufnahme beginnt und ist abgeschickt | `light` | `VIRTUAL_KEY` |
+| Gehalten | Nachricht, Zeile der Chatliste, Senden | `medium` | `LONG_PRESS` |
+| Erfolg, Fehler | Entsperren mit Passwort, Stick oder den zwölf Wörtern; falsches Passwort | `success`, `error` | `CONFIRM`, `REJECT` (ab 11) |
+| Warnung | der rote Knopf, der ein Löschen bestätigt | `warning` | `KEYBOARD_TAP` (ab 11) |
+
+* **Ein Ereignis, ein Tick**, und nur, was man selbst getan hat.
+* **Am Mac** tickt nur das Ziehen, über das Trackpad. Browser, Windows und Linux: nichts.
+* **Finger, Gesicht und Geräte-PIN** ohne eigenen Tick: dort antwortet das System.
+* **Das Panik-Wort fühlt sich an wie das richtige Passwort.** Mit ihm ist auch das gewählte Thema
+  gelöscht. Ob es gilt, wird deshalb vor dem Versuch gefragt; danach bliebe das Gerät stumm, und
+  das verriete es (`apple_haptik_test.dart`).
+
 ## Bedienungshilfen
 
 | | Android | Windows | Linux | Browser |
@@ -181,5 +218,7 @@ Vorlesehilfe und nach dem ersten Neuladen tritt es nicht auf.
 * **`_mitPalette` gilt nur, solange gebaut wird.** Was erst später baut (`Builder`, `bau:`), muss
   seine Farbe vorher lesen, sonst bekommt es die für festen Grund. So stand „Keine Verbindung“ grau
   auf Grau.
+* **Menüs unter dem Finger wachsen aus ihrem Knopf** (`WaechstAus`). `ScaleTransition` kann das
+  nicht: wo das Menü liegt, steht erst fest, wenn seine Größe bekannt ist.
 * **Neue Zeichen im Thema** brauchen ein Gegenstück in `tool/schrift/glas_zeichen.py`. Fehlt eins,
   wird `glas_schrift_test.dart` rot.

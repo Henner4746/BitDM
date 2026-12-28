@@ -37,6 +37,7 @@ import 'n_meldungen.dart';
 import 'n_dialoge.dart';
 import 'n_apple.dart';
 import 'n_glas.dart';
+import 'n_material.dart';
 import 'n_pcstart.dart';
 import 'n_einladen.dart';
 import 'n_verlauf.dart';
@@ -56,7 +57,10 @@ import 'n_bedienung.dart';
 import 'n_leitung.dart';
 import 'n_wallet.dart';
 import 'n_weiter.dart';
+import 'n_server.dart';
 import 'n_update.dart';
+import 'notlage.dart';
+import 'passwortmanager.dart';
 
 const List<Map<String, Map<String, String>>> zusatzTexte = [
   texteLeereChatliste,
@@ -95,6 +99,7 @@ const List<Map<String, Map<String, String>>> zusatzTexte = [
   texteNPcstart,
   texteNApple,
   texteNGlas,
+  texteNMaterial,
   texteNEinladen,
   texteNVerlauf,
   texteNAnhang,
@@ -113,5 +118,8 @@ const List<Map<String, Map<String, String>>> zusatzTexte = [
   texteNLeitung,
   texteNWallet,
   texteNWeiter,
+  texteNServer,
   texteNUpdate,
+  textePasswortmanager,
+  texteNotlage,
 ];

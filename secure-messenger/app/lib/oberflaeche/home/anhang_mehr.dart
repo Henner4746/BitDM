@@ -38,6 +38,7 @@ extension _AnhangMehr on _HomeState {
       'teilenFehler' => t('n_anhang.teilenFehler'),
       'teilenNochmal' => t('n_webtabs.teilenNochmal'),
       'sprachFehler' => t('n_anhang.sprachFehler'),
+      'n_server.dateiAnderswo' => t(f),
       _ => null,
     };
   }
@@ -270,9 +271,7 @@ extension _AnhangMehr on _HomeState {
   /// "Fotos von selbst holen: Nie / Nur WLAN / Immer" in den Einstellungen.
   Widget bilderHolenKarte() => settingCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          // "Nur in der Naehe" gibt es nur auf Android.
-          settingHead(t('n_anhang.holenTitel'),
-              t(_nurAufAndroid ? 'n_anhang.holenHinweis' : 'n_einst.holenSub')),
+          settingHead(t('n_anhang.holenTitel'), t('n_einst.holenSub')),
           const SizedBox(height: 8),
           segmented(
             // OB ES EIN WLAN IST, SAGT DER BROWSER NICHT. "Nur WLAN" hiesse dort

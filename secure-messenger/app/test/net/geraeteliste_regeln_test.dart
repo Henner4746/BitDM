@@ -293,6 +293,68 @@ void main() {
     });
   });
 
+  // ═══════════════════════ Der Relay hat Daten verloren (GERAETEABMELDUNG §13)
+
+  group('Die Liste einer Gegenstelle nach einem Verlust', () {
+    test('EIN ABGEMELDETER SCHLUESSEL BEKOMMT NICHTS, auch wenn eine spaetere '
+        'Fassung ihn wieder nennt — ausser sie nennt nur ihn', () async {
+      final x = await Gegenstelle.mit([1, 7]);
+      await verbinde(x, [1, 7], eins: x.fassung(1, [1, 7], von: 1));
+      await kommtAn(x, 1, alsNachricht('zwei', x.fassung(2, [1], von: 1)));
+      final drei = x.fassung(3, [1, 7], von: 1);
+      await kommtAn(x, 1, alsNachricht('drei', drei));
+      expect(gemerkt(x), 3, reason: 'die Fassung gilt');
+      lage.listen[x.adresse] = drei.alsJson();
+
+      Future<Set<int>> schreibe(String text) async {
+        kern.ablageFuerTest.setzeGeraeteGeprueft(x.adresse, 0);
+        final ab = lage.gesendet.length;
+        await kern.sendMessage(x.adresse, text);
+        await warteBis(() => geraeteAn(x.adresse, ab).isNotEmpty);
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+        return geraeteAn(x.adresse, ab);
+      }
+
+      expect(await schreibe('eins'), {1});
+      expect(await kommtAn(x, 7, text('von7'), neu: true), isFalse);
+      await neustart();
+      expect(await schreibe('nach dem Neustart'), {1});
+
+      // Ausdrueckliches Zuruecksetzen auf dieses eine Geraet (§4).
+      final vier = x.fassung(4, [7], von: 7);
+      lage.listen[x.adresse] = vier.alsJson();
+      expect(await schreibe('zurueckgesetzt'), {7});
+      expect(gemerkt(x), 4);
+    });
+
+    test('LIEFERT DER RELAY EINE AELTERE, bekommt er die bekannte als Beleg — '
+        'einmal, und nur wenn er Belege kennt', () async {
+      final x = await Gegenstelle.mit([1]);
+      final eins = x.fassung(1, [1], von: 1);
+      final fuenf = x.fassung(5, [1], von: 1);
+      await verbinde(x, [1], eins: fuenf);
+      final ab = lage.eingereicht.length;
+      Future<void> frage(Map<String, Object?> liste) async {
+        lage.listen[x.adresse] = liste;
+        kern.ablageFuerTest.setzeGeraeteGeprueft(x.adresse, 0);
+        await kern.sendMessage(x.adresse, 'hallo');
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+      }
+
+      await frage(eins.alsJson());
+      expect(lage.eingereicht.skip(ab), isEmpty, reason: 'Relay bis 3.0.0');
+      await neustart();
+      final ab2 = lage.eingereicht.length;
+      for (var i = 0; i < 2; i++) {
+        await frage({...eins.alsJson(), 'beleg': null});
+      }
+      final e = lage.eingereicht.skip(ab2).single;
+      expect(e.zweck, zweckBeleg);
+      expect(e.liste.roh, fuenf.roh);
+      expect(gemerkt(x), 5);
+    });
+  });
+
   // ═════════════════════════════════ Einmal nachgewiesen, immer nachgewiesen
 
   group('Eine neue Sitzung ohne Geraetenachweis', () {

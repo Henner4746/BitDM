@@ -257,8 +257,9 @@ Gegeben die gespeicherte Fassung `alt` (oder keine) und die eingereichte `neu`:
 
    Hat ein Relay seine Liste verloren, gilt dort die erste, die eingereicht
    wird. Kontakte und eigene Geraete, die eine hoehere kennen, bleiben bei
-   ihrer.
-3. **Liste da:** `neu.epoche == alt.epoche + 1`, sonst 409.
+   ihrer und bringen sie dorthin zurueck (§13).
+3. **Liste da:** `neu.epoche == alt.epoche + 1`, sonst 409. Mehr als eins
+   weiter geht nur nach §13.1.
    - Steht der Unterzeichner in `alt` und in `neu` **mit demselben
      Schluessel** (oder fehlt er in `neu`, weil er sich selbst abmeldet):
      Aenderung durch ein Mitglied, `sig_geraet` gegen seinen Schluessel aus
@@ -268,7 +269,8 @@ Gegeben die gespeicherte Fassung `alt` (oder keine) und die eingereichte `neu`:
    - Sonst: **Zuruecksetzen**. Nur erlaubt, wenn `neu.geraete ==
      [unterzeichner]`; `sig_geraet` gegen den neuen Schluessel. Dafuer genuegt
      also der Identitaetsschluessel — das ist der Weg "Telefon verloren, kein
-     anderes Geraet", und er ist laut.
+     anderes Geraet", und er ist laut. `zeit` darf dabei hoechstens 24 Stunden
+     alt sein (dieselbe Frist wie beim Beitritt), sonst 409.
 4. Danach: Jedes Geraet, das in `alt` stand (oder eine Zeile hatte) und in
    `neu` fehlt oder dort einen anderen Schluessel hat, wird geloescht (Zeile,
    Warteschlange, Prekeys) und, falls verbunden, mit
@@ -343,6 +345,7 @@ gibt es keinen passenden Nachweis, und 80 Bit lassen sich nicht durchprobieren.
 ### 8.6 Abruf
 
 - `GET /geraeteliste/<adresse>` → `{"liste","sig_identitaet","sig_geraet"}` oder 404.
+  Dazu seit §13 `beleg`: null oder dieselben drei Felder.
 - `GET /prekey/<adresse>` und `?nur_geraete=1` tragen dieselben drei Felder
   unter `geraeteliste`, wenn es eine gibt. Damit bekommen Kontakte jede neue
   Fassung mit der Auffrischung, die sie ohnehin machen.
@@ -355,13 +358,11 @@ gibt es keinen passenden Nachweis, und 80 Bit lassen sich nicht durchprobieren.
   - Keine Liste, und dieses Geraet kennt auch keine: Fassung 1 mit sich
     allein anlegen.
   - Keine Liste, aber dieses Geraet kennt eine: die gemerkte gilt weiter
-    (`MEHRGERAETE.md` §16.3 Punkt 6), und der Relay bekommt sie unveraendert
-    wieder (§8.3 Punkt 2). Danach hinterlegt die App ihre Schluessel dort
-    einmal neu: den Nachweis aus §12.5 (a) speichert ein Relay nur, wenn er
-    die Liste hat. Nimmt er sie nicht an (bis 2.3.1 alles nach Fassung 1),
-    warnt "Geraete verwalten" (§12.4). Dasselbe gilt fuer eine Fassung, mit der
-    sich ihr Unterzeichner selbst abgemeldet hat; dort hilft die naechste
-    Aenderung. Der Merker geht nie zurueck.
+    (`MEHRGERAETE.md` §16.3 Punkt 6), und der Relay bekommt sie wieder (§13.2).
+    Danach hinterlegt die App ihre Schluessel dort einmal neu: den Nachweis aus
+    §12.5 (a) speichert ein Relay nur, wenn er die Liste hat. Nimmt er sie nicht
+    an (bis 2.3.1 alles nach Fassung 1), warnt "Geraete verwalten" (§12.4). Der
+    Merker geht nie zurueck.
   - Selbst drin (Kennung UND Geraeteschluessel): weiter wie bisher, Merker
     `geraeteliste_mitglied = epoche`.
   - Nicht drin, Merker gesetzt, Epoche hoeher: **abgemeldet** (unten).
@@ -485,11 +486,7 @@ sind seither dabei.
 - **Umbenennen von Geraeten** und **"zuletzt gesehen"** in der Liste: nicht
   gebaut. Der Name ist die Plattform ("Android", "Windows" …) plus Datum.
 - **Relay verliert seine Datenbank (oder Wechsel auf einen anderen Relay):**
-  Fassung 1 legt das Geraet dort unveraendert wieder an. Kannte es schon eine
-  spaetere, bleibt es bei ihr, und alle Geraete der Liste verbinden sich wie
-  Adressen ohne Liste (§8.4). Geraete hinzufuegen, abmelden oder zuruecksetzen
-  scheitert dann mit 409, denn ohne Vorgaenger nimmt der Relay nur Epoche 1.
-  Offen: eine hoehere, doppelt unterschriebene Fassung als Anlage annehmen.
+  siehe §13.
 - **Kennung eines abgemeldeten Geraets** kann ein spaeteres Geraet zufaellig
   wieder bekommen (1 zu ~120). Gegenstellen verwerfen die alte Sitzung, sobald
   sie die neue Fassung sehen (Schluessel geaendert); bis dahin kann eine
@@ -799,9 +796,10 @@ neu an. Zwei Merker in `meta`, denn die Nachweise gehen verschiedene Wege:
 | 3a/3b fehlende Signatur abweisen (Pflicht fuer alle) | App | noch offen; setzt voraus, dass 2.0.0 nicht mehr unterstuetzt wird |
 | Regel 6 (hoechstens 64 voraus) | App | die Fassung nach 2.3.1 |
 | Spaetere Fassung als Anlage (§8.3 Punkt 2) | Relay zuerst, dann App | die Fassung nach 2.3.1 |
+| Verlorene Liste wiederherstellen (§13) | Relay zuerst, dann App | die Fassung nach 3.0.0 |
 
-**Erst der Relay, dann die App** gilt auch fuer die letzte Zeile, bei eigenen
-Servern genauso. Umgekehrt geht nichts kaputt, aber solange der Relay alt ist,
+**Erst der Relay, dann die App** gilt auch fuer die letzten beiden Zeilen, bei
+eigenen Servern genauso. Umgekehrt geht nichts kaputt, aber solange der Relay alt ist,
 scheitern Aenderungen an den Geraeten nach einem Verlust der Liste mit 409. Der
 neue Relay vertraegt jede App ab 2.0.1: die legt nach einem Verlust weiter
 Fassung 1 an, und das nimmt er wie bisher.
@@ -864,3 +862,108 @@ nginx-Liste aendert sich nichts.
 - `app/test/net/geraeteliste_regeln_test.dart`: Regel 6 aus Liste und Stempel,
   Grenzwerte 64 und 4096, Aufholen ueber den Relay; beide Merker mit Neustart,
   neuem Schluessel, anderem Relay und App oder Relay ohne Nachweis; Funk.
+
+## 13. Der Relay hat die Liste verloren oder eine aeltere (27.12.2026)
+
+Zweig `fix/geraeteliste-verloren`, fuer die Fassung nach 3.0.0. Vier Regeln:
+
+1. **Nur vorwaerts.** Wer eine Fassung kennt, nimmt keine aeltere an, weder ein
+   eigenes Geraet noch ein Kontakt.
+2. **Von selbst nur aus der Liste heraus.** Ein Geraet bringt den Relay von
+   selbst auf den Stand, wenn er gar keine Liste hat oder dieses Geraet in
+   seiner steht. Sonst entscheidet der Mensch.
+3. **Von selbst kommt kein Geraet dazu.** Beim Wiederherstellen bleiben Geraete
+   oder fallen weg.
+4. **Ein abgemeldeter Geraeteschluessel gilt nie wieder.** Wer nach dem Abmelden
+   zurueckkommt, hat ohnehin einen neuen (§8.7).
+
+### 13.1 Relay
+
+`POST /geraeteliste` nimmt freiwillig `zweck` an: `zuruecksetzen` oder `beleg`.
+Ohne das Feld (Apps bis 3.0.0) gilt §8.3. Fuer `neu.epoche > alt.epoche + 1`,
+hoechstens 4096:
+
+- **Der Unterzeichner steht in `alt`** mit demselben Schluessel wie in `neu`
+  (oder fehlt in `neu`, weil er sich abmeldet): angenommen. Dasselbe duerfte er
+  auch Schritt fuer Schritt.
+- **Zuruecksetzen auf sich allein:** nur mit `zweck: zuruecksetzen` und `zeit`
+  hoechstens eine Stunde neben der Uhr des Relays.
+- **Sonst** 409 wie bisher.
+
+**Beleg.** Eine gueltig unterschriebene Fassung ueber der gespeicherten, die
+nach diesen Regeln nicht gilt, wird abgelehnt und trotzdem gemerkt: Tabelle
+`geraetelisten_belege`, je Adresse die hoechste, unter 4096. Der Relay liefert
+sie bei `GET /geraeteliste/<adresse>` als `beleg` mit und sagt es verbundenen
+Geraeten mit dem Rahmen `geraeteliste`. Sie faellt weg, sobald die gespeicherte
+Fassung sie erreicht. Mit `zweck: beleg` legt der Relay nie eine Liste an und
+setzt nie zurueck. Neue Endpunkte gibt es nicht.
+
+### 13.2 Eigene Geraete
+
+Beim Verbinden, `_stelleListeWiederHer`:
+
+| Der Relay hat | Dieses Geraet | Es geschieht |
+|---|---|---|
+| keine Liste | kennt eine | sie geht unveraendert zurueck. Hat ihr Unterzeichner sich damit selbst abgemeldet, unterschreibt dieses Geraet die naechste mit denselben Geraeten |
+| eine aeltere, ein Geraet daraus unterschrieb die bekannte | – | die bekannte geht unveraendert zurueck |
+| eine aeltere, sonst | steht darin | es unterschreibt die naechste nach der bekannten |
+| eine aeltere | steht nicht darin | die bekannte geht als Beleg hin; die Chatliste zeigt die Karte unten |
+| dieselbe Nummer, anderer Inhalt | steht darin | es unterschreibt die naechste mit den Geraeten, die in beiden stehen |
+| eine neuere, die ein abgemeldetes Geraet nennt | steht darin | es unterschreibt die naechste ohne dieses |
+| einen Beleg ueber der bekannten, ohne dieses Geraet | steht in der Liste des Relays | es gilt als nicht bestaetigt, trennt sich und zeigt die Karte. Geloescht wird nichts |
+| einen Beleg, der dieses Geraet nennt | – | nichts |
+
+Von sich aus unterschreibt ein Geraet hoechstens alle zehn Minuten eine Fassung.
+Sind zwei zugleich da, nimmt der Relay die erste, das andere liest sie.
+
+**Die Karte** ("Welches Geraet willst du behalten?") steht auf jedem
+Geraet, das nach einem Verlust nicht weiterkommt (`listeBeimServerAelter`). Ihr
+Knopf ist "Alle anderen Geraete abmelden" mit der bekannten Rueckfrage. Die neue
+Fassung liegt ueber allem, was dieses Geraet und der Beleg kennen; deshalb nehmen
+auch Kontakte sie sofort. Kennung, Sitzungen, Kontakte und Verlauf bleiben. "Mehr
+dazu" oeffnet die Antwort in der Hilfe (`hilfe.geraeteliste`).
+
+### 13.3 Kontakte
+
+- Liefert der Relay eine aeltere Liste, als der Kontakt kennt, reicht er die
+  bekannte mit `zweck: beleg` ein, hoechstens alle zehn Minuten je Adresse. Hat
+  der Relay gar keine, tut er nichts.
+- Nennt ein Stempel (§12.3) eine kleinere Epoche als die bekannte, sieht der
+  Kontakt beim Relay nach.
+- Passt der Nachweis einer Erstnachricht (§12.5 b) nicht zur bekannten Liste,
+  laedt er sie einmal nach (hoechstens alle zehn Sekunden) und prueft dieselbe
+  Nachricht noch einmal.
+- Abgemeldete Schluessel (Regel 4) stehen in `meta`
+  `geraeteliste_abgemeldet:<adresse>`, die letzten 100. Ausnahme: Nennt eine neue
+  Fassung nur solche, hat jemand ausdruecklich zurueckgesetzt, und sie gilt.
+
+### 13.4 Grenzen
+
+- Kennen zwei Geraete keinen gemeinsamen Stand, geht es nicht ohne den Knopf.
+- Hat der Relay alles vergessen, gilt bis zum naechsten Geraet oder Kontakt mit
+  einer neueren Fassung die Liste des ersten, das sich meldet.
+- Ein Geraet, das nur in einer der beiden gleich nummerierten Fassungen stand,
+  muss neu hinzugefuegt werden.
+- Nachrichten, die ein Kontakt in der Zwischenzeit an das falsche Geraet
+  geschickt hat, gehen nicht von selbst noch einmal hinaus.
+
+### 13.5 Verschiedene Fassungen
+
+| App | Relay | |
+|---|---|---|
+| neu | neu | alles oben |
+| neu | bis 3.0.0 | eine Fassung zurueck und "keine Liste" gehen, mehr nicht: kein Sprung, kein Beleg. Das Zuruecksetzen auf der Karte meldet dann einen Fehler, wenn mehr als eine Fassung fehlt |
+| neu | vor 2.0.0 | wie Adressen ohne Liste |
+| 2.0.0 bis 3.0.0 | neu | wie bisher. Ihre nachgereichten Fassungen nimmt der Relay nach §13.1, was nicht gilt, wird zum Beleg |
+
+**Erst der Relay, dann die App.** Die neue Tabelle legt er beim Start selbst an.
+
+### 13.6 Belege
+
+- `server/test_relay.py`, Abschnitt "Eine verlorene oder aeltere Liste
+  wiederherstellen".
+- `app/test/net/geraeteliste_wiederherstellen_test.dart` gegen den echten Relay:
+  jeder Fall aus 13.2 mit Kontakt.
+- `app/test/net/geraeteliste_stufe2_test.dart` und `geraeteliste_regeln_test.dart`:
+  Belege, Abstaende, abgemeldete Schluessel, Relay ohne das Feld.
+- `app/test/oberflaeche/geraete_seite_test.dart`: die Karte.

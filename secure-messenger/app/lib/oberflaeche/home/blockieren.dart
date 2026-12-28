@@ -31,7 +31,7 @@ extension _Blockieren on _HomeState {
                     ? 'n_gruppen.blockTitel'
                     : 'blockieren.titel'),
             style: mono(size: 15, weight: FontWeight.w500, color: p.ink)),
-        // Scrollbar: vier Absaetze passen im Querformat nicht immer.
+        // Scrollbar: im Querformat passt es nicht immer.
         content: SingleChildScrollView(
           child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -44,7 +44,7 @@ extension _Blockieren on _HomeState {
                 // Gruppe — neue Gruppen nimmt der Kern nur von aktiven
                 // Kontakten an.
                 if (!anfrage) absatz('blockieren.gruppen'),
-                absatz('blockieren.ehrlich'),
+                _mehrDazuImFenster(ctx, 'nerven'),
               ]),
         ),
         actions: [
@@ -67,7 +67,7 @@ extension _Blockieren on _HomeState {
     } on MessengerException {
       if (mounted) {
         ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-            SnackBar(content: Text(t('blockieren.fehler'))));
+            StilleMeldung(t('blockieren.fehler')));
       }
       return;
     }
@@ -82,7 +82,7 @@ extension _Blockieren on _HomeState {
       go('chats');
     }
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(content: Text(t('blockieren.erledigt'))));
+        StilleMeldung(t('blockieren.erledigt')));
   }
 
   /// Vor "Anfrage senden": ist die ID blockiert, erst fragen. true heisst
@@ -172,8 +172,8 @@ extension _Blockieren on _HomeState {
     // STEHT DER CHAT NOCH DA (blockiert wurde auf einem anderen Geraet), waere
     // "Der alte Chat kommt nicht zurueck" falsch.
     final nochDa = st.kontakte.any((k) => k.id == adresse);
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
-        content: Text(t(nochDa ? 'n_geraete.wiederFrei' : 'blockieren.aufgehoben'))));
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        StilleMeldung(t(nochDa ? 'n_geraete.wiederFrei' : 'blockieren.aufgehoben')));
   }
 
   /// "Ablehnen und blockieren" unter Annehmen/Ablehnen einer Anfrage.

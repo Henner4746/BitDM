@@ -1,11 +1,13 @@
-// browser_start_test.dart — der Anfang im Browser, so wie ihn ein iPhone sieht
-// (Nachttest vom 22.12.2026, k4-browser-iphone).
+// browser_start_test.dart — der Einstieg im Browser, so wie ihn ein iPhone sieht
+// (Nachttest vom 22.12.2026, k4-browser-iphone; drei Schritte seit 27.12.2026).
 //
-//   * nach einem Verlust sagt die Startseite, dass es hier schon jemanden gab;
-//   * das App-Passwort ist der normale Schritt, ohne geht es klein;
-//   * "Identitaet erstellen" liegt im Bild, nicht anderthalb Bildschirme tief;
-//   * in der App vom Home-Bildschirm laesst sich der Einladungslink einfuegen;
-//   * die Warnung ueber der Chatliste fuehrt zum Passwort;
+//   * nach einem Verlust sagt Schritt 1, dass es hier schon jemanden gab;
+//   * "Los geht’s" liegt im Bild, nicht anderthalb Bildschirme tief;
+//   * SCHRITT 2 sagt in einem Satz, dass ohne App-Passwort nach dem Neuladen
+//     alles weg ist, und bietet es an;
+//   * wer es auslaesst, sieht ueber den Chats die Karte, die nicht weggeht;
+//   * nach dem Wiederherstellen ist das Passwort eine eigene Seite, ohne geht
+//     es dort nur mit Rueckfrage;
 //   * jeder Bildschirm faengt oben an.
 //
 // kIsWeb ist hier immer false; die Weiche ist core/browser/im_browser.dart.
@@ -97,7 +99,6 @@ void main() {
 
   tearDown(() {
     imBrowserFuerTests = null;
-    alsHomeAppFuerTests = null;
     speicherZusage.value = null;
     bote.setMockMethodCallHandler(const MethodChannel('bitdm/fenster'), null);
     bote.setMockMethodCallHandler(SystemChannels.platform, null);
@@ -143,14 +144,32 @@ void main() {
     await warte(tester);
   }
 
-  Future<void> bisPasswort(WidgetTester tester) async {
-    await starte(tester, sprache: 'en');
+  /// Schritt 2: die zwoelf Woerter.
+  Future<void> bisZuDenWoertern(WidgetTester tester,
+      {Size groesse = const Size(393, 659), double schrift = 1.0}) async {
+    await starte(tester, sprache: 'en', groesse: groesse, schrift: schrift);
+    await tester.ensureVisible(knopf('en', 'create'));
+    await tester.pump();
     await tester.tap(knopf('en', 'create'));
     await warte(tester, 1200);
-    await tester.ensureVisible(knopf('en', 'phraseDone'));
-    await tester.pump(const Duration(milliseconds: 100));
-    await woerterNotiert(tester);
+    expect(s('schritt-2'), findsOneWidget);
+  }
+
+  /// Wiederherstellen fuehrt im Browser zur Seite mit dem Passwort.
+  Future<void> bisPasswort(WidgetTester tester,
+      {Size groesse = const Size(393, 659), double schrift = 1.0}) async {
+    await starte(tester, sprache: 'en', groesse: groesse, schrift: schrift);
+    await tester.ensureVisible(knopf('en', 'restoreLink'));
+    await tester.pump();
+    await tester.tap(knopf('en', 'restoreLink'));
     await warte(tester);
+    await tester.enterText(find.byType(TextField).first, Bip39.generate().join(' '));
+    await tester.pump();
+    final los = knopf('en', 'restoreDo').last;
+    await tester.ensureVisible(los);
+    await tester.pump();
+    await tester.tap(los);
+    await warte(tester, 1600);
     expect(s('browser-schutz'), findsOneWidget);
   }
 
@@ -175,9 +194,8 @@ void main() {
       expect(find.text(txt('de', 'n_browser.verlust')), findsOneWidget);
       // Auf dem Home-Bildschirm laegen die alten Daten nicht.
       expect(find.byKey(const ValueKey('ios-home-hinweis')), findsNothing);
-      expect(txt('de', 'n_browser.verlust'),
-          startsWith('In diesem Browser gab es schon eine Identität. Hol sie mit '
-              'deinen 12 Wörtern zurück.'));
+      expect(txt('de', 'n_browser.verlust'), contains('deine frühere Identität'));
+      expect(txt('de', 'n_browser.verlust'), contains('zwölf Wörter'));
       imBild(tester, s('alte-daten-hinweis'));
       expect(knopf('de', 'create'), findsNothing,
           reason: 'sonst legt man ahnungslos eine zweite an');
@@ -186,8 +204,7 @@ void main() {
       expect(knopf('de', 'restoreDo'), findsOneWidget);
       // Dort nicht zugleich "sind danach wieder da" und "kommen nicht mit".
       expect(find.text(txt('de', 'n_sicher.alteDatenWoerter')), findsOneWidget);
-      expect(find.textContaining('kommen nicht mit'), findsNothing);
-      expect(find.text(txt('de', 'restoreNote')), findsNothing);
+      expect(find.text(txt('de', 'n_einstieg.wiederherstellen')), findsNothing);
     });
 
     testWidgets('"Neu anfangen" loescht erst nach einem Ja', (tester) async {
@@ -246,18 +263,21 @@ void main() {
       expect(find.text('eins zwei'), findsOneWidget);
     });
 
-    testWidgets('vom Home-Bildschirm: der Einladungslink laesst sich einfuegen', (tester) async {
-      alsHomeAppFuerTests = true;
-      final eingang = Einladungseingang();
-      await starte(tester, einladungen: eingang);
-      imBild(tester, s('browser-link-einfuegen'));
-      expect(s('onboard-einladung'), findsNothing, reason: 'nicht zweimal derselbe Weg');
-      ablage = einladungsLink('abcdefghijklmnopqrstuvwxyz0123456789');
-      await tester.tap(s('browser-link-einfuegen'));
+    testWidgets('vom Home-Bildschirm: der Einladungslink laesst sich in Schritt 3 einfuegen',
+        (tester) async {
+      await bisZuDenWoertern(tester);
+      await woerterNotiert(tester);
       await warte(tester);
-      expect(eingang.wartend, isNotNull);
-      expect(find.text(txt('de', 'einladungslink_app.wartetEinrichtung')), findsOneWidget);
-      expect(s('browser-link-einfuegen'), findsNothing);
+      expect(knopf('en', 'n_einstieg.idOderLink'), findsOneWidget);
+      ablage = einladungsLink('abcdefghijklmnopqrstuvwxyz0123456789');
+      await tester.ensureVisible(s('erstkontakt-id'));
+      await tester.tap(s('erstkontakt-id'));
+      await warte(tester);
+      await tester.tap(knopf('en', 'paste'));
+      await warte(tester);
+      expect(
+          tester.widget<TextField>(s('neue-id')).controller!.text.replaceAll('-', '').toLowerCase(),
+          'abcdefghijklmnopqrstuvwxyz0123456789');
       await tester.pump(const Duration(seconds: 5));
     });
 
@@ -266,7 +286,6 @@ void main() {
         for (final schrift in [1.0, 1.5, 2.0]) {
           testWidgets('kein Ueberlauf: $sprache ${groesse.width}x${groesse.height} x$schrift',
               (tester) async {
-            alsHomeAppFuerTests = schrift == 1.5;
             await starte(tester,
                 sprache: sprache,
                 groesse: groesse,
@@ -305,9 +324,48 @@ void main() {
       expect(find.text('Hinweistext'), findsOneWidget);
     });
 
-    test('er sagt, dass der Link vorher kopiert gehoert', () {
-      expect(txt('de', 'web_einstieg.homeHinweis'), contains('Kopier ihn vorher'));
-      expect(txt('en', 'web_einstieg.homeHinweis'), contains('Copy it first'));
+    testWidgets('GESCHLOSSEN BLEIBT ER WEG, ABER NICHT NACH DEM LOESCHEN: Panik-Wort und Loeschen '
+        'fuehren auf die Startseite einer frischen Installation', (tester) async {
+      var geschlossen = false;
+      st
+        ..homeHinweisNoetig = (() => !geschlossen)
+        ..homeHinweisMerken = (() => geschlossen = true)
+        ..homeHinweisVergessen = (() => geschlossen = false);
+      final hinweis = s('ios-home-hinweis');
+      for (final still in [false, true]) {
+        await starte(tester, sprache: 'en');
+        expect(hinweis, findsOneWidget);
+        await tester.ensureVisible(s('ios-home-hinweis-zu'));
+        await tester.pump();
+        await tester.tap(s('ios-home-hinweis-zu'));
+        await warte(tester);
+        expect(hinweis, findsNothing);
+        expect(geschlossen, isTrue);
+
+        await tester.ensureVisible(knopf('en', 'create'));
+        await tester.pump();
+        await tester.tap(knopf('en', 'create'));
+        await warte(tester, 1200);
+        await bisInDieChats(tester);
+        await warte(tester);
+        await tester.runAsync(() => st.allesLoeschen(still: still));
+        await warte(tester);
+        expect(s('schritt-1'), findsOneWidget);
+        expect(hinweis, findsOneWidget, reason: 'still=$still: der Vermerk hat das Loeschen ueberlebt');
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(seconds: 2));
+      }
+    });
+
+    test('die Handlung und die Folge, das Uebrige steht in der Hilfe', () {
+      for (final (sprache, wort, tage) in [
+        ('de', 'Zum Home-Bildschirm', '7 Tage'),
+        ('en', 'Add to Home Screen', '7 days'),
+      ]) {
+        expect(txt(sprache, 'web_einstieg.homeHinweis'), allOf(contains(wort), contains(tage)));
+        final hilfe = textFuer(sprache, 'hilfe.hintergrund.antwort', browser: true);
+        expect(hilfe, allOf(contains('Safari'), contains(tage), contains('Dock'), contains('macOS')));
+      }
     });
   });
 
@@ -330,11 +388,54 @@ void main() {
     }
   });
 
-  group('Der Passwort-Schritt', () {
+  group('Schritt 2 und das App-Passwort', () {
+    testWidgets('EIN SATZ UND EIN KNOPF, danach bleiben die Woerter stehen', (tester) async {
+      await bisZuDenWoertern(tester);
+      expect(find.text(txt('en', 'n_einstieg.s2Passwort')), findsOneWidget);
+      await tester.ensureVisible(s('einstieg-passwort'));
+      await tester.pump();
+      await tester.tap(s('einstieg-passwort'));
+      await warte(tester);
+      await tester.enterText(s('passwort-eins'), 'Schwert Erste Garten Wert');
+      await tester.enterText(s('passwort-zwei'), 'Schwert Erste Garten Wert');
+      await tester.pump();
+      final los = knopf('en', 'add');
+      await tester.ensureVisible(los);
+      await tester.tap(los);
+      await warte(tester);
+      expect(st.festgelegt, 1);
+      expect(s('schritt-2'), findsOneWidget, reason: 'die Woerter sind noch nicht notiert');
+      expect(find.text(txt('en', 'n_browser.passwortDa')), findsOneWidget);
+      await woerterNotiert(tester);
+      await warte(tester);
+      await tester.ensureVisible(s('erstkontakt-weiter'));
+      await tester.tap(s('erstkontakt-weiter'));
+      await warte(tester);
+      expect(s('ohne-passwort'), findsNothing);
+      await tester.pump(const Duration(seconds: 2));
+    });
+
+    testWidgets('OHNE PASSWORT WEITER: keine Rueckfrage, aber die Karte ueber den Chats bleibt',
+        (tester) async {
+      await bisZuDenWoertern(tester);
+      await bisInDieChats(tester, spaeter: true);
+      await warte(tester);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(s('ohne-passwort'), findsOneWidget);
+      expect(find.descendant(of: s('ohne-passwort'), matching: s('karte-zu')), findsNothing,
+          reason: 'sie laesst sich nicht wegtippen');
+      expect(find.text(txt('en', 'webVolatile')), findsOneWidget);
+      expect(s('woerter-karte'), findsOneWidget);
+      // Die ruhige Karte der App waere hier zu leise.
+      expect(s('schutz-karte'), findsNothing);
+      await tester.pump(const Duration(seconds: 2));
+    });
+  });
+
+  group('Der Passwort-Schritt nach dem Wiederherstellen', () {
     testWidgets('DAS FELD STEHT GLEICH DA, und danach geht es weiter', (tester) async {
       await bisPasswort(tester);
       imBild(tester, s('passwort-eins'));
-      expect(knopf('en', 'secureSkip'), findsNothing, reason: '"Spaeter" war der Fehler');
       await tester.enterText(s('passwort-eins'), 'Schwert Erste Garten Wert');
       await tester.enterText(s('passwort-zwei'), 'Schwert Erste Garten Wert');
       await tester.pump();
@@ -388,7 +489,7 @@ void main() {
       await tester.ensureVisible(klein);
       await tester.tap(klein);
       await warte(tester);
-      expect(find.textContaining('it is gone'), findsOneWidget);
+      expect(find.text(txt('en', 'secureSkipBody')), findsOneWidget);
       await tester.tap(s('schutz-zurueck'));
       await warte(tester);
       expect(s('browser-schutz'), findsOneWidget);
@@ -400,22 +501,23 @@ void main() {
       expect(s('browser-schutz'), findsNothing);
     });
 
-    testWidgets('in der App bleibt der Schritt, wie er war', (tester) async {
+    testWidgets('in der App gibt es weder den Schritt noch den Satz', (tester) async {
       imBrowserFuerTests = null;
       await starte(tester, sprache: 'en', groesse: const Size(411, 891));
       await tester.tap(knopf('en', 'create'));
       await warte(tester, 1200);
+      expect(s('einstieg-passwort'), findsNothing);
       await woerterNotiert(tester);
       await warte(tester);
       expect(s('browser-schutz'), findsNothing);
-      expect(knopf('en', 'secureSkip'), findsOneWidget);
+      expect(s('schritt-3'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 2));
     });
 
     for (final groesse in const [Size(360, 640), Size(411, 891), Size(1280, 800)]) {
       for (final schrift in [1.0, 1.5, 2.0]) {
         testWidgets('kein Ueberlauf ${groesse.width}x${groesse.height} x$schrift', (tester) async {
-          tester.platformDispatcher.textScaleFactorTestValue = schrift;
-          await bisPasswortGross(tester, starte, knopf, warte, groesse, schrift);
+          await bisPasswort(tester, groesse: groesse, schrift: schrift);
           expect(s('browser-schutz'), findsOneWidget);
           expect(tester.takeException(), isNull);
         });
@@ -423,19 +525,15 @@ void main() {
     }
   });
 
-  testWidgets('NACH "HABE ICH NOTIERT" FAENGT DIE NAECHSTE SEITE OBEN AN', (tester) async {
-    await starte(tester, sprache: 'en');
-    await tester.tap(knopf('en', 'create'));
-    await warte(tester, 1200);
-    final notiert = knopf('en', 'phraseDone');
-    await tester.ensureVisible(notiert);
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(notiert);
+  testWidgets('NACH DEN WOERTERN FAENGT DIE NAECHSTE SEITE OBEN AN', (tester) async {
+    await bisZuDenWoertern(tester, groesse: const Size(360, 560));
+    await tester.ensureVisible(s('woerter-spaeter'));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(s('woerter-spaeter'));
     await warte(tester);
-    final titel = knopf('en', 'einstieg.probeTitel').evaluate().isNotEmpty
-        ? knopf('en', 'einstieg.probeTitel')
-        : find.text(txt('en', 'einstieg.probeTitel'));
-    imBild(tester, titel.first);
+    imBild(tester, s('schritt-3'));
+    imBild(tester, knopf('en', 'n_einstieg.s3Titel'));
+    await tester.pump(const Duration(seconds: 2));
   });
 
   testWidgets('DIE WARNUNG UEBER DER CHATLISTE FUEHRT ZUM PASSWORTFELD', (tester) async {
@@ -445,9 +543,9 @@ void main() {
     await tester.tap(s('ohne-passwort'));
     await warte(tester);
     expect(s('passwort-eins'), findsOneWidget);
-    // Fund 12: das Feld zuerst, die lange Erklaerung darunter.
+    // Fund 12: das Feld zuerst, die Erklaerung darunter.
     expect(tester.getTopLeft(s('passwort-eins')).dy,
-        lessThan(tester.getTopLeft(find.text(txt('de', 'pwIntro'))).dy));
+        lessThan(tester.getTopLeft(find.text(txt('de', 'pwLostNote'))).dy));
   });
 
   testWidgets('was der Browser zum Speicher sagte, steht beim Zugriff', (tester) async {
@@ -467,25 +565,4 @@ void main() {
     await tester.pump();
     expect(find.text(txt('de', 'n_browser.speicherJa')), findsOneWidget);
   });
-}
-
-/// Bis zum Passwort-Schritt in einer beliebigen Groesse: dort sind Knoepfe
-/// manchmal erst nach dem Rollen zu sehen.
-Future<void> bisPasswortGross(
-    WidgetTester tester,
-    Future<void> Function(WidgetTester, {Size groesse, double schrift, String sprache}) starte,
-    Finder Function(String, String) knopf,
-    Future<void> Function(WidgetTester, [int]) warte,
-    Size groesse,
-    double schrift) async {
-  await starte(tester, groesse: groesse, schrift: schrift, sprache: 'en');
-  final anlegen = knopf('en', 'create');
-  await tester.ensureVisible(anlegen);
-  await tester.tap(anlegen);
-  await warte(tester, 1200);
-  final notiert = knopf('en', 'phraseDone');
-  await tester.ensureVisible(notiert);
-  await tester.pump(const Duration(milliseconds: 100));
-  await woerterNotiert(tester);
-  await warte(tester);
 }

@@ -124,8 +124,12 @@ String? _addAus(String teil) {
 /// NICHT darunter: alles vor und in der Einrichtung ('onboard', 'creating',
 /// 'phrase', 'secure', 'restore'). Mitten aus den zwoelf Woertern
 /// herauszuspringen hiesse, sie vielleicht nie aufzuschreiben.
+///
+/// 'erstkontakt' (Schritt 3 des Einstiegs) nimmt die Einladung selbst an und
+/// bleibt stehen.
 const Set<String> einladungsBildschirme = {
-  'chats', 'chat', 'id', 'set', 'add', 'test', 'nahHilfe',
+  'erstkontakt',
+  'chats', 'chat', 'id', 'set', 'add', 'test',
 };
 
 /// Ob eine wartende Einladung jetzt "Kontakt hinzufuegen" oeffnen darf.

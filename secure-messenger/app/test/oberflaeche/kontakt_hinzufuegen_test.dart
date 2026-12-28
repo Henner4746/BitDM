@@ -22,6 +22,7 @@ import 'package:flutter/material.dart' hide ConnectionState;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../support/woerter_probe_hilfe.dart';
+import '../support/zeichen_finder.dart';
 
 /// Der Datentraeger ist voll, solange [voll] steht.
 class _VollerKern extends FakeMessengerCore {
@@ -60,21 +61,14 @@ void main() {
     await tester.runAsync(() async => st.boot());
     await tester.pumpWidget(BitApp(state: st));
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('CREATE IDENTITY'));
+    await tester.tap(find.text('GET STARTED'));
     await tester.pump(const Duration(milliseconds: 600));
     await tester.runAsync(
           () async => Future<void>.delayed(const Duration(milliseconds: 10)));
     await tester.pump(const Duration(milliseconds: 600));
-    await woerterNotiert(tester);
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('SKIP FOR NOW'));
-    await tester.pump(const Duration(milliseconds: 400));
-    // Seit 23.11.2026 fragt die App, bevor es ohne Schutz weitergeht (SEC-H1).
-    await tester.tap(find.byKey(const ValueKey('ohne-schutz-weiter')));
+    await bisInDieChats(tester);
     await tester.pump(const Duration(milliseconds: 600));
-    await tester.tap(find.text('CHATS').first);
-    await tester.pump(const Duration(milliseconds: 600));
-    await tester.tap(find.text('+'));
+    await tester.tap(zeichen('+'));
     await tester.pump(const Duration(milliseconds: 600));
   }
 
@@ -87,6 +81,8 @@ void main() {
                 w is TextField && w.key != const ValueKey('neuer-name'))
             .last,
         adresse);
+    await tester.pump();
+    await tester.ensureVisible(find.text(en('sendReq').toUpperCase()));
     await tester.pump();
     await tester.tap(find.text(en('sendReq').toUpperCase()));
     await tester.runAsync(

@@ -26,7 +26,7 @@ import 'dart:typed_data';
 import 'package:cryptography/dart.dart';
 import 'package:libsignal/libsignal.dart';
 import 'package:meta/meta.dart';
-import 'package:sqlite3/common.dart' show SqliteException;
+import 'package:sqlite3/common.dart' show CommonDatabase, SqliteException;
 
 import 'browser/dateisystem.dart';
 import 'browser/lager_zugang.dart';
@@ -71,6 +71,7 @@ import 'store/signal_store_repository.dart';
 import 'store/speicherlage.dart';
 import 'store/sqlite_zugang.dart';
 import 'verbindungstest.dart';
+import 'net/eigener_server.dart';
 import 'net/geraeteliste.dart';
 import 'pruefziffern.dart';
 
@@ -81,6 +82,7 @@ part 'geraeteverwaltung.dart';
 part 'gruppen_kern.dart';
 part 'leitung.dart';
 part 'nachreichen.dart';
+part 'serverwechsel.dart';
 part 'sitzung_gestoert.dart';
 
 /// Was ein Vermerk vom letzten Loeschen bedeutet ([RealMessengerCore._vermerkGilt]).
@@ -90,13 +92,15 @@ class RealMessengerCore implements MessengerCore {
   RealMessengerCore({
     required this.secretStore,
     required this.databasePath,
-    required this.relayUri,
-    this.relayUriTor,
+    required Uri relayUri,
+    Uri? relayUriTor,
     Uri? lagerUri,
     RelayClient Function(Uri, SignalIdentity)? relayFactory,
     Nahbereich Function()? nahFactory,
     this.speicherlage = const Speicherlage(),
-  }) : lagerUri = lagerUri ?? lagerAdresse(relayUri),
+  }) : _mitgeliefert = relayUri,
+       _mitgeliefertTor = relayUriTor,
+       _mitgeliefertLager = lagerUri ?? lagerZu(relayUri),
        // Der Analyzer schlaegt `this._relayFactory` vor. Das hiesse, der
        // benannte Parameter hiesse `_relayFactory`, und jeder Aufrufer
        // muesste einen Unterstrich schreiben — bei einem Parameter, den
@@ -137,7 +141,22 @@ class RealMessengerCore implements MessengerCore {
     // draussen waren; an die anderen erinnert schon [_wiederholeKontaktanfragen].
     if (_relayOffen) _chats?.ungesendeteAnfragen().forEach(_frageAn);
   }
-  final Uri relayUri;
+
+  /// Der Relay, den diese App mitbringt (main.dart, `relayBasis`).
+  final Uri _mitgeliefert;
+  final Uri? _mitgeliefertTor;
+  final Uri _mitgeliefertLager;
+
+  /// Der Relay, den jemand in den Einstellungen gewaehlt hat, oder null fuer
+  /// den mitgelieferten (serverwechsel.dart). Liegt in der verschluesselten
+  /// Datenbank, gilt also nur, solange sie offen ist.
+  EigenerServer? _eigener;
+
+  /// Waehrend umgestellt wird, verbindet sich niemand dazwischen.
+  var _wechseltServer = false;
+
+  /// Der Relay, der gerade gilt.
+  Uri get relayUri => _eigener?.relay ?? _mitgeliefert;
 
   /// Derselbe Relay als Onion-Dienst — benutzt, wenn "Tor" an ist. Dann
   /// verlaesst die Verbindung das Tor-Netz gar nicht erst, und es gibt keinen
@@ -145,7 +164,10 @@ class RealMessengerCore implements MessengerCore {
   /// gilt weiter [relayUri]: es ist derselbe Server unter zweiter Adresse,
   /// kein neuer — sonst meldete sich die App dort neu an und verwarf dabei
   /// alle Einmal-Prekeys (siehe relay_wechsel_test.dart).
-  final Uri? relayUriTor;
+  ///
+  /// NUR FUER DEN MITGELIEFERTEN: einen eigenen erreicht BitDM ueber einen
+  /// Tor-Ausgang, oder es steht gleich seine .onion-Adresse da.
+  Uri? get relayUriTor => _eigener == null ? _mitgeliefertTor : null;
 
   /// Im Browser gibt es weder SOCKS noch .onion-Aufloesung: dort bleibt die
   /// Einstellung "Tor" wirkungslos, statt die Verbindung auf eine Adresse zu
@@ -160,7 +182,10 @@ class RealMessengerCore implements MessengerCore {
   /// Wird aus [relayUri] abgeleitet, wenn nichts dasteht — aber NIE aus dem,
   /// was der Relay in seiner Antwort mitschickt. Sonst koennte ein
   /// uebernommener Relay die Uploads auf einen fremden Rechner umlenken.
-  final Uri lagerUri;
+  Uri get lagerUri {
+    final e = _eigener;
+    return e == null ? _mitgeliefertLager : lagerZu(e.relay);
+  }
 
   /// Woher der Relay-Client kommt — null heisst "der echte".
   ///
@@ -334,6 +359,10 @@ class RealMessengerCore implements MessengerCore {
   /// Wie lange einzelnen Geraeten etwas nachgeschickt wird ([Nachzuegler]) —
   /// so lange, wie der Relay eine wartende Nachricht aufhebt.
   static const Duration nachzueglerFrist = Duration(days: 14);
+
+  /// So lange laesst sich eine hochgeladene Datei noch hinterherschicken. Das
+  /// Lager loescht nach vierzehn Tagen; einer davon ist zum Abholen.
+  static const Duration anhangHaeltBis = Duration(days: 13);
 
   EncryptedDatabase? _db;
 
@@ -526,6 +555,16 @@ class RealMessengerCore implements MessengerCore {
   /// `geraeteliste:<adresse>`.
   final _listen = <String, Geraeteliste?>{};
 
+  /// Wann dieses Geraet zuletzt von sich aus eine neue Fassung unterschrieb,
+  /// um eine verlorene zu ersetzen (§13).
+  DateTime? _listeErneuert;
+
+  /// Wann die bekannte Liste einer Gegenstelle zuletzt als Beleg beim Relay
+  /// eingereicht wurde, und wann wegen einer Erstnachricht mit fremdem
+  /// Schluessel nachgesehen (§13).
+  final _belegGereicht = <String, DateTime>{};
+  final _fremdGefragt = <String, DateTime>{};
+
   /// Wann die Liste einer Gegenstelle zuletzt nachgeladen wurde, weil Post
   /// von einem unbekannten Geraet kam.
   final _listeGefragt = <String, DateTime>{};
@@ -555,11 +594,10 @@ class RealMessengerCore implements MessengerCore {
   /// (§12.4) — null, wenn er liefert, was wir kennen.
   int? _relayVerschweigt;
 
-  /// Ob der Server dieses Geraet nicht hereinlaesst, WEIL ER EINE AELTERE
-  /// GERAETELISTE HAT, als es selbst schon kennt: er hat Daten verloren, und ein
-  /// anderes Geraet meldete sich zuerst neu an. Zurueck geht dieses hier nicht
-  /// ([_nimmListe]), und bis 25.12.2026 stand nur "Keine Verbindung" da, mit dem
-  /// Rat, das Netz zu pruefen.
+  /// Ob der Server Daten verloren hat und dieses Geraet deshalb nicht
+  /// weiterkommt (docs/GERAETEABMELDUNG.md §13): er fuehrt eine aeltere
+  /// Geraeteliste ohne es, oder er hat einen Beleg fuer eine neuere ohne es.
+  /// Welches Geraet bleibt, entscheidet der Nutzer ([setzeZurueck]).
   bool get listeBeimServerAelter => _listeBeimServerAelter;
   bool _listeBeimServerAelter = false;
 
@@ -1267,6 +1305,7 @@ class RealMessengerCore implements MessengerCore {
     }
 
     _prefs = _chats!.ladeEinstellungen();
+    _eigener = EigenerServer.ausText(db.meta(_serverMerker));
     _setzeNetzweg();
     _planeGeplante();
     // Was waehrend der App-Pause abgelaufen ist, verschwindet beim Start —
@@ -1642,7 +1681,8 @@ class RealMessengerCore implements MessengerCore {
       return;
     }
 
-    if (_conn == ConnectionState.online ||
+    if (_wechseltServer ||
+        _conn == ConnectionState.online ||
         _conn == ConnectionState.connecting) {
       return;
     }
@@ -1735,6 +1775,7 @@ class RealMessengerCore implements MessengerCore {
       // Relays bekommt nur, wer gerade verbunden ist.
       unawaited(_pruefeBeitritte());
       _wiederholeKontaktanfragen();
+      unawaited(_frageFehlendeNach());
       _erinnereWartende();
     } catch (fehler) {
       // Vertragsregel: Netzwerkprobleme werden nicht geworfen.
@@ -2768,14 +2809,18 @@ class RealMessengerCore implements MessengerCore {
   final _amNetz = <String>{};
 
   /// [_darfEmpfangen], ohne dass die anderen Absender darauf warten.
-  Future<bool> _darfNachNachfrage(String von, int vonGeraet) async {
+  Future<bool> _darfNachNachfrage(String von, int vonGeraet) =>
+      _amNetzFuer(von, vonGeraet, () => _darfEmpfangen(von, vonGeraet));
+
+  Future<bool> _amNetzFuer(
+      String von, int vonGeraet, Future<bool> Function() frage) async {
     final schluessel = '$von:$vonGeraet';
     _amNetz.add(schluessel);
     for (final tor in _tore[schluessel] ?? const <Completer<void>>[]) {
       if (!tor.isCompleted) tor.complete();
     }
     try {
-      return await _darfEmpfangen(von, vonGeraet);
+      return await frage();
     } finally {
       _amNetz.remove(schluessel);
     }
@@ -3092,6 +3137,7 @@ class RealMessengerCore implements MessengerCore {
     required bool ueberNaehe,
     required int? nachweisFuer,
     required DateTime am,
+    bool nachgesehen = false,
   }) async {
     final store = _store;
     final chats = _chats;
@@ -3100,6 +3146,7 @@ class RealMessengerCore implements MessengerCore {
     // einem unawaited-Ablauf, den niemand faengt.
     if (store == null || chats == null) return false;
     _platzWohlFrei(von, vonGeraet);
+    if (!ueberNaehe) _istDochHier(von);
 
     // BLOCKIERT (Paket "blockieren", Dezember 2026): STILL VERWERFEN, und zwar
     // VOR allem anderen — vor der Geraeteliste (die fragte sonst beim Relay
@@ -3207,6 +3254,22 @@ class RealMessengerCore implements MessengerCore {
       neueSitzung = huelle.startetSitzung;
     } catch (fehler) {
       // Dasselbe fuer den Fehlerweg: `_behandleEingangsfehler` schreibt fest.
+      if (!identical(_store, store)) return false;
+      // VIELLEICHT KENNEN WIR NUR SEINE NEUE LISTE NICHT: einmal nachsehen und
+      // noch einmal pruefen. Die Sitzung ist zurueckgenommen, der Umschlag
+      // laesst sich also wieder oeffnen.
+      if (fehler is FremdesGeraet &&
+          !nachgesehen &&
+          await _listeWurdeNeuer(von, vonGeraet)) {
+        return _oeffneUmschlag(
+            von: von,
+            vonGeraet: vonGeraet,
+            umschlag: umschlag,
+            ueberNaehe: ueberNaehe,
+            nachweisFuer: nachweisFuer,
+            am: am,
+            nachgesehen: true);
+      }
       if (!identical(_store, store)) return false;
       final kamSchon = _signalRepo!.kenntUmschlag(abdruck) ||
           _signalRepo!.kenntUmschlag('!$abdruck');
@@ -5310,6 +5373,7 @@ class RealMessengerCore implements MessengerCore {
     final chats = _chats;
     final store = _store;
     if (chats == null || store == null) return;
+    final orte = _liesAnhangOrte(_db!.raw);
     for (final n in chats.nachzuegler()) {
       if (!_relayOffen || !identical(_store, store)) return;
       // DER RELAY BREMST: der Rest wartet auf den Wecker. Es koennen Hunderte
@@ -5325,6 +5389,11 @@ class RealMessengerCore implements MessengerCore {
       // kostet jedes Mal einen Einmalschluessel.
       final da = _bekannteGeraete(store, n.an).where(n.geraete.contains);
       if (da.isEmpty || da.every((g) => _istPlatzVoll(n.an, g))) continue;
+      // Am anderen Server liegt die Datei, auf die sie zeigt.
+      if (orte['${n.chat}/${n.id}'] case final wo?
+          when wo != relayUri.toString()) {
+        continue;
+      }
       final p = _nutzlastFuer(chats, n);
       if (p == null) {
         chats.vergissNachzuegler(n);
@@ -6141,6 +6210,8 @@ class RealMessengerCore implements MessengerCore {
         ? null
         : _chats?.merkeEmpfaenger(gid, nachricht, g.mitglieder, myId);
     var liegt = false;
+    // Wer nicht an diesem Server ist: geloescht, oder (noch) an einem anderen.
+    final fehlen = <String>{};
     for (final m in g.mitglieder) {
       if (m == myId || schon.contains(m) || quittiert.contains(m)) continue;
       if (gehtAn != null && !gehtAn.contains(m)) continue;
@@ -6155,7 +6226,7 @@ class RealMessengerCore implements MessengerCore {
         if (b.weg == Weg.liegt &&
             stand.draussen.isEmpty &&
             b.grund.contains(zieladresseUnbekannt)) {
-          schon.add(m);
+          fehlen.add(m);
           continue;
         }
         if (b.weg == Weg.liegt) {
@@ -6168,7 +6239,7 @@ class RealMessengerCore implements MessengerCore {
         if (e.statusCode != 404) {
           liegt = true;
         } else {
-          schon.add(m);
+          (_warWoanders ? fehlen : schon).add(m);
         }
       } catch (e) {
         _schreibenScheiterte(e);
@@ -6184,6 +6255,14 @@ class RealMessengerCore implements MessengerCore {
       schon.add(myId);
     }
     if (liegt) return const Wegbescheid(Weg.liegt, 'ein Mitglied liegt');
+    if (fehlen.isNotEmpty && nachricht != null) {
+      // NACH EINEM WECHSEL IST OFT NOCH NIEMAND HIER. Dann wartet sie auf der
+      // Uhr, statt "gesendet" zu heissen.
+      if (_warWoanders && quittiert.isEmpty && !schon.any((m) => m != myId)) {
+        return const Wegbescheid(Weg.liegt, 'noch niemand ist an diesem Server');
+      }
+      _merkeFuerSpaeter(gid, nachricht, fehlen);
+    }
     _gruppeDraussen.remove(schluessel);
     final draussen = schon.any((m) => m != myId) || quittiert.isNotEmpty;
     return Wegbescheid(Weg.relay, draussen ? 'an alle' : 'an niemanden erreichbar');
@@ -6927,6 +7006,13 @@ class RealMessengerCore implements MessengerCore {
       throw const NurNahbereichException();
     }
 
+    // VOM VORIGEN SERVER: hier gibt es die Datei nicht. Danach zu fragen hiesse
+    // "gibt es nicht (mehr)", und dabei bliebe es auch nach dem Zurueckstellen.
+    if (_anhangServer(contactId, messageId) case final wo?
+        when wo != relayUri.toString()) {
+      throw const AnhangAmAnderenServer();
+    }
+
     // DERSELBE ABSENDER WIE OBEN — er steht am Eintrag, und alle spaeteren
     // Zustandsschreiben ([_setzeAnhang]) nehmen ihn ebenfalls von dort.
     final text = chats.rezeptText(contactId, eintrag.senderId, messageId);
@@ -7268,18 +7354,8 @@ class RealMessengerCore implements MessengerCore {
     _lagerClient = null;
   }
 
-  /// relay.bitdm.net → dateien.bitdm.net, 127.0.0.1:8099 → 127.0.0.1:8099.
-  ///
-  /// Der zweite Fall ist der Testfall: dort laeuft beides auf demselben
-  /// Rechner. In der Freigabe steht der Name ausdruecklich in der
-  /// Einstellung — geraten wird nur, wenn nichts dasteht.
-  static Uri lagerAdresse(Uri relay) {
-    final host = relay.host;
-    if (host.startsWith('relay.')) {
-      return relay.replace(host: 'dateien.${host.substring(6)}');
-    }
-    return relay;
-  }
+  /// Siehe [lagerZu].
+  static Uri lagerAdresse(Uri relay) => lagerZu(relay);
 
   // ══════════════════════════════════════════════════════════ Einstellungen
 
@@ -7801,6 +7877,12 @@ class RealMessengerCore implements MessengerCore {
 
     var ziele = _bekannteGeraete(store, an);
 
+    // NICHT AN DIESEM SERVER: gar nicht erst verschluesseln. Jeder Umschlag,
+    // den er mit "Zieladresse unbekannt" abweist, kostet einen Schluessel der
+    // Sitzung, und wer seinen Server wechselt, wartet auf manchen wochenlang.
+    // Nachgefragt wird ohne Umschlag ([_frageFehlendeNach]).
+    if (ziele.isNotEmpty && _fehltHier(an, p.kind)) return _nichtHier(an);
+
     if (ziele.isEmpty && _listeVeraltet(an)) {
       // Ohne Buendelabruf: der braechte nur Geraete, an die jetzt ohnehin
       // nichts geht, und kostete jedes Mal ihre Einmalschluessel.
@@ -7863,6 +7945,7 @@ class RealMessengerCore implements MessengerCore {
       // die Nachricht an die bekannten Geraete hinaus. Die eigene Adresse ist
       // ausgenommen — die frischt `connect()` auf, nicht das Fenster.
       ziele = await _frischeGeraeteAuf(store, an, ziele);
+      if (_fehltHier(an, p.kind)) return _nichtHier(an);
     }
 
     // EINMAL VERPACKT UND MEHRFACH VERSCHLUESSELT. `toBytes` fuellt auf 256er-
@@ -7994,6 +8077,10 @@ class RealMessengerCore implements MessengerCore {
           final liste = _listeVon(an);
           if (liste != null && liste.kennungen.contains(g)) {
             _relayKenntNicht['$an:$g'] = DateTime.now().add(geraeteFenster);
+            // HAT DIE PERSON SIE AUF EINEM ANDEREN GERAET, ist sie gesendet;
+            // dieses bekommt sie nachgereicht wie eines ohne Platz.
+            stand.liegt.remove(g);
+            stand.voll.add(g);
             unawaited(_holeListeNach(an));
           } else {
             await store.deleteSession(ziel);
@@ -8022,6 +8109,13 @@ class RealMessengerCore implements MessengerCore {
       _relayHatGebremst();
     } else if (ueberRelay) {
       _bremsPause = bremsPauseAnfang;
+    }
+    if (ueberRelay) {
+      _merkeUnbekannt(an, false);
+    } else if (gruende.any((g) => g.contains(zieladresseUnbekannt))) {
+      _merkeUnbekannt(an, true);
+      // Damit der naechste Lauf der App zuerst fragt und nicht verschluesselt.
+      _chats?.setzeGeraeteGeprueft(an, 0);
     }
 
     // DRAUSSEN ERST, WENN JEDES ZIELGERAET ANGENOMMEN HAT.
@@ -8551,7 +8645,15 @@ class RealMessengerCore implements MessengerCore {
       final neu = await _bauSitzungen(store, an, await relay.fetchBundle(an));
       stemple();
       return neu.isEmpty ? bekannt : neu;
-    } catch (_) {
+    } catch (e) {
+      if (e is RelayException && e.statusCode == 404) {
+        // DER RELAY KENNT DIE ADRESSE NICHT, das ist eine Antwort. Ohne Stempel:
+        // auch der naechste Lauf der App soll fragen, bevor er verschluesselt.
+        // Dass jetzt nicht jede Nachricht fragt, macht [_fehltHier].
+        if (identical(_relay, relay)) _merkeUnbekannt(an, true);
+        _chats?.setzeGeraeteGeprueft(an, 0);
+        return bekannt;
+      }
       // KEIN VOLLER STEMPEL, ABER AUCH KEIN "SOFORT WIEDER": ohne jeden
       // Vermerk kostete ein dauerhaft scheiternder Abruf ZWEI /prekey-GETs je
       // gesendeter Nutzlast, Quittungen eingeschlossen. Der Stempel wird so
@@ -8777,6 +8879,13 @@ class RealMessengerCore implements MessengerCore {
       // Womit es NICHT mehr gehen darf, steht an der Nachricht.
       final Payload p;
       try {
+        // DAS LAGER LOESCHT NACH VIERZEHN TAGEN. So lange kann eine Datei auf
+        // jemanden warten, der noch nicht an diesem Server ist; danach kaeme
+        // nur noch eine Anleitung ins Leere. "Noch einmal senden" laedt neu hoch.
+        if (m.kind == MessageKind.anhang &&
+            DateTime.now().toUtc().difference(m.timestamp) > anhangHaeltBis) {
+          throw StateError('die Stuecke von ${m.id} sind abgelaufen');
+        }
         p = nachversand(m, _fristFuer(m.chatId),
             rezept: m.kind == MessageKind.anhang
                 ? chats.rezeptText(m.chatId, myId, m.id)
@@ -9294,6 +9403,8 @@ class RealMessengerCore implements MessengerCore {
     _vergissListenZustand();
     _geraeteStand = ListenStand.unbekannt;
     _trenneNebenher();
+    _eigener = null;
+    _leitung.vergiss();
     // Die Geheimnisse sind aus der Identitaet gerechnet, die gleich faellt.
     // Sie stehenzulassen hiesse, nach dem Loeschen im Arbeitsspeicher noch
     // Werte zu haben, mit denen sich Kontakte wiedererkennen liessen. Der Funk
@@ -9567,6 +9678,7 @@ class RealMessengerCore implements MessengerCore {
     // DATENBANK UND SCHLUESSEL FALLEN VOR DEM ERSTEN WARTEN, egal ob Relay
     // oder Funk noch antworten.
     _trenneNebenher();
+    _eigener = null;
     _vergissKontaktwissen();
     _db?.close();
     _db = null;

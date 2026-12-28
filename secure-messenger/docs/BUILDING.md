@@ -103,9 +103,19 @@ curl -fsSL https://raw.githubusercontent.com/Henner4746/BitDM/main/secure-messen
 > **Everyone involved needs the same relay.** There is no federation between
 > instances. Two people on different relays cannot message each other.
 
+In the app you set it under **Settings → Connection → Server**, or right in the
+first step of the setup. BitDM checks the address before it switches. What
+happens to contacts, groups and waiting messages, and how to get back:
+[`docs/EIGENER-SERVER.md`](EIGENER-SERVER.md) (German).
+
+You only need to build the app yourself if it should come with your server from
+the start, for the web app for example:
+`--dart-define=BITDM_RELAY=https://relay.example.org`, plus `BITDM_LAGER` and
+`BITDM_RELAY_ONION` if needed.
+
 Attachments need a second, separate blob store. Set up the relay and forget
-the store and attachments fail with an error that looks like a network
-problem. See [`docs/ZWISCHENLAGER.md`](ZWISCHENLAGER.md).
+the store and attachments fail. “Check” in the app tells you beforehand. See
+[`docs/ZWISCHENLAGER.md`](ZWISCHENLAGER.md).
 
 ## Layout
 

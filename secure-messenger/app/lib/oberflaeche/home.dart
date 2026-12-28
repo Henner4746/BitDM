@@ -74,9 +74,11 @@ import '../core/feldnamen.dart';
 import '../core/fenster.dart';
 import '../core/fenster_fokus.dart';
 import '../core/glas.dart';
+import '../core/material_farben.dart';
 import '../core/geheime_ablage.dart';
 import '../core/fern_codewort.dart';
 import '../core/meldung.dart';
+import '../core/passwortmanager.dart';
 import '../core/push.dart';
 import '../core/nutzungsregeln.dart';
 import '../core/qr_bild.dart';
@@ -98,6 +100,9 @@ import '../data.dart';
 import '../emoji_schrift.dart';
 import '../texte/hilfe.dart'
     show hilfeFragen, hilfeVersteckt, hilfeKuerzelAnzahl;
+import '../texte/hilfe_suche.dart' show einstSuchform, hilfeSuche, suchwoerter;
+import '../texte/notlage.dart' show Notlage, notlage, notlageWege;
+import '../texte/hilfe_worte.dart' show einstMehrWorte;
 import '../geraete_seite.dart';
 import '../fassung.dart';
 import '../formatierung.dart';
@@ -108,12 +113,15 @@ import '../themen.dart';
 import '../painters.dart';
 import '../fido_probe_screen.dart';
 import '../qr_scan_screen.dart';
+import '../server_seite.dart';
 import '../core/id_finden.dart';
 import '../core/qr_aus_bild.dart';
 import '../kamera_foto_screen.dart';
 import 'app_thema.dart';
 import 'apple_bogen.dart';
+import 'apple_gleiten.dart';
 import 'apple_halten.dart';
+import 'apple_haptik.dart';
 import 'apple_spiegel.dart';
 import 'apple_stil.dart';
 import 'apple_teile.dart';
@@ -137,6 +145,12 @@ import 'home/einladen_blatt.dart';
 import 'home/ios_hinweis.dart';
 import 'leisten_saeule.dart';
 import 'lesbar.dart';
+import 'm3_fenster.dart';
+import 'm3_stil.dart';
+import 'm3_teile.dart';
+import 'retro_stil.dart';
+import 'retro_teile.dart';
+import 'retro_zeichen.dart';
 import 'markierbar.dart';
 import 'meldung.dart';
 import 'listenzeit.dart';
@@ -160,10 +174,30 @@ part 'home/apple_wallet.dart';
 part 'home/apple_woerter.dart';
 part 'home/apple_zeit.dart';
 part 'home/glas_teile.dart';
+part 'home/m3_rahmen.dart';
+part 'home/m3_bausteine.dart';
+part 'home/m3_liste.dart';
+part 'home/m3_chat.dart';
+part 'home/m3_einst.dart';
+part 'home/m3_seiten.dart';
+part 'home/m3_sperre.dart';
+part 'home/m3_info.dart';
+part 'home/m3_einstieg.dart';
+part 'home/m3_kontakt.dart';
+part 'home/m3_dialoge.dart';
+part 'home/m3_wallet.dart';
+part 'home/retro_bausteine.dart';
+part 'home/retro_rahmen.dart';
+part 'home/retro_liste.dart';
+part 'home/retro_chat.dart';
+part 'home/retro_einst.dart';
+part 'home/retro_sperre.dart';
 part 'home/sperre.dart';
 part 'home/zugriff.dart';
 part 'home/notfall.dart';
+part 'home/ostereier.dart';
 part 'home/identitaet.dart';
+part 'home/passwortmanager.dart';
 part 'home/teile_verteilen.dart';
 part 'home/wiederherstellung.dart';
 part 'home/verschluesselung.dart';
@@ -207,10 +241,14 @@ part 'home/einstellungen.dart';
 part 'home/sicherung_ablauf.dart';
 part 'home/nahbereich.dart';
 part 'home/hilfe.dart';
+part 'home/mehr_dazu.dart';
 part 'home/tastatur.dart';
 part 'home/navigation.dart';
 part 'home/alte_daten.dart';
 part 'home/browser_start.dart';
+part 'home/einstieg.dart';
+part 'home/erster_kontakt.dart';
+part 'home/woerter_sichern.dart';
 part 'home/blockieren.dart';
 part 'home/einladungslink.dart';
 part 'home/teilen.dart';
@@ -218,6 +256,8 @@ part 'home/sperre_frage.dart';
 part 'home/hinweis_erlaubnis.dart';
 part 'home/meldung_ziel.dart';
 part 'home/gruppen_mitglied.dart';
+part 'home/server.dart';
+part 'home/beistand.dart';
 
 class Home extends StatefulWidget {
   const Home({super.key, required this.state, this.einladungen});
@@ -268,30 +308,41 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
 
   // ── Felder von home/identitaet.dart
 
-  /// Die laufende Kontrolle der zwoelf Woerter auf 'phrase', oder null
-  /// (lib/core/woerter_probe.dart). Haelt die drei abgefragten Woerter —
-  /// deshalb vergisst [_raeumeOberflaecheAuf] sie mit.
-  WoerterProbe? _probe;
+  /// Was der Passwortmanager in Schritt 2 zuletzt gesagt hat, oder null.
+  PmStand? _pmErgebnis;
 
-  /// Ob der Schutz-Schritt ('secure') nach einem Wiederherstellen dasteht und
-  /// nicht nach dem Anlegen. Dann geht es danach zur Chatliste statt zu "Meine
-  /// ID" ([_Navigation.go]).
-  bool _schutzNachUmzug = false;
-
-  /// Welche Nummern (1 bis 12) bei der letzten Kontrolle nicht stimmten: dann
-  /// steht der Hinweis ueber der Liste. Leer: nichts zu sagen.
-  List<int> _probeFalsch = const [];
-
-  /// Ob die Kontrolle stimmt: dann steht auf 'phrase' der naechste Schritt.
-  bool _probeGeschafft = false;
-
-  /// Ob das letzte "Identität erstellen" scheiterte: dann steht auf 'onboard',
+  /// Ob das letzte "Los geht’s" scheiterte: dann steht auf 'onboard',
   /// dass nichts angelegt wurde ([doCreate]).
   bool _anlegenGescheitert = false;
 
-  /// Ob in diesem Lauf schon an die Kontrolle erinnert wurde — oder gerade
-  /// erst "Spaeter" gesagt (identitaet.dart, [_erinnereAnWoerter]).
-  bool _woerterErinnert = false;
+  // ── Felder von home/einstieg.dart
+
+  /// Der Fuss mit den Knoepfen im Einstieg, und wie weit seine Oberkante ueber
+  /// dem unteren Rand liegt. Fuer [_meldungsRand].
+  final _fussSchluessel = GlobalKey(debugLabel: 'Fuss des Einstiegs');
+
+  double _fussOben = 0;
+
+  // ── Felder von home/erster_kontakt.dart
+
+  /// Ob in Schritt 3 schon etwas geteilt wurde: dann heisst der leise Weg
+  /// "Weiter" und nicht mehr "Überspringen".
+  bool _erstGeteilt = false;
+
+  /// Ob "Kontakt hinzufuegen" aus Schritt 3 aufging: dorthin fuehrt Zurueck.
+  bool _addVonErstkontakt = false;
+
+  // ── Felder von home/woerter_sichern.dart
+
+  /// Die Karte "Sichere deine zwölf Wörter" ist fuer diesen Lauf weggetippt.
+  bool _woerterKarteZu = false;
+
+  /// Ob die Identitaet erst in diesem Lauf angelegt oder zurueckgeholt wurde:
+  /// dann wartet die Karte "App-Passwort" bis zum naechsten Start.
+  bool _ebenEingerichtet = false;
+
+  /// Die Frage nach dem ersten Austausch wird nach diesem Bild gestellt.
+  bool _woerterFrageGeplant = false;
 
   // ── Felder von home/rahmen.dart
 
@@ -375,8 +426,15 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
 
   /// Dasselbe fuer die Leiste unten, nur unter dem Finger (home/apple_hand.dart).
   double _appleFussHoehe = 0;
-  int? _systemAkzentWert;
-  Color? get _systemAkzent => switch (_systemAkzentWert) { final w? => Color(w), _ => null };
+
+  // ── Nur im Thema "Material" (home/m3_*.dart)
+
+  /// Hell oder dunkel und die Farben des Systems.
+  MaterialStand _materialStand = MaterialFarben.instanz.stand.value;
+
+  /// Je Seite: wie weit sie gerollt ist. Daran haengt der kleine Titel im Kopf und sein Grund.
+  final _m3Gerollt = <String, ValueNotifier<double>>{};
+  final _m3Feste = <String, GlobalKey>{};
 
   /// Das Glas des Fensters.
   final _glas = GlasFormen();
@@ -407,9 +465,6 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// dafuer wieder aufgeht ([doWipe]).
   bool _loeschenGescheitert = false;
 
-  /// iPhone in "Liquid Glass": ob die lange Erklaerung zu den zwoelf Woertern offen steht
-  /// (home/apple_woerter.dart).
-  bool _woerterMehr = false;
 
   /// Gerade wird alles geloescht ([doWipe]).
   bool _loescht = false;
@@ -582,6 +637,15 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// noch einmal zeigen" wieder da, obwohl die Ablage laengst leer war.
   DateTime? woerterKopiert;
 
+  /// Der Passwortmanager ist gerade dran: ein zweiter Tipp tut nichts.
+  bool _pmLaeuft = false;
+
+  /// Zaehlt weiter, sobald ein laufendes Holen nichts mehr gilt: weggegangen, gesperrt, geloescht.
+  int _pmLauf = 0;
+
+  /// Die zwoelf Woerter im Feld kamen aus dem Passwortmanager (home/passwortmanager.dart).
+  bool _pmGeholt = false;
+
   /// Was das letzte "Anfrage senden" bewirkt hat; null, solange es nichts zu
   /// sagen gibt. Bis 15.10.2026 ein bool, und "wahr" hiess immer "Anfrage
   /// gesendet" — siehe [Hinzugefuegt].
@@ -616,7 +680,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   // Siehe lib/themen.dart. Hier liegt nur, welches gerade gilt und wie weit
   // ein Wechsel ist.
 
-  List<Thema> _themen = bauThemen(glas: Glas.instanz.stand.value);
+  List<Thema> _themen = bauThemen(
+      glas: Glas.instanz.stand.value, material: MaterialFarben.instanz.stand.value);
 
   late Thema _thema = _themen.first;
 
@@ -694,11 +759,16 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
   /// Welche Einstellung nach einem Treffer ins Bild rollt und aufleuchtet.
   String? _einstZiel;
 
-  /// Welche Frage der Hilfe schon offen ist, wenn man aus der Suche kommt.
+  /// Welche Frage der Hilfe schon offen ist, wenn man aus der Suche oder von einem
+  /// "Mehr dazu" kommt.
   String? _hilfeOffen;
 
-  /// Von welcher Seite der Einstellungen es in die Hilfe, den Verbindungstest oder die Anleitung
-  /// zum Nahbereich ging: dorthin fuehrt Zurueck.
+  /// Die Suche in der Hilfe: erst da, wenn jemand auf die Lupe tippt.
+  bool _hilfeSucht = false;
+  final hilfeSuchCtl = TextEditingController();
+  final _hilfeSuchFokus = FocusNode();
+
+  /// Von welcher Seite es in die Hilfe oder den Verbindungstest ging: dorthin fuehrt Zurueck.
   String _einstVon = 'set';
 
   /// Ob die Sammelzeile "3 offene Anfragen" aufgeklappt ist (kontaktweg.dart).
@@ -827,19 +897,16 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
       _ziehThemaNach();
     }
     lang = st.anzeigeSprache ?? lang;
-    // Material You: die Akzentfarbe des Systems faerbt die Material-Themen.
-    unawaited(SystemFarbe.akzent().then((farbe) {
-      if (farbe == null || !mounted) return;
-      setState(() {
-        _systemAkzentWert = farbe;
-        _themen = bauThemen(systemAkzent: Color(farbe), glas: _glasStand);
-        _thema = _themen.firstWhere((t) => t.id == _thema.id, orElse: () => _thema);
-      });
-      if (_vonThema == null) anzeigeThema.value = _thema;
-    }));
+    // Material You: hell und dunkel und die Farben des Systems, jetzt und bei jeder Aenderung.
+    MaterialFarben.instanz.stand.addListener(_materialGeaendert);
+    unawaited(MaterialFarben.instanz.starte());
     // Ob es einen Mikrofonknopf gibt, entscheidet die Plattform — einmal
     // gefragt, beim Start.
     unawaited(st.pruefeSprache());
+    // Ebenso, ob die zwoelf Woerter in einen Passwortmanager koennen.
+    unawaited(Passwortmanager.dieser.frage().then((_) {
+      if (mounted && Passwortmanager.dieser.weg != PmWeg.keiner) setState(() {});
+    }));
     // Der Rahmen der beiden mehrzeiligen Felder haengt am Fokus, also muss ein
     // Fokuswechsel neu zeichnen lassen.
     //
@@ -898,7 +965,6 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
       if (!mounted) return;
       // Wer schon eine Identitaet hat, sieht das Onboarding nicht wieder.
       setState(() => screen = st.hatIdentitaet ? 'chats' : 'onboard');
-      _erinnereAnWoerter();
       unawaited(_leseHinweise());
       _bioFaellig = st.gesperrt;
       _frageBioVonSelbst();
@@ -919,7 +985,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     final geloeschtWorden = st.bereit && !identitaetJetzt && _hatteIdentitaet;
     _warGesperrt = gesperrtJetzt;
     _hatteIdentitaet = identitaetJetzt;
-    if (gesperrtWorden || geloeschtWorden) _raeumeOberflaecheAuf();
+    if (gesperrtWorden || geloeschtWorden) _raeumeOberflaecheAuf(geloescht: geloeschtWorden);
     if (entsperrtWorden) unawaited(_holeBezug());
     // DIE IDENTITAET IST WEG — dann auch die Woerter aus der Zwischenablage,
     // falls sie dort noch stehen. Nach einer Panik- oder Fernloeschung holten
@@ -959,7 +1025,12 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     }
     _planeFernAnzeige();
     _uebernimmEinstellungen();
-    _erinnereAnWoerter();
+    // IM BROWSER MIT GERADE GESETZTEM PASSWORT zugesperrt, waehrend die zwoelf
+    // Woerter dastanden: die sind danach vergessen, und die Seite waere leer.
+    // Dann geht es mit Schritt 3 weiter; die Karte ueber den Chats bleibt.
+    if (entsperrtWorden && screen == 'phrase' && st.frischePhrase == null) {
+      _zumErstenKontakt();
+    }
     // NICHT NUR BEIM BAUEN: ohne Fenster zeichnet Flutter nichts.
     _meldeLeiste();
     setState(() {});
@@ -1010,7 +1081,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
 
   /// Schliesst alles, was ueber dem Bildschirm liegt, und vergisst, was
   /// eingetippt oder angezeigt war — beim Sperren und beim Loeschen.
-  void _raeumeOberflaecheAuf() {
+  void _raeumeOberflaecheAuf({bool geloescht = false}) {
     // Das Kamerafenster gehoert dem Mac, der Navigator kennt es nicht.
     if (_amMac) unawaited(QrKamera.schliesse());
     // Gleich geht auch die Frage nach dem Weiterreichen zu. Das ist keine
@@ -1032,7 +1103,6 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     empfangFehler = null;
     _sperrHilfe = false;
     _sperrMehr = false;
-    _woerterMehr = false;
     enroll = null;
     stickSchritt = null;
     laeuftZeile = null;
@@ -1059,6 +1129,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     _einstStellen.clear();
     einstSuchCtl.clear();
     _einstZiel = _hilfeOffen = null;
+    _hilfeSucht = false;
+    hilfeSuchCtl.clear();
     stickPinCtl.clear();
     pwCtl.clear();
     pwCtl2.clear();
@@ -1078,9 +1150,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     _einladungsId = null;
     codeCtl.clear();
     phraseCtl.clear();
-    // Die Kontrolle der zwoelf Woerter haelt drei davon (identitaet.dart).
-    _probe?.vergiss();
-    _probe = null;
+    _pmGeholt = false;
+    _pmLauf++;
+    Passwortmanager.dieser.brichAb(geloescht: geloescht);
     // DAS MIKROFON LAEUFT NICHT HINTER DER SPERRE WEITER.
     if (_aufnahmeSeit != null) unawaited(_verwirfAufnahme());
   }
@@ -1251,6 +1323,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
 
   void _glasGeaendert() => _nimmGlasStand();
 
+  void _materialGeaendert() => _nimmMaterialStand();
+
   void _teilenGeaendert() {
     if (mounted) setState(() {});
   }
@@ -1300,7 +1374,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     if (_aufIphone) {
       s = s.replaceAll('{bio}', _bioSorte == BiometrieSorte.finger ? 'Touch ID' : 'Face ID');
     }
-    return _apple != null && _inVersalien.contains(k) ? gross(s.toLowerCase()) : s;
+    return (_apple != null || _m3 != null || _retro != null) && _inVersalien.contains(k) ? gross(s.toLowerCase()) : s;
   }
 
   @override
@@ -1308,6 +1382,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     WidgetsBinding.instance.removeObserver(this);
     _fensterFokus.schluss();
     Glas.instanz.stand.removeListener(_glasGeaendert);
+    MaterialFarben.instanz.stand.removeListener(_materialGeaendert);
+    for (final g in _m3Gerollt.values) {
+      g.dispose();
+    }
     _aufnahmeTakt?.cancel();
     _wanderTakt?.cancel();
     _wechsel.dispose();
@@ -1340,6 +1418,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     draftCtl.dispose();
     suchCtl.dispose();
     einstSuchCtl.dispose();
+    hilfeSuchCtl.dispose();
+    _hilfeSuchFokus.dispose();
     addCtl.dispose();
     nameCtl.dispose();
     codeCtl.dispose();
@@ -1424,15 +1504,21 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
     // und Wiederherstellen enden an vielen Stellen, gebaut wird nach jeder.
     _planeEinladung();
     _planeSprung();
+    _planeWoerterFrage();
     _missNavigation();
 
-    if (_glasHier || _glasEigen) Glas.instanz.setze(an: _apple != null);
+    // AUCH "MATERIAL" REICHT UNTER UHR UND KNOPFLEISTE DURCH: dafuer ist derselbe Umbau des
+    // Fensters da (EigenerGlasStand). Auf Mac und iPhone gehoert er dem Glas.
+    if (_glasHier || _glasEigen) {
+      Glas.instanz.setze(an: _apple != null || _m3 != null && !_glasHier);
+    }
     if (_glasEigen) _glasNachfuehren();
     _meldeLeiste();
 
     // "LIQUID GLASS" AUF DEM IPHONE reicht unter Uhr und Balken durch und rechnet selbst mit
     // der Tastatur (home/apple_hand.dart).
-    final hand = _apple != null && appleHand;
+    // "MATERIAL" TUT DAS UEBERALL (home/m3_rahmen.dart).
+    final hand = _apple != null && appleHand || _m3 != null;
     final thema = Theme.of(context);
     final Widget geruest = Theme(
       // NUR FUER DIE MELDUNGEN AM UNTEREN RAND: sie werden im Scaffold gebaut
@@ -1440,7 +1526,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
       data: thema.copyWith(
           snackBarTheme: thema.snackBarTheme.copyWith(insetPadding: _meldungsRand)),
       child: Scaffold(
-      backgroundColor: p.bg,
+      // In "Retro" stehen Fenster auf einem Schreibtisch.
+      backgroundColor: _retro?.tisch ?? p.bg,
       resizeToAvoidBottomInset: !hand,
       body: _escapeAusFeld(SafeArea(
         top: !hand,
@@ -1449,7 +1536,11 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
         bottom: false,
         child: Stack(
           children: [
-            if (_apple != null)
+            if (_m3 != null)
+              Positioned.fill(child: _m3Geruest())
+            else if (_retro != null)
+              Positioned.fill(child: _retroGeruest())
+            else if (_apple != null)
               Positioned.fill(child: hand ? _handGeruest() : _appleGeruest())
             else if (_amSchreibtisch)
               SafeArea(top: false, child: mitFernBanner(schreibtischGeruest()))
@@ -1498,6 +1589,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
       floatingActionButton:
           (!kDebugMode ||
                   !const bool.fromEnvironment('BITDM_SPRUNGKNOPF', defaultValue: true) ||
+                  // In "Material" laege er auf "Senden" und auf dem Reiter "Einstellungen".
+                  _m3 != null || _retro != null ||
                   sheet || panic || enroll != null)
               ? null
               : FloatingActionButton.small(
@@ -1537,7 +1630,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
                 // Schwarz hinter die Uhr: im hellen Thema ein grauer Balken.
                 statusBarColor: Colors.transparent,
                 // Eigenes Glas reicht unter der Knopfleiste durch.
-                systemNavigationBarColor: hand && eigenesGlas ? Colors.transparent : p.navbg,
+                systemNavigationBarColor: hand && (eigenesGlas || _m3 != null) ? Colors.transparent : p.navbg,
                 systemNavigationBarDividerColor: Colors.transparent,
                 systemNavigationBarIconBrightness:
                     _schriftThema.dunkel ? Brightness.light : Brightness.dark,
@@ -1552,7 +1645,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver, TickerProvider
           // Glas bis an den Rand wandert nicht mit: dort stuende sonst ein Strich.
           _imFenster
               ? geruest
-              : ColoredBox(color: p.bg, child: Einbrennschutz(an: !hand, child: geruest)),
+              : ColoredBox(color: _retro?.tisch ?? p.bg, child: Einbrennschutz(an: !hand, child: geruest)),
+          ?_randwisch(),
         ]),
       )),
     );

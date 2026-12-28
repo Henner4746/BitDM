@@ -43,6 +43,16 @@
     liste = liste.filter(function (i) { return punkte[i] * 2 >= beste; }).sort(function (a, b) { return punkte[b] - punkte[a] || a - b; }).slice(0, 5);
     return liste.length || tipp ? liste : suche(frage, sp, true);
   }
+  // Unter einem Spruch nur, was sicher gemeint sein kann: das Wort selbst steht im Titel oder in den Suchwoertern.
+  // Findet sich in dieser Sprache nichts, zaehlt die andere: "secret" tippt auch, wer deutsch liest.
+  function sicher(frage, sp) { var l = genau(frage, sp); return l.length ? l : genau(frage, 1 - sp); }
+  function genau(frage, sp) {
+    var worte = form(frage).split(' ').filter(function (w) { return w && !fuell[w]; });
+    return suche(frage, sp, true).filter(function (i) {
+      var f = daten.seiten[i].f[sp];
+      return worte.some(function (w) { return f.t.concat(f.w).some(function (x) { return x === w || w.length >= 5 && x.indexOf(w) === 0; }); });
+    });
+  }
   var ruhig = window.matchMedia('(prefers-reduced-motion: reduce)');
   function sprache() { return root.getAttribute('data-lang') === 'de' ? 0 : 1; }
 
@@ -182,7 +192,16 @@
     })(performance.now());
   }
   function zeige() {
-    var sp = sprache(), leer = !form(feld.value), spruch = window.bitdmSpruch && window.bitdmSpruch(feld.value), l = leer || spruch && !spruch.mit ? [] : suche(feld.value, sp, false), stand = leer ? '' : (spruch ? spruch.titel : '') + l.join() || 'nichts';
+    // ERST DAS: dann gibt es keine Treffer und keinen Witz (notlage.js).
+    var ernst = window.bitdmNotlage(feld.value);
+    if (ernst === 1) { zuletzt = ''; aus.textContent = ''; return; }
+    if (ernst) {
+      if (zuletzt === 'notlage') return;
+      zuletzt = 'notlage'; aus.textContent = '';
+      var not = document.createElement('li'); window.bitdmHilfe(not, sprache() ? 'en' : 'de'); aus.append(not);
+      return;
+    }
+    var sp = sprache(), leer = !form(feld.value), spruch = window.bitdmSpruch && window.bitdmSpruch(feld.value), l = leer ? [] : spruch && !spruch.mit ? sicher(feld.value, sp) : suche(feld.value, sp, false), stand = leer ? '' : (spruch ? spruch.titel : '') + l.join() || 'nichts';
     if (stand === zuletzt) return;
     zuletzt = stand; aus.textContent = '';
     l.forEach(function (i, n) {
@@ -196,11 +215,13 @@
       if (spruch.tun) { var k = document.createElement('button'); k.type = 'button'; k.className = 'btn'; k.textContent = spruch.knopf; k.addEventListener('click', spruch.tun); o.append(k); }
     } else if (!leer && !l.length) { var e = document.createElement('li'); e.className = 'nichts'; e.textContent = daten.nichts[sp]; aus.append(e); }
   }
-  window.bitdmSuche = function (frage, sp) { lade(); return form(frage) ? suche(frage, sp, false).map(function (i) { return daten.seiten[i].u; }) : []; };
+  window.bitdmSuche = function (frage, sp) { lade(); return form(frage) && !window.bitdmNotlage(frage) ? suche(frage, sp, false).map(function (i) { return daten.seiten[i].u; }) : []; };
+
+  window.bitdmSicher = function (frage, sp) { lade(); return sicher(frage, sp).map(function (i) { return daten.seiten[i].u; }); };
 
   feld.addEventListener('input', zeige);
-  feld.form.addEventListener('submit', function (e) { e.preventDefault(); var a = aus.querySelector('a'); if (a) a.click(); });
-  aus.addEventListener('click', function (e) { if (e.target.closest('a')) { lauf++; lupeVoll(); fenster.close(); root.classList.remove('sucht'); } });
+  feld.form.addEventListener('submit', function (e) { e.preventDefault(); var a = aus.querySelector('a'); if (a && !a.closest('.beistand')) a.click(); });
+  aus.addEventListener('click', function (e) { if (e.target.closest('a') && !e.target.closest('.beistand')) { lauf++; lupeVoll(); fenster.close(); root.classList.remove('sucht'); } });
   fenster.addEventListener('cancel', function (e) { e.preventDefault(); zu(); });
   fenster.addEventListener('click', function (e) { if (e.target === fenster || e.target.closest('.zu')) zu(); });
   // Mit den Pfeilen durch die Treffer.

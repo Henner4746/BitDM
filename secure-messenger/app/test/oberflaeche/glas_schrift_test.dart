@@ -95,7 +95,7 @@ void main() {
   // Ein neues Zeichen im Thema ohne Gegenstueck waere sonst eine leere Stelle auf Android.
   test('JEDES ZEICHEN DES THEMAS GIBT ES AUCH HIER', () {
     final aufruf = RegExp(
-        r'''(?:Zeichen|_appleRundknopf|_appleZeichenKnopf|_appleErstBeimLoslassen|_appleListenZeile|_neuZeile|_appleZeichenbild)\(\s*(?:[^'()]*\?\s*)?'([a-z0-9.]+)'(?:\s*:\s*'([a-z0-9.]+)')?''');
+        r'''(?:(?<!Retro)Zeichen|_appleRundknopf|_appleZeichenKnopf|_appleErstBeimLoslassen|_appleListenZeile|_neuZeile|_appleZeichenbild)\(\s*(?:[^'()]*\?\s*)?'([a-z0-9.]+)'(?:\s*:\s*'([a-z0-9.]+)')?''');
     final benannt = RegExp(r'''zeichen: (?:[^'\n]*\? )?'([a-z0-9.]+)'(?: : '([a-z0-9.]+)')?''');
     final symbol = RegExp(r'''_symbol\([^,]+, (?:\w+ \? )?'([a-z0-9.]+)'(?: : '([a-z0-9.]+)')?''');
     // Alles mit Punkt, was wie ein Name von Apple beginnt.
@@ -104,6 +104,8 @@ void main() {
     final fehlt = <String>{}, da = <String>{};
     for (final f in Directory('lib/oberflaeche').listSync(recursive: true).whereType<File>()) {
       if (!f.path.endsWith('.dart') || f.path.contains('glas_zeichen_tafel')) continue;
+      // "Retro" zeichnet seine Bilder selbst (retro_zeichen.dart).
+      if (f.uri.pathSegments.last.startsWith('retro_')) continue;
       final text = f.readAsStringSync();
       for (final r in [aufruf, benannt, symbol, punkt]) {
         for (final m in r.allMatches(text)) {

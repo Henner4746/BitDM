@@ -47,7 +47,8 @@ const Map<String, Map<String, String>> texteNZeit = {
     'n_zeit.leeren': 'Clear chat',
     'n_zeit.leerenFrage': 'Clear this chat?',
     'n_zeit.leerenText':
-        'All messages and files in this chat are deleted from this device, including messages that have not been sent yet. The other side keeps theirs. You cannot undo this.',
+        'All messages and files of this chat are deleted here for good, unsent ones '
+            'too. The other side keeps theirs.',
     'n_zeit.leerenNotizen':
         'All notes and files are deleted from this device. You cannot undo this.',
     'n_zeit.leerenJa': 'Clear',
@@ -96,7 +97,8 @@ const Map<String, Map<String, String>> texteNZeit = {
     'n_zeit.leeren': 'Chat leeren',
     'n_zeit.leerenFrage': 'Diesen Chat leeren?',
     'n_zeit.leerenText':
-        'Alle Nachrichten und Dateien in diesem Chat werden auf diesem Gerät gelöscht, auch noch nicht gesendete. Die Gegenseite behält ihre. Das lässt sich nicht rückgängig machen.',
+        'Alle Nachrichten und Dateien dieses Chats werden hier endgültig gelöscht, '
+            'auch ungesendete. Die andere Seite behält ihre.',
     'n_zeit.leerenNotizen':
         'Alle Notizen und Dateien werden auf diesem Gerät gelöscht. Das lässt sich nicht rückgängig machen.',
     'n_zeit.leerenJa': 'Leeren',

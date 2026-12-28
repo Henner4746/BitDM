@@ -18,6 +18,7 @@ extension _Verschluesselung on _HomeState {
 
   Widget encSheet() {
     if (_apple != null) return _appleChatInfo();
+    if (_m3 != null) return _m3ChatInfo();
     return scrim(
       // Wie der Knopf heisst, der es oeffnet.
       titel: t('barrierefreiheit_semantik.chatInfo'),
@@ -38,11 +39,6 @@ extension _Verschluesselung on _HomeState {
         // PQXDH mit Kyber-1024, und die App wirkte, als stimme sie nicht
         // (Erstnutzer-Bewertung vom 20.12.2026).
         _wertZeile(t('protocol'), t('schluessel_pruefung.protokoll')),
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Text(t('schluessel_pruefung.protokollDetail'),
-              style: mono(size: 10.5, color: p.dim, height: 1.45)),
-        ),
         _wertZeile(t('selfDestruct'), fristText(st.fristFuer(chat ?? c1))),
         // JE UNTERHALTUNG, wie bei Signal. "Standard" folgt den
         // Einstellungen; alles andere gilt nur hier — und nur fuer das, was
@@ -96,6 +92,7 @@ extension _Verschluesselung on _HomeState {
         // NICHT MEHR 'verifyNote': der bat, "den Sitzungsschluessel" zu
         // vergleichen, und den zeigt die App nirgends.
         Text(t('schluessel_pruefung.hinweis'), style: mono(size: 11, color: p.dim, height: 1.5)),
+        _mehrDazuImFenster(context, 'pruefnummer'),
 
         // ANWESENHEIT JE KONTAKT.
         //

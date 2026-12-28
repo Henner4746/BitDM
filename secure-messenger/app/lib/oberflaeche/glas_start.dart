@@ -7,9 +7,13 @@ import '../core/glas.dart';
 import 'app_thema.dart';
 import 'glas_eigen.dart';
 import 'glas_schrift.dart';
+import 'retro_stil.dart';
 
 /// Null: nichts zu holen, ein anderes Thema oder Apples Glas. Wirft nie.
-Future<void>? glasVorDemBild() => eigenesGlas && anzeigeThema.value.apple != null
+/// "Retro" nimmt dieselbe Schrift, aber nicht die Brechung.
+Future<void>? glasVorDemBild() => anzeigeThema.value.retro != null
+    ? RetroSchrift.vorDemBild()
+    : eigenesGlas && anzeigeThema.value.apple != null
     ? Future.wait([GlasSchriften.lade(), EigeneGlasEbene.lade()])
     : null;
 

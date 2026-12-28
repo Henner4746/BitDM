@@ -690,6 +690,7 @@ class ChatRepository {
           : (lies('thema') ?? '').isEmpty
               ? 'nocturne'
               : lies('thema')!,
+      materialAngeboten: lies('material_angeboten') == '1',
       themaWandern: int.tryParse(lies('thema_wandern') ?? '') ?? 0,
       schriftGroesse: const ['normal', 'gross', 'sehrgross'].contains(lies('schrift_groesse'))
           ? lies('schrift_groesse')!
@@ -733,6 +734,8 @@ class ChatRepository {
       // Ab Werk AN, also `!= '0'` wie bei autoScroll.
       updateVonSelbst: lies('update_von_selbst') != '0',
       woerterPruefen: lies('woerter_pruefen') == '1',
+      woerterGefragt: lies('woerter_gefragt') == '1',
+      schutzAnbieten: lies('schutz_anbieten') == '1',
       sicherungAngebot: lies('sicherung_angebot') == '1',
       // Ab Werk AN, also `!= '0'` wie bei autoScroll.
       sicherungErinnern: lies('sicherung_erinnern') != '0',
@@ -748,6 +751,7 @@ class ChatRepository {
           'ON CONFLICT(key) DO UPDATE SET value = excluded.value',
           ['$_praefix$k', v]);
       setze('thema', p.thema);
+      setze('material_angeboten', p.materialAngeboten ? '1' : '0');
       setze('thema_wandern', '${p.themaWandern}');
       setze('schrift_groesse', p.schriftGroesse);
       setze('hoher_kontrast', p.hoherKontrast ? '1' : '0');
@@ -779,6 +783,8 @@ class ChatRepository {
       setze('fassung_gemeldet', p.fassungGemeldet ?? '');
       setze('update_von_selbst', p.updateVonSelbst ? '1' : '0');
       setze('woerter_pruefen', p.woerterPruefen ? '1' : '0');
+      setze('woerter_gefragt', p.woerterGefragt ? '1' : '0');
+      setze('schutz_anbieten', p.schutzAnbieten ? '1' : '0');
       setze('sicherung_angebot', p.sicherungAngebot ? '1' : '0');
       setze('sicherung_erinnern', p.sicherungErinnern ? '1' : '0');
       setze('sicherung_seit',

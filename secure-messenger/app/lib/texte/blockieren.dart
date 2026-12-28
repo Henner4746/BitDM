@@ -14,21 +14,17 @@ const Map<String, Map<String, String>> texteBlockieren = {
     'blockieren.titel': 'Block this contact?',
     'blockieren.anfrageTitel': 'Decline and block?',
     'blockieren.wirkung':
-        'From now on, BitDM quietly drops everything from this address: messages, contact requests and receipts. You get no notification, and the sender gets no delivery receipt.',
-    'blockieren.chatWeg':
-        'The contact and the whole chat are deleted from this device. This cannot be undone. On your other devices the chat stays, but nothing new arrives there either.',
+        'Nothing from this person arrives any more. BitDM does not tell them, but they '
+            'may notice.',
+    'blockieren.chatWeg': 'The whole chat is deleted on this device. This cannot be undone.',
     'blockieren.anfrageWeg':
         'The request is deleted. No refusal is sent.',
-    'blockieren.gruppen':
-        'In groups you share, you no longer see their new messages. The others still do, and what you write in the group still reaches them.',
-    'blockieren.ehrlich':
-        'They are not told that you blocked them. They may notice that their messages never show as delivered. Blocking applies on all your devices that run this version or newer. You can undo it in Settings under "Privacy".',
+    'blockieren.gruppen': 'In groups you share, they still read what you write.',
     'blockieren.tun': 'BLOCK',
     'blockieren.erledigt': 'Blocked.',
     'blockieren.fehler': 'Blocking did not work. Please try again.',
     'blockieren.liste': 'Blocked',
-    'blockieren.listeSub':
-        'BitDM quietly drops messages and requests from these addresses, on all your devices.',
+    'blockieren.listeSub': 'Nothing from them arrives any more',
     'blockieren.leer': 'You have not blocked anyone.',
     'blockieren.aufheben': 'Unblock',
     'blockieren.aufgehoben':
@@ -37,11 +33,11 @@ const Map<String, Map<String, String>> texteBlockieren = {
     // oder aus einem Einladungslink): erst fragen, dann aufheben.
     'blockieren.hinzufuegenTitel': 'You blocked this ID',
     'blockieren.hinzufuegenText':
-        'If you send the request, you unblock this ID. It can then write to you again. The old chat does not come back.',
+        'The request lifts the block. This ID can then write to you again.',
     'blockieren.hinzufuegenName': 'When you blocked it, the contact was called "{name}".',
     'blockieren.hinzufuegenTun': 'UNBLOCK AND SEND',
     'blockieren.einladungBlockiert':
-        'You blocked this ID. Before a request goes out, BitDM asks whether you want to unblock it.',
+        'You blocked this ID. BitDM asks again before sending the request.',
   },
   'de': <String, String>{
     'blockieren.knopf': 'Blockieren',
@@ -49,31 +45,29 @@ const Map<String, Map<String, String>> texteBlockieren = {
     'blockieren.titel': 'Kontakt blockieren?',
     'blockieren.anfrageTitel': 'Ablehnen und blockieren?',
     'blockieren.wirkung':
-        'Ab jetzt verwirft BitDM alles von dieser Adresse still: Nachrichten, Kontaktanfragen und Bestätigungen. Du bekommst keine Benachrichtigung, und die Person bekommt keine Empfangsbestätigung.',
+        'Von dieser Person kommt nichts mehr an. BitDM sagt es ihr nicht, aber sie '
+            'kann es merken.',
     'blockieren.chatWeg':
-        'Der Kontakt und der ganze Chat werden von diesem Gerät gelöscht. Das lässt sich nicht rückgängig machen. Auf deinen anderen Geräten bleibt der Chat, aber auch dort kommt nichts Neues mehr an.',
+        'Der ganze Chat wird auf diesem Gerät gelöscht. Das lässt sich nicht '
+            'rückgängig machen.',
     'blockieren.anfrageWeg':
         'Die Anfrage wird gelöscht. Eine Absage geht nicht hinaus.',
-    'blockieren.gruppen':
-        'In gemeinsamen Gruppen siehst du die neuen Nachrichten dieser Person nicht mehr. Die anderen sehen sie weiter, und was du in die Gruppe schreibst, bekommt sie weiter.',
-    'blockieren.ehrlich':
-        'Die Person erfährt nicht, dass du sie blockiert hast. Sie kann aber merken, dass ihre Nachrichten nie als zugestellt erscheinen. Das Blockieren gilt auf allen deinen Geräten, die diese Version oder eine neuere haben. Aufheben kannst du es in den Einstellungen unter „Privatsphäre“.',
+    'blockieren.gruppen': 'In gemeinsamen Gruppen liest sie weiter mit, was du schreibst.',
     'blockieren.tun': 'BLOCKIEREN',
     'blockieren.erledigt': 'Blockiert.',
     'blockieren.fehler': 'Das Blockieren hat nicht geklappt. Versuch es noch einmal.',
     'blockieren.liste': 'Blockiert',
-    'blockieren.listeSub':
-        'Nachrichten und Anfragen von diesen Adressen verwirft BitDM still, auf allen deinen Geräten.',
+    'blockieren.listeSub': 'Von ihnen kommt nichts mehr an',
     'blockieren.leer': 'Du hast niemanden blockiert.',
     'blockieren.aufheben': 'Aufheben',
     'blockieren.aufgehoben':
         'Aufgehoben. Diese Adresse kann dir wieder schreiben. Der alte Chat kommt nicht zurück.',
     'blockieren.hinzufuegenTitel': 'Diese ID hast du blockiert',
     'blockieren.hinzufuegenText':
-        'Wenn du die Anfrage sendest, hebst du die Blockierung auf. Dann kann dir diese ID wieder schreiben. Der alte Chat kommt nicht zurück.',
+        'Die Anfrage hebt die Blockierung auf. Dann kann dir diese ID wieder schreiben.',
     'blockieren.hinzufuegenName': 'Beim Blockieren hieß der Kontakt „{name}“.',
     'blockieren.hinzufuegenTun': 'AUFHEBEN UND SENDEN',
     'blockieren.einladungBlockiert':
-        'Diese ID hast du blockiert. Bevor eine Anfrage hinausgeht, fragt BitDM, ob du die Blockierung aufheben willst.',
+        'Diese ID hast du blockiert. Vor der Anfrage fragt BitDM noch einmal nach.',
   },
 };

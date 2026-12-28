@@ -17,8 +17,7 @@ const Map<String, Map<String, String>> texteMelden = {
     'melden.grund.sonstiges': 'Something else',
     'melden.grundFehlt': 'Pick a reason first.',
     'melden.nachrichten': 'Include messages (optional)',
-    'melden.nachrichtenHinweis':
-        'BitDM can’t read your chats. The report only includes the messages you tick here, as readable text. Nothing is ticked at first.',
+    'melden.nachrichtenHinweis': 'Only what you tick here goes along, as readable text.',
     'melden.du': 'You',
     'melden.umfang0': 'The report includes: the ID and the reason.',
     'melden.umfang1':
@@ -26,13 +25,12 @@ const Map<String, Map<String, String>> texteMelden = {
     'melden.umfang':
         'The report includes: the ID, the reason and {n} messages you picked.',
     'melden.blockieren': 'Report and block',
-    'melden.blockierenSub':
-        'Also blocks this ID on this device and deletes the chat here. The report is put together first.',
+    'melden.blockierenSub': 'Also deletes the chat on this device',
     'melden.blockierenFehler': 'Blocking didn’t work.',
     'melden.wir':
-        'What we do: we can’t see any messages, only what you send us. We can block this ID on our own relay. We report criminal content to the authorities when it is reported to us.',
+        'We only see what you send us. We report illegal content to the authorities.',
     'melden.mailHinweis':
-        'The report goes as an email from your mail app to kontakt@bitdm.net. We will see your email address. An email is not as well protected as a BitDM chat.',
+        'The report goes to kontakt@bitdm.net by email. We then see your email address.',
     'melden.senden': 'Send by email',
     'melden.kopieren': 'Copy text',
     'melden.kopiert':
@@ -42,8 +40,7 @@ const Map<String, Map<String, String>> texteMelden = {
     'melden.zuLang':
         'The report was too long for the mail link. It is copied: paste it into the email.',
     'melden.einfuegen': '(Paste the copied report here.)',
-    'melden.mailOffen':
-        'Your mail app is open. The report is only sent once you send the email there.',
+    'melden.mailOffen': 'Your mail app is open. The report is only sent once you send it there.',
     'melden.text.id': 'Reported ID',
     'melden.text.grund': 'Reason',
     'melden.text.nachrichten': 'Selected messages',
@@ -61,8 +58,7 @@ const Map<String, Map<String, String>> texteMelden = {
     'melden.grund.sonstiges': 'Sonstiges',
     'melden.grundFehlt': 'Wähl zuerst einen Grund.',
     'melden.nachrichten': 'Nachrichten mitschicken (freiwillig)',
-    'melden.nachrichtenHinweis':
-        'BitDM kann deine Chats nicht lesen. Mit der Meldung gehen nur die Nachrichten mit, die du hier ankreuzt, als lesbarer Text. Am Anfang ist nichts angekreuzt.',
+    'melden.nachrichtenHinweis': 'Nur was du hier ankreuzt, geht als lesbarer Text mit.',
     'melden.du': 'Du',
     'melden.umfang0': 'In der Meldung steht: die ID und der Grund.',
     'melden.umfang1':
@@ -70,13 +66,12 @@ const Map<String, Map<String, String>> texteMelden = {
     'melden.umfang':
         'In der Meldung steht: die ID, der Grund und {n} Nachrichten, die du ausgewählt hast.',
     'melden.blockieren': 'Melden und blockieren',
-    'melden.blockierenSub':
-        'Blockiert diese ID auf diesem Gerät gleich mit und löscht den Chat hier. Die Meldung entsteht vorher.',
+    'melden.blockierenSub': 'Löscht auch den Chat auf diesem Gerät',
     'melden.blockierenFehler': 'Blockieren hat nicht geklappt.',
-    'melden.wir':
-        'Was wir tun: Wir sehen keine Nachrichten, nur das, was du uns schickst. Wir können diese ID an unserem eigenen Relay sperren. Strafbare Inhalte melden wir den Behörden, wenn sie uns gemeldet werden.',
+    'melden.wir': 'Wir sehen nur, was du uns schickst. Strafbares melden wir den Behörden.',
     'melden.mailHinweis':
-        'Die Meldung geht als E-Mail aus deinem Mailprogramm an kontakt@bitdm.net. Wir sehen dann deine Mailadresse. Eine E-Mail ist nicht so gut geschützt wie ein BitDM-Chat.',
+        'Die Meldung geht als E-Mail an kontakt@bitdm.net. Wir sehen dann deine '
+            'Mailadresse.',
     'melden.senden': 'Per E-Mail senden',
     'melden.kopieren': 'Text kopieren',
     'melden.kopiert':
@@ -87,7 +82,8 @@ const Map<String, Map<String, String>> texteMelden = {
         'Die Meldung war zu lang für den Mail-Link. Sie ist kopiert: Füg sie in die E-Mail ein.',
     'melden.einfuegen': '(Füg hier die kopierte Meldung ein.)',
     'melden.mailOffen':
-        'Dein Mailprogramm ist offen. Die Meldung ist erst raus, wenn du die E-Mail dort abschickst.',
+        'Dein Mailprogramm ist offen. Gesendet ist die Meldung erst, wenn du sie dort '
+            'abschickst.',
     'melden.text.id': 'Gemeldete ID',
     'melden.text.grund': 'Grund',
     'melden.text.nachrichten': 'Ausgewählte Nachrichten',

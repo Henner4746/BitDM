@@ -57,7 +57,7 @@ html[data-karte="android"] .held-dl[data-fuer="android"],html[data-karte="window
 @media(min-width:900px){.held{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,440px);gap:40px;align-items:center}.held h1{font-size:clamp(40px,4.4vw,56px)}}
 @media(min-width:1120px){.gruende{grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}.gb{height:236px}.gruende h2{font-size:19px}.gruende p{font-size:16px}.holen ul{grid-template-columns:repeat(6,1fr)}}
 /* GROSSE SCHIRME: Text und Chat oben, die vier Gruende darunter in einer Reihe. Alles in drei Bloecken
-   nebeneinander sah gequetscht aus (Henrik, 27.12.2026). */
+   nebeneinander sah gequetscht aus. */
 @media(min-width:1500px){
  .start{--g:clamp(26px,2.2vw,46px);gap:clamp(40px,5vh,64px);padding-top:clamp(28px,4.6vh,64px)}
  .held{grid-template-columns:minmax(0,1fr) max(410px,calc((100% - 3*var(--g))/4));gap:var(--g)}
@@ -93,18 +93,38 @@ html[data-karte="android"] .held-dl[data-fuer="android"],html[data-karte="window
 .app-plus,.app-pfeil{flex:none;width:48px;height:48px;display:grid;place-items:center;border-radius:14px;border:1px solid var(--line);background:#1c1e2c;color:#9397ab;font:300 22px/1 var(--sans)}
 .app-pfeil{background:#9184d9;border-color:#9184d9}.app-pfeil path{fill:#161826}
 .app-feld{flex:1;min-width:0;height:48px;padding:0 14px;background:#1c1e2c;border:1px solid var(--line);border-radius:14px;font:400 14px/46px var(--mono);white-space:nowrap;overflow:hidden}
-.dat{width:236px}.dz{display:flex;gap:10px;align-items:center}.dz b{width:38px;height:38px;border:1px solid var(--line);border-radius:6px;display:grid;place-items:center;font:600 10px/1 var(--mono);color:var(--lit)}
-.dz small{display:block;font:400 10.5px/1.5 var(--mono);color:#9397ab}
-.balken{display:block;height:4px;margin:11px 0 8px;border-radius:2px;background:linear-gradient(90deg,var(--lit) 74%,#1c1e2c 74%)}
-.sperr{padding:24px 26px;text-align:center}.sperr .app-id{font-size:22px}.pw{margin:18px 0 12px;padding:9px 13px;text-align:left;background:#1c1e2c;border:1px solid var(--lit-mid);border-radius:8px;letter-spacing:3px}
-.auf{display:block;padding:11px;border:1px solid var(--lit-mid);border-radius:8px;font:600 11px/1 var(--mono);letter-spacing:1.2px;text-transform:uppercase}
 @media(max-width:480px){.held-chat{padding:12px 8px}.app-kopf{padding:8px 11px}}
+/* Bilder aus der App (webseite/bilder.py). Handybilder sind 360 mal 800, die quer liegenden 16 zu 10. */
+.schuss{margin:0;min-width:0}.schuss a{display:block;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:var(--panel);cursor:zoom-in}.schuss a:hover{border-color:var(--lit-mid)}.schuss a:focus-visible{outline-offset:4px;border-radius:14px}
+.schuss img{display:block;width:100%!important;height:auto;border:0!important;border-radius:0!important}
+.schuss figcaption{margin-top:9px;color:var(--muted);font-size:14.5px;line-height:1.35;text-wrap:balance}
+.reihe{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 14px}
+.ansehen{padding-top:clamp(44px,5vw,72px)}.ansehen h2{font-size:clamp(22px,2.4vw,32px);margin-bottom:18px}.ansehen .mehr{display:inline-block;margin-top:10px;padding:12px 0;text-decoration:none}
+@media(max-width:639px){.ansehen .schuss:nth-child(n+5){display:none}}
+@media(min-width:640px){.reihe{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(min-width:1120px){.reihe{grid-template-columns:repeat(6,minmax(0,1fr))}}@media(min-width:1120px) and (max-width:1599px){.ansehen .schuss:nth-child(n+7){display:none}}
+@media(min-width:1600px){.reihe{grid-template-columns:repeat(8,minmax(0,1fr))}}
+.schuesse{display:grid;grid-template-columns:repeat(2,minmax(0,260px));justify-content:center;gap:16px;width:100%}.schuesse:has(>:only-child){grid-template-columns:minmax(0,230px)}.schuesse:has(>.quer){grid-template-columns:minmax(0,600px)}
+@media(max-width:639px){.schuesse{gap:12px}.themenbild:has(.schuesse){padding:16px 12px}}
+.themenbild .schuss img{width:100%!important}.schirm+.schuesse{margin-top:22px}
+/* Die Seite mit allen Bildern: kurze Abschnitte teilen sich eine Reihe. */
+.galerie{padding-top:clamp(28px,4vw,62px);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(40px,4vw,64px) 14px}.galerie>*{grid-column:1/-1;min-width:0}
+.galerie h1{font-size:clamp(28px,4.6vw,54px)}.galerie .lead{margin-bottom:18px}.galerie h2{font-size:clamp(20px,2vw,28px);margin-bottom:16px}.galerie .s3 .reihe{grid-template-columns:minmax(0,1fr)}.galerie .s2 h2{overflow-wrap:break-word}
+.spruenge{display:flex;flex-wrap:wrap;gap:4px 22px}.spruenge a{padding:11px 0;text-decoration:none;font-size:16px}.spruenge a:hover{color:var(--lit-hi)}
+@media(min-width:640px){.galerie{grid-template-columns:repeat(4,minmax(0,1fr))}.galerie .s2{grid-column:span 2}.galerie .s2 .reihe,.galerie .s3 .reihe{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1120px){.galerie{grid-template-columns:repeat(6,minmax(0,1fr))}.galerie .s3 .reihe{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:1600px){.reihe,.galerie{column-gap:20px}.galerie{grid-template-columns:repeat(8,minmax(0,1fr))}.galerie .s6{grid-column:span 6}.galerie .s6 .reihe{grid-template-columns:repeat(6,minmax(0,1fr))}}
+/* Ein Bild gross (webseite/bilder.js): ohne Bewegung */
+.gross{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:14px 14px 10px;border:0;background:#090a10;color:var(--body)}.gross[open]{display:grid;grid-template-rows:minmax(0,1fr) auto;justify-items:center;gap:8px}.gross::backdrop{background:#090a10}
+.gross>img{min-height:0;max-width:100%;max-height:100%;width:auto;height:auto;align-self:center;border-radius:14px;object-fit:contain}
+.gross-fuss{display:flex;align-items:center;gap:10px;width:min(100%,410px)}.gross-fuss p{flex:1;min-width:0;text-align:center;line-height:1.35}
+.gross button{appearance:none;display:grid;place-items:center;flex:none;width:48px;height:48px;border:1px solid var(--line);border-radius:12px;background:var(--panel);cursor:pointer}.gross button:hover{border-color:var(--unlit)}.gross svg{width:14px;height:14px;fill:none;stroke:var(--ink);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}@media(min-width:640px){.gross-zu{position:absolute;right:14px;top:14px}}
 /* Suche: fliegt aus Pixeln ueber die Seite herein (webseite/suche.js) */
 @media(hover:hover) and (pointer:fine){html{scrollbar-gutter:stable}}html.sucht{overflow:hidden}
 .wort{appearance:none;border:0;background:none;padding:0;font:inherit;color:var(--lit);text-decoration:underline;cursor:pointer}
 .themen .wort{display:block;padding:8px 0;color:var(--muted);text-decoration:none;font-size:15.5px;line-height:1.4;text-align:left}.themen .wort:hover{color:var(--lit)}
 #suche{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow-y:auto;overscroll-behavior:contain;color:var(--body);background:none}
-/* UNSCHARF, NICHT WEG (Henrik, 27.12.2026): die Seite bleibt dahinter zu erkennen. */
+/* UNSCHARF, NICHT WEG: die Seite bleibt dahinter zu erkennen. */
 #suche::backdrop{background:rgba(9,10,16,.22);-webkit-backdrop-filter:blur(11px) saturate(1.25);backdrop-filter:blur(11px) saturate(1.25);opacity:0;transition:opacity .28s}
 #suche.fliegt::backdrop,#suche.da::backdrop{opacity:1}#suche.geht::backdrop{opacity:0;transition:opacity .34s .16s}
 #suche canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;transition:opacity .16s}#suche.da:not(.fliegt) canvas{opacity:0}
@@ -118,6 +138,11 @@ html[data-karte="android"] .held-dl[data-fuer="android"],html[data-karte="window
 #treffer a{display:block;padding:17px 22px;border-radius:14px;background:#12141ff2;box-shadow:0 14px 44px -22px #000;color:var(--body);text-decoration:none}#treffer a:hover,#treffer a:focus-visible{background:var(--panel);outline:2px solid var(--unlit)}
 #treffer h3{color:var(--lit-hi);font-size:18px}#treffer p{margin-top:3px}.nichts{padding:17px 22px;border-radius:14px;background:#12141ff2}
 @media(prefers-reduced-motion:no-preference){#treffer li{animation:herein .34s cubic-bezier(.33,1,.68,1) backwards}}@keyframes herein{from{opacity:0;transform:translateY(22px)}}
+/* Hilfe statt Treffern (notlage.js): ruhig, gut lesbar, grosse Knoepfe. */
+#treffer .beistand{padding:22px;border-radius:14px;background:#12141ff2;animation:none}.beistand h3{color:var(--ink);font-size:20px;line-height:1.35}.beistand p{margin-top:8px}.beistand-wege{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}
+.beistand .beistand-wege a,#treffer .beistand-wege a{display:inline-block;padding:13px 18px;border:1px solid var(--lit-mid);border-radius:10px;background:none;box-shadow:none;color:var(--ink);font-weight:600;line-height:1.3;text-decoration:none}.beistand .beistand-wege a:hover,.beistand .beistand-wege a:focus-visible{background:var(--panel);outline:2px solid var(--lit)}
+#treffer .beistand p{margin-top:8px}#treffer .beistand .beistand-wege{margin:18px 0}
+.blase.beistand{max-width:100%}.blase.beistand h3{font-size:15px}.blase.beistand p{margin-top:4px}.blase.beistand .beistand-wege{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.blase.beistand .beistand-wege a{padding:12px 8px;font-size:14px;text-align:center}
 #treffer{transition:opacity .09s}#suche.geht #treffer{opacity:0}
 .lupe.zittert .pixel{animation:zittern .085s linear infinite alternate}@keyframes zittern{from{transform:translate(-.7px,.4px) rotate(-2.5deg)}to{transform:translate(.7px,-.4px) rotate(2.5deg)}}
 .sperrbild{position:relative;width:min(400px,92%)}.sperrbild img{display:block;width:100%!important}.sperrbild .nach{position:absolute;inset:0;opacity:0}.sperrbild.weg img:not(.nach){opacity:0}.sperrbild.weg .nach{opacity:1;transition:opacity .5s .55s}.sperrbild img:not(.nach){transition:opacity .4s}.sperrbild.weg img:not(.nach){transition:none}
@@ -134,7 +159,7 @@ button.app-pfeil{appearance:none;padding:0;cursor:pointer}button.app-pfeil:hover
 .seite{display:grid;gap:44px;padding-top:clamp(28px,4vw,62px)}
 .seite h1{font-size:clamp(28px,4.6vw,54px);overflow-wrap:break-word;hyphens:auto}
 .lead{font-size:clamp(18px,1.6vw,22px);line-height:1.5;color:var(--ink);max-width:31em;margin:18px 0 clamp(26px,3vw,42px)}
-/* EINE FLAECHE STATT LOSER SPALTEN, OHNE TRENNSTRICHE (Henrik, 27.12.2026): jede Zeile gleich gebaut. */
+/* EINE FLAECHE STATT LOSER SPALTEN, OHNE TRENNSTRICHE: jede Zeile gleich gebaut. */
 .reihen,.antworten,table{margin:0 0 22px;border-radius:14px;background:var(--panel-2)}
 .reihen{padding:10px clamp(18px,2vw,28px)}.reihen div{padding:13px 0}
 .reihen dt{color:var(--ink);font-weight:600}.reihen dd{margin:3px 0 0}
@@ -142,13 +167,8 @@ button.app-pfeil{appearance:none;padding:0;cursor:pointer}button.app-pfeil:hover
 @media(min-width:1280px) and (max-width:1700px){.mit-bild .reihen div{display:block}.mit-bild .reihen dd{margin-top:3px}}
 .inhalt{max-width:920px}.mit-bild{max-width:1420px}
 .themenbild{height:auto;min-height:250px;padding:26px 16px;margin-bottom:34px}.themenbild .app{width:min(340px,100%);zoom:1!important}.themenbild img{width:min(440px,100%)!important}
-@media(min-width:1280px){.mit-bild{display:grid;grid-template-columns:minmax(0,1fr) clamp(350px,25vw,440px);grid-template-rows:auto 1fr;gap:0 clamp(44px,4vw,84px);align-items:start}.mit-bild .oben,.mit-bild .text{grid-column:1}.mit-bild .themenbild{grid-column:2;grid-row:1/span 2;position:sticky;top:88px;min-height:400px;margin:0}}
-.tafel{padding:20px}.tafel .app-id{font-size:17px;text-align:center}
-.woerter{margin:16px 0 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:7px;list-style:none;counter-reset:w}.woerter li{counter-increment:w;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:#1c1e2c;font:400 13px/1.3 var(--mono)}.woerter li::before{content:counter(w,decimal-leading-zero);margin-right:8px;color:var(--dim);font-size:11px}
-.kennung{margin-top:16px;display:grid;grid-template-columns:repeat(4,1fr);gap:7px}.kennung span{padding:9px 0;text-align:center;border-radius:7px;background:#1c1e2c;font:600 14px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--lit-hi)}
-.umfrage{width:230px}.umfrage b,.umfrage span{display:block}.umfrage span{margin-top:9px;font-size:13px}.umfrage em{float:right;font:400 11px/1.7 var(--mono);color:#9397ab}.umfrage .balken{margin:5px 0 2px;background:linear-gradient(90deg,var(--lit) var(--v),#1c1e2c var(--v))}
+@media(min-width:1280px){.mit-bild{display:grid;grid-template-columns:minmax(0,1fr) clamp(350px,27vw,520px);grid-template-rows:auto 1fr;gap:0 clamp(44px,4vw,84px);align-items:start}.mit-bild .oben,.mit-bild .text{grid-column:1}.mit-bild .themenbild{grid-column:2;grid-row:1/span 2;position:sticky;top:88px;min-height:400px;margin:0}}
 .sicht{padding:17px 18px}.sicht+.sicht{border-top:1px solid var(--line)}.sicht p{margin-top:7px;font-size:14.5px}.sicht .salat{font:400 11.5px/1.65 var(--mono);color:var(--dim);overflow-wrap:anywhere}
-.uhr{display:block;margin:14px 0 8px;font:700 46px/1 'Doto',monospace;color:var(--lit-hi)}.sperr .app-unter{margin-bottom:16px}
 .schirm{width:min(360px,100%);aspect-ratio:16/10;padding:13px;border:1px solid var(--line);border-radius:12px;background:#1c1e2c;display:grid;grid-template-columns:1fr 1.7fr;grid-template-rows:1fr 1fr;gap:10px}.schirm span{border-radius:6px;background:#2b2d3a}.schirm b{grid-column:2;grid-row:1/span 2;display:grid;place-items:center;padding:16px;text-align:center;border:1px dashed var(--unlit);border-radius:6px;color:var(--lit-hi);font:500 14px/1.45 var(--sans)}
 .schritte{list-style:none;counter-reset:s;margin:0 0 22px;padding:0;display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
 @media(min-width:760px){.schritte{grid-template-columns:repeat(3,minmax(0,1fr))}}
@@ -176,7 +196,7 @@ header.page{padding-bottom:12px}header.page .screen{display:block;margin-bottom:
 .bild{display:block;width:100%;max-width:620px;height:auto;margin:6px 0 18px;border-radius:8px}
 .adresse{display:block;margin:9px 0;padding:12px 14px;border-radius:8px;background:var(--panel);overflow-wrap:anywhere}
 .plate{margin:0 0 14px}.plate-row{padding:9px 0}.plate dt{color:var(--ink);font-weight:600}.plate dd{margin:2px 0 0;max-width:46em}
-.alt pre{margin:0 0 14px;padding:16px;border-radius:8px;background:var(--panel);overflow-x:auto;font:400 13.5px/1.6 var(--mono)}.alt code{overflow-wrap:anywhere}.alt pre code{overflow-wrap:normal;font-size:1em}
+.alt .schuesse{justify-content:start;margin:0 0 20px;break-inside:avoid}.alt pre{margin:0 0 14px;padding:16px;border-radius:8px;background:var(--panel);overflow-x:auto;font:400 13.5px/1.6 var(--mono)}.alt code{overflow-wrap:anywhere}.alt pre code{overflow-wrap:normal;font-size:1em}
 .probier-knoepfe{display:flex;flex-wrap:wrap;gap:12px;margin-top:16px}
 .knopf{display:inline-flex;align-items:center;min-height:48px;padding:0 20px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--body);text-decoration:none;font:600 12px/1.2 var(--mono);letter-spacing:.1em;text-transform:uppercase}.knopf-voll{background:var(--unlit-deep);border-color:var(--unlit);color:var(--lit-hi)}
 .tbl-scroll{overflow-x:auto;margin:0 0 14px;border-radius:10px}.tbl{min-width:760px;padding:0;margin:0;font-size:15px;line-height:1.45}
@@ -198,7 +218,7 @@ footer{margin-top:clamp(44px,6vw,84px);background:#090a0f}footer .wrap{padding-t
 .entwuerfe{list-style:none;margin:0;padding:0;display:grid;gap:22px;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr))}.entwuerfe img{display:block;width:100%;height:auto;border-radius:8px;margin-bottom:8px}
 @media(prefers-reduced-motion:no-preference){.btn,.holen a{transition:border-color .16s,background .16s,color .16s}}
 .spruch .btn{margin-top:14px}
-.held-chat :is(.app-ident,.app-plus,.app-knopf){cursor:pointer}
+
 .held-chat.fort{visibility:hidden}.staub{position:absolute;z-index:30;pointer-events:none}
 @media(max-width:899px){.held-chat.platz{height:0!important;padding-block:0;margin-block:0;overflow:hidden;transition:height .45s cubic-bezier(.33,1,.68,1),padding .45s}}@media(prefers-reduced-motion:reduce){.held-chat.platz{transition:none}}
 .spruch p:empty{display:none}

@@ -32,6 +32,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../support/qr_png.dart';
 import '../support/woerter_probe_hilfe.dart';
+import '../support/zeichen_finder.dart';
 
 class FunkAttrappe implements Nahfunk {
   @override
@@ -139,18 +140,12 @@ void main() {
     await tester.runAsync(() async => st.boot());
     await tester.pumpWidget(BitApp(state: st));
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('CREATE IDENTITY'));
+    await tester.tap(find.text('GET STARTED'));
     await tester.pump(const Duration(milliseconds: 600));
     await warte(tester);
-    await woerterNotiert(tester);
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('SKIP FOR NOW'));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.byKey(const ValueKey('ohne-schutz-weiter')));
+    await bisInDieChats(tester);
     await tester.pump(const Duration(milliseconds: 600));
-    await tester.tap(find.text('CHATS').last);
-    await tester.pump(const Duration(milliseconds: 600));
-    await tester.tap(find.text('+').first);
+    await tester.tap(zeichen('+').first);
     await tester.pump(const Duration(milliseconds: 600));
     expect(textEgalWie(en('addTitle')), findsWidgets);
   }

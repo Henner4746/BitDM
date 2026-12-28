@@ -1,6 +1,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title data-de="Server selbst betreiben | BitDM" data-en="Run your own server | BitDM">Server selbst betreiben | BitDM</title>
-<meta name="description" content="BitDM ohne fremden Server betreiben: Relay und Zwischenlager auf der eigenen Maschine. Die App dafür baust du selbst.">
+<meta name="description" content="BitDM ohne fremden Server betreiben: Relay und Zwischenlager auf der eigenen Maschine, einzustellen in der App.">
 <link rel="canonical" href="https://bitdm.net/docs.html">
 <meta name="theme-color" content="#0b0c12">
 <meta name="color-scheme" content="dark">
@@ -25,8 +25,8 @@
     <span class="screen screen-lit en">Operations</span>
     <h1><span class="de">Den Server selbst betreiben</span><span class="en">Run the server yourself</span></h1>
     <p class="stamp">
-      <span class="de">BitDM braucht zwei Dienste, einen <strong>Relay</strong> und ein <strong>Zwischenlager</strong>. Beide gehören zum Quelltext und lassen sich auf einer eigenen Maschine betreiben. Die App dafür musst du selbst bauen. Stand: 22.&nbsp;Dezember 2026.</span>
-      <span class="en">BitDM needs two services, a <strong>relay</strong> and a <strong>blob store</strong>. Both are part of the source code, and you can run them on your own machine. You have to build the app for it yourself. Last updated: 22&nbsp;December 2026.</span>
+      <span class="de">BitDM braucht zwei Dienste, einen <strong>Relay</strong> und ein <strong>Zwischenlager</strong>. Beide gehören zum Quelltext und lassen sich auf einer eigenen Maschine betreiben. Danach stellst du deinen Server in der App ein. Stand: 28.&nbsp;Dezember 2026.</span>
+      <span class="en">BitDM needs two services, a <strong>relay</strong> and a <strong>blob store</strong>. Both are part of the source code, and you can run them on your own machine. Then you set your server in the app. Last updated: 28&nbsp;December 2026.</span>
     </p>
   </header>
 
@@ -34,9 +34,9 @@
     <h2><span class="de">Vorab</span><span class="en">Read this first</span></h2>
     <div class="headline-claim">
       <p class="de"><strong>Alle Beteiligten brauchen denselben Relay.</strong> Zwischen Instanzen gibt es keine Weiterleitung, zwei Leute auf verschiedenen Servern können sich deshalb nicht schreiben. Steigst du um, muss die Gegenseite mit.</p>
-      <p class="de"><strong>Die fertige App lässt sich nicht umstellen.</strong> Die Apps von bitdm.net, GitHub und F-Droid sprechen nur mit unserem Relay. Für deinen eigenen baust du die App selbst, und alle Beteiligten brauchen genau diese App. Wie das geht, steht unter <a href="#app">„Die App dafür bauen“</a>.</p>
+      <p class="de"><strong>Die gewöhnliche App genügt, ab Version 3.1.</strong> Du stellst deinen Server dort ein, und alle Beteiligten tun dasselbe. Wie das geht, steht unter <a href="#app">„In der App einstellen“</a>. Im Browser geht es nicht.</p>
       <p class="en"><strong>Everyone involved needs the same relay.</strong> There's no federation between instances, so two people on different servers can't message each other. If you switch, the people you write to have to switch with you.</p>
-      <p class="en"><strong>The ready-made app can't be switched over.</strong> The apps from bitdm.net, GitHub and F-Droid only talk to our relay. For your own you build the app yourself, and everyone involved needs that same app. See <a href="#app">“Build the app for it”</a>.</p>
+      <p class="en"><strong>The regular app is enough, from version 3.1 on.</strong> You set your server there, and everyone involved does the same. See <a href="#app">“Set it in the app”</a>. It doesn't work in the browser.</p>
     </div>
     <p>
       <span class="de">Beides steht oben, damit niemand erst einen Server aufsetzt und es dann merkt.</span>
@@ -90,28 +90,41 @@ less install.sh &amp;&amp; sudo bash install.sh</code></pre>
   <section>
     <h2 id="lager"><span class="de">Das Zwischenlager nicht vergessen</span><span class="en">Don't forget the blob store</span></h2>
     <p>
-      <span class="de">Anhänge laufen <strong>nicht</strong> über den Relay. Sie landen verschlüsselt in einem zweiten, getrennten Zwischenlager, und der Relay transportiert nur die Angaben zum Abholen. Setzt du den Relay auf und vergisst das Lager, schlagen Anhänge fehl, und zwar mit einer Meldung, die nach einem Netzproblem aussieht. Der Befehl oben richtet das Lager nicht ein. Die Schritte stehen im Quelltext in <a href="https://github.com/Henner4746/BitDM/blob/main/secure-messenger/deploy/README.md" rel="noopener"><code>deploy/README.md</code></a>, Abschnitt „Das Zwischenlager für Anhänge“.</span>
-      <span class="en">Attachments do <strong>not</strong> go through the relay. They're stored encrypted in a second, separate blob store, and the relay only carries what's needed to fetch them. If you set up the relay but forget the store, attachments fail with an error that looks like a network problem. The command above doesn't set up the store. The steps are in the source in <a href="https://github.com/Henner4746/BitDM/blob/main/secure-messenger/deploy/README.md" rel="noopener"><code>deploy/README.md</code></a> (in German), section “Das Zwischenlager für Anhänge”.</span>
+      <span class="de">Anhänge laufen <strong>nicht</strong> über den Relay. Sie landen verschlüsselt in einem zweiten, getrennten Zwischenlager, und der Relay transportiert nur die Angaben zum Abholen. Setzt du den Relay auf und vergisst das Lager, gehen Fotos und Dateien nicht. „Prüfen“ in der App sagt es dir vorher. Der Befehl oben richtet das Lager nicht ein. Die Schritte stehen im Quelltext in <a href="https://github.com/Henner4746/BitDM/blob/main/secure-messenger/deploy/README.md" rel="noopener"><code>deploy/README.md</code></a>, Abschnitt „Das Zwischenlager für Anhänge“.</span>
+      <span class="en">Attachments do <strong>not</strong> go through the relay. They're stored encrypted in a second, separate blob store, and the relay only carries what's needed to fetch them. If you set up the relay but forget the store, photos and files don't work. “Check” in the app tells you beforehand. The command above doesn't set up the store. The steps are in the source in <a href="https://github.com/Henner4746/BitDM/blob/main/secure-messenger/deploy/README.md" rel="noopener"><code>deploy/README.md</code></a> (in German), section “Das Zwischenlager für Anhänge”.</span>
     </p>
   </section>
 
   <section>
-    <h2 id="app"><span class="de">Die App dafür bauen</span><span class="en">Build the app for it</span></h2>
+    <h2 id="app"><span class="de">In der App einstellen</span><span class="en">Set it in the app</span></h2>
+    <!-- BILDER verbindung eigener-server -->
     <p>
-      <span class="de">Eine Einstellung dafür gibt es in der App nicht. Die Apps von bitdm.net, GitHub und F-Droid sprechen nur mit relay.bitdm.net. Für deinen eigenen Relay baust du die App selbst: <code>flutter build apk --dart-define=BITDM_RELAY=https://deine-domain</code>. Das Lager leitet die App daraus ab (relay.X wird dateien.X), sonst gibst du es mit <code>--dart-define=BITDM_LAGER=…</code> an.</span>
-      <span class="en">The app has no setting for this. The apps from bitdm.net, GitHub and F-Droid only talk to relay.bitdm.net. For your own relay, build the app yourself: <code>flutter build apk --dart-define=BITDM_RELAY=https://your-domain</code>. The app derives the store from it (relay.X becomes dateien.X); otherwise pass it with <code>--dart-define=BITDM_LAGER=…</code>.</span>
+      <span class="de">Öffne in BitDM Einstellungen › Verbindung › Server und tippe <code>relay.deine-domain</code> ein, oder scanne die Adresse als QR-Code. BitDM prüft, ob dort ein passender Server steht, ob das Zertifikat gilt und ob das Zwischenlager antwortet. Dann fragt es, bevor es umschaltet. Wer neu anfängt, wählt den Server gleich im ersten Schritt.</span>
+      <span class="en">In BitDM, open Settings › Connection › Server and enter <code>relay.your-domain</code>, or scan the address as a QR code. BitDM checks that there is a suitable server, that the certificate is valid and that the blob store answers. Then it asks before it switches. If you are just starting, choose the server right in the first step.</span>
     </p>
     <p>
-      <span class="de">Nimm immer <code>https://</code>. Die App prüft das nicht und warnt auch nicht: Baust du <code>http://</code> ein, spricht sie unverschlüsselt mit dem Relay. Dann kann jeder auf dem Weg mitlesen, wer wann mit wem spricht, und genau das willst du ja vermeiden.</span>
-      <span class="en">Always use <code>https://</code>. The app doesn't check this and won't warn you: build in <code>http://</code> and it talks to the relay unencrypted. Then anyone along the way can see who talks to whom and when, which is what you set out to avoid.</span>
+      <span class="de">BitDM nimmt nur Adressen mit <code>https://</code> an, über Tor auch <code>.onion</code>. Ein ungültiges Zertifikat lässt sich nicht wegklicken. Das Lager sucht die App unter <code>dateien.X</code>, wenn der Relay <code>relay.X</code> heißt, sonst unter demselben Namen.</span>
+      <span class="en">BitDM only accepts addresses with <code>https://</code>, and <code>.onion</code> over Tor. You can't click away an invalid certificate. The app looks for the blob store at <code>dateien.X</code> if the relay is called <code>relay.X</code>, otherwise at the same name.</span>
+    </p>
+    <p>
+      <span class="de">Neue Versionen lädt BitDM weiter von bitdm.net, erfährt von ihnen aber über deinen Server. Trag dort die neueste als <code>BITDM_NEUESTE_FASSUNG</code> ein, oder sieh ab und zu selbst nach.</span>
+      <span class="en">BitDM still downloads new versions from bitdm.net but learns about them through your server. Enter the latest one there as <code>BITDM_NEUESTE_FASSUNG</code>, or check for yourself now and then.</span>
+    </p>
+    <p>
+      <span class="de">Selbst bauen musst du BitDM nur für eine eigene Web-App, oder wenn es deinen Server von Anfang an mitbringen soll: <code>--dart-define=BITDM_RELAY=https://relay.deine-domain</code>.</span>
+      <span class="en">You only need to build BitDM yourself for your own web app, or if it should come with your server from the start: <code>--dart-define=BITDM_RELAY=https://relay.your-domain</code>.</span>
     </p>
   </section>
 
   <section>
-    <h2><span class="de">Die Umzugsfalle</span><span class="en">The migration trap</span></h2>
+    <h2><span class="de">Wenn du umziehst</span><span class="en">When you move</span></h2>
     <p>
-      <span class="de">Die Schlüssel liegen auf den Geräten und nicht auf dem Server, deshalb laufen bestehende Unterhaltungen nach einem Wechsel weiter. Ein <em>neuer</em> Kontakt findet dich aber nur, wenn er beim selben Relay ist. Sprich einen Umzug also mit allen ab, mit denen du noch schreiben willst.</span>
-      <span class="en">Your keys are on your devices, not on the server, so existing conversations carry on after a switch. A <em>new</em> contact can only find you if they're on the same relay, though. Before you move, check with everyone you still want to message.</span>
+      <span class="de">Deine ID, Kontakte, Gruppen und Chats bleiben, denn sie liegen auf deinem Gerät. Schreiben könnt ihr euch aber erst wieder, wenn die anderen auch am neuen Server sind. Bis dahin warten deine Nachrichten, in Gruppen höchstens 14 Tage. Sprich den Umzug also vorher ab.</span>
+      <span class="en">Your ID, contacts, groups and chats stay, because they are on your device. But you can only write to each other again once the others are on the new server too. Until then your messages wait, in groups for up to 14 days. So agree on the move beforehand.</span>
+    </p>
+    <p>
+      <span class="de">Was am alten Server noch ankommt, hebt er 14 Tage auf. Du bekommst es, wenn du zurückschaltest, und das geht jederzeit an derselben Stelle. Mehrere Geräte stellst du einzeln um.</span>
+      <span class="en">Whatever still arrives at the old server is kept there for 14 days. You get it when you switch back, which you can do at any time in the same place. Several devices have to be switched one by one.</span>
     </p>
   </section>
 

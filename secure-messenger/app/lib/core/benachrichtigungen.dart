@@ -198,7 +198,7 @@ class Benachrichtigungen {
   /// Unter dieser Kennung kennt Windows BitDM: in den Einstellungen unter
   /// "Benachrichtigungen" und in der Registry. NIE AENDERN — wer BitDM dort
   /// stummgeschaltet hat, bekaeme mit einer neuen Kennung ungefragt wieder
-  /// Meldungen, und die alte bliebe als Leiche stehen. Steht genauso in
+  /// Meldungen, und die alte bliebe stehen. Steht genauso in
   /// windows/bitdm.iss.
   static const windowsKennung = 'BitDM.Messenger';
 

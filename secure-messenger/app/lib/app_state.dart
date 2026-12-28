@@ -66,7 +66,9 @@ import 'core/sprach_spieler.dart';
 import 'core/sprache.dart';
 import 'core/weiterleitung.dart';
 export 'core/weiterleitung.dart' show Weiterleitsperre;
+import 'core/net/eigener_server.dart';
 import 'core/net/netzweg.dart';
+import 'core/net/server_pruefung.dart';
 import 'core/verbindungstest.dart';
 import 'core/crypto/address.dart';
 import 'core/crypto/bip39.dart';
@@ -594,7 +596,11 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// Zeichnen von der Platte gefragt.
   bool alteDaten = false;
 
-  void _pruefeAlteDaten() => alteDaten = _echt?.alteDatenDa ?? false;
+  /// NIE WAEHREND DES LOESCHENS UND NIE DANACH: die Dateien gehen erst nach dem ersten Warten, und
+  /// unter Windows haelt sie manchmal noch jemand fest. Die Startseite sagte solange, dass hier
+  /// etwas liegt. Nach dem Loeschen gilt: hier war nie jemand. Den Rest holt der naechste Start.
+  void _pruefeAlteDaten() => alteDaten = !_loescht && (_echt?.alteDatenDa ?? false);
+
   /// Ob beim letzten [boot] schon ein ANDERES BitDM auf diesem Rechner lief
   /// (core/store/instanz_sperre.dart).
   ///
@@ -685,8 +691,10 @@ class AppState extends ChangeNotifier with VerlaufLaden {
         if (!_echt!.loeschtGanzUndStill) await _loescheWalletAblage();
         await _vergissAnzeige();
         unawaited(push?.melde_ab());
+        alteDaten = false;
+      } else {
+        _pruefeAlteDaten();
       }
-      _pruefeAlteDaten();
       // Nach einem Neustart sagt es nur noch der Vermerk (B-007).
       if (!hatIdentitaet && (_echt?.warAbgemeldet ?? false)) abgemeldetHinweis = true;
       if (hatIdentitaet) await _nachIdentitaet();
@@ -1311,7 +1319,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   void _traegePushEndpunktEin() {
     unawaited(_erneuereWebPush());
     final e = pushEndpunkt;
-    if (e == null || !empfangsTakt.angestossen) return;
+    if (e == null || !empfangsTakt.angestossen || !_pushPasst(e)) return;
     unawaited(core.setPushEndpoint(e));
   }
 
@@ -1345,11 +1353,84 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     torBeimStart = false;
   }
 
+  // ─────────────────────────────────────────────────── Eigener Server
+  //
+  // Was dahinter geschieht, steht in core/serverwechsel.dart. Hier nur, was
+  // die Oberflaeche davon braucht, und Push.
+
+  /// Im Einstieg gewaehlt: schon die ERSTE Anmeldung geht dorthin, und der
+  /// mitgelieferte Server erfaehrt nichts von dieser ID. Nur im Speicher.
+  EigenerServer? serverBeimStart;
+
+  /// Der gewaehlte Server, oder null fuer den mitgelieferten.
+  EigenerServer? get eigenerServer =>
+      hatIdentitaet ? _echt?.eigenerServer : serverBeimStart;
+
+  /// Der Weg ueber Tor, wenn eingeschaltet, auch schon im Einstieg.
+  SocksZiel? get _torZiel =>
+      einstellungen.tor || !hatIdentitaet && torBeimStart
+          ? SocksZiel('127.0.0.1', einstellungen.torPort)
+          : null;
+
+  /// Sieht nach, ob dort ein BitDM-Server steht. Wirft nie, meldet nichts an.
+  Future<ServerErgebnis> pruefeServerAdresse(EigenerServer s) =>
+      pruefeServer(s, socks: _torZiel);
+
+  /// Wie er heisst: der gewaehlte, sonst der mitgelieferte.
+  String get serverName => eigenerServer?.name ?? mitgelieferterServer;
+  String get mitgelieferterServer => _echt?.mitgelieferterServer ?? 'bitdm.net';
+
+  /// Ob [s] nur ein anderer Name fuer den mitgelieferten Server ist.
+  bool istMitgeliefert(EigenerServer s) =>
+      _echt?.istMitgeliefert(s) ?? false;
+
+  /// Empfangene Dateien, die nach dem Umstellen nicht mehr zu laden sind.
+  int get nochNichtGeladen => hatIdentitaet ? _echt?.nochNichtGeladen ?? 0 : 0;
+
+  /// Stellt um, null heisst zurueck. NUR AUF EINEN DRUCK IN DER APP: kein Link,
+  /// kein QR-Code und keine Nachricht fuehrt hierher.
+  Future<void> stelleServerUm(EigenerServer? neu) async {
+    if (!hatIdentitaet) {
+      serverBeimStart = neu != null && istMitgeliefert(neu) ? null : neu;
+      notifyListeners();
+      return;
+    }
+    _wiederverbindung?.cancel();
+    _wiederverbindung = null;
+    _fehlversuche = 0;
+    await _echt?.wechsleServer(neu);
+    // EINE NEUE PUSH-ADRESSE: an der alten erkennten die beiden Server
+    // einander dasselbe Handy. Ob der neue sie annimmt, sagt [_pushPasst].
+    if (empfangsTakt.angestossen) {
+      try {
+        await _startePush();
+      } on PushException {
+        pushGestoert = true;
+      }
+    }
+    notifyListeners();
+  }
+
+  /// Ob der Server diese Push-Adresse annimmt.
+  bool _pushPasst(String endpunkt) =>
+      eigenerServer?.nimmtPush(endpunkt) ?? PushAnbindung.eigenerServer(endpunkt);
+
+  /// VOR [MessengerCore.connect], und abgewartet, wie
+  /// [_stelleTorVorDemVerbinden]: laesst es sich nicht speichern, wird gar
+  /// nicht erst verbunden, schon gar nicht mit dem falschen.
+  Future<void> _stelleServerVorDemVerbinden() async {
+    final s = serverBeimStart;
+    if (s == null) return;
+    await _echt?.wechsleServer(s, verbinden: false);
+    serverBeimStart = null;
+  }
+
   Future<void> _nachIdentitaet({bool entsperrt = false}) async {
     unawaited(ladeWallet());
     meineAdresse = core.myId;
     await _ladeEinstellungen();
     await _stelleTorVorDemVerbinden();
+    await _stelleServerVorDemVerbinden();
     await _sicherungZaehltAb();
     await raeumeAbgelaufeneWeg();
     kontakte = await core.getContacts();
@@ -1855,12 +1936,14 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       notifyListeners();
       return;
     }
-    if (!PushAnbindung.eigenerServer(endpunkt)) {
+    if (!_pushPasst(endpunkt)) {
       // Ein fremder Server wuerde vom Relay ohnehin abgelehnt. Hier faellt es
       // frueher auf, und die Meldung kann sagen, WARUM.
       // Als Schluessel, nicht als Satz: die Oberflaeche uebersetzt ihn, und
       // der Endpunkt selbst gehoert in keine Bildschirmaufnahme.
-      letzterFehler = 'pushFremd';
+      // Beim eigenen Server ist das kein Fehler: er bietet kein Push an, und
+      // das stand schon beim Pruefen da.
+      if (eigenerServer == null) letzterFehler = 'pushFremd';
       // Auch in den Einstellungen, und BitDM sieht solange selbst oefter nach.
       pushFremd = pushGestoert = true;
       notifyListeners();
@@ -3294,21 +3377,24 @@ class AppState extends ChangeNotifier with VerlaufLaden {
   /// Wirft [AlteDatenException], wenn hier noch verschluesselte Nachrichten
   /// liegen; erst mit [alteDatenVerwerfen] werden sie geloescht.
   ///
-  /// [kontrolleOffen]: gleich mitspeichern, dass die Kontrolle der Woerter noch
-  /// aussteht ([AppPreferences.woerterPruefen]). SO FRUEH WIE MOEGLICH und
-  /// nicht erst bei "Spaeter": wer die App auf den Woertern oder in der
-  /// Kontrolle schloss, landete beim naechsten Start in der Chatliste und
-  /// hoerte nie wieder etwas von seinen Woertern (Testlauf vom 22.12.2026).
-  /// Weg geht der Merker mit der bestandenen Kontrolle oder der Erinnerung.
+  /// [ungesichert]: gleich mitspeichern, dass die Woerter noch nirgends stehen
+  /// ([AppPreferences.woerterPruefen]). SO FRUEH WIE MOEGLICH und nicht erst
+  /// bei "Spaeter": wer die App auf den Woertern schloss, landete beim
+  /// naechsten Start in der Chatliste und hoerte nie wieder etwas von seinen
+  /// Woertern (Testlauf vom 22.12.2026). Weg geht der Merker mit
+  /// [merkeWoerterGesichert].
   Future<void> identitaetAnlegen(
-      {bool alteDatenVerwerfen = false, bool kontrolleOffen = false}) async {
+      {bool alteDatenVerwerfen = false, bool ungesichert = false}) async {
     final echt = _echt;
     frischePhrase = echt == null
         ? await core.createIdentity()
         : await echt.createIdentity(alteDatenVerwerfen: alteDatenVerwerfen);
     if (alteDatenVerwerfen) await _verwirfAlteWallet();
     _identitaetDa();
-    if (kontrolleOffen) await _merkeVorab((e) => e.copyWith(woerterPruefen: true));
+    await _merkeVorab((e) {
+      final neu = _wieNeu(e);
+      return ungesichert ? neu.copyWith(woerterPruefen: true, schutzAnbieten: true) : neu;
+    });
     await _nachIdentitaet();
     notifyListeners();
   }
@@ -3324,6 +3410,26 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     _speicherFehlversuche = 0;
     bereit = true;
   }
+
+  /// Mit welchem Thema BitDM anfaengt, wenn es hier noch nie eingerichtet war.
+  ///
+  /// NUR FUER NEUE. Wer schon eins hat, behaelt es, auch das alte Grundthema: das steht in seiner
+  /// Datenbank ([AppPreferences.thema]) und wird hier nie gefragt. Der Browser am Handy ist kein
+  /// Android-Programm und behaelt seins.
+  static String get neuesThema =>
+      neuesThemaImTest ??
+      (!kIsWeb && defaultTargetPlatform == TargetPlatform.android ? 'materialAuto' : 'nocturne');
+
+  /// Die meisten Tests suchen nach Beschriftungen des alten Grundthemas
+  /// (test/flutter_test_config.dart).
+  @visibleForTesting
+  static String? neuesThemaImTest;
+
+  /// Die Einstellungen einer neuen Installation: ihr Thema, und kein Angebot, es zu wechseln.
+  static AppPreferences _wieNeu(AppPreferences e) => e.copyWith(
+      // Nur, wo noch keins steht.
+      thema: e.thema == const AppPreferences().thema ? neuesThema : null,
+      materialAngeboten: true);
 
   /// Schreibt etwas in die Einstellungen einer eben entstandenen Identitaet,
   /// BEVOR [_nachIdentitaet] sie laedt. Scheitert nie laut: ein Merker darf
@@ -3368,8 +3474,10 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       // sie bewiesen. Im Browser liegt der Merker aus der verlorenen Sitzung
       // noch in der alten Datenbank (Nachttest vom 22.12.2026).
       await _merkeVorab(
-          (e) => e.copyWith(
-              sicherungAngebot: !lagNochHier, woerterPruefen: false));
+          (e) => (lagNochHier ? e : _wieNeu(e)).copyWith(
+              sicherungAngebot: !lagNochHier,
+              woerterPruefen: false,
+              schutzAnbieten: true));
       // Eine alte Meldung vom Fehlversuch davor gehoert nicht mehr hierher.
       if (letzterFehler == 'phraseUngueltig') letzterFehler = null;
       await _nachIdentitaet();
@@ -3386,20 +3494,34 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     }
   }
 
-  /// Der Nutzer hat bestaetigt, dass er die Woerter notiert hat.
-  void phraseBestaetigt() {
+  /// Der Schritt mit den zwoelf Woertern ist vorbei; sie stehen nur noch im
+  /// Schluesselspeicher.
+  void vergissFrischePhrase() {
     frischePhrase = null;
     notifyListeners();
   }
 
-  /// Merkt sich, ob die zwoelf Woerter noch zu pruefen sind — "Spaeter" bei
-  /// der Kontrolle setzt es, die Erinnerung beim naechsten Start nimmt es
-  /// wieder weg ([AppPreferences.woerterPruefen]).
-  ///
-  /// Scheitert nie laut: ein Hinweis darf keinen Fehler ausloesen.
-  Future<void> merkeWoerterPruefen(bool offen) async {
-    if (einstellungen.woerterPruefen == offen) return;
-    await _merkeEinstellung((e) => e.copyWith(woerterPruefen: offen));
+  /// Die zwoelf Woerter liegen im Passwortmanager, stehen auf Papier oder sind
+  /// geprueft ([AppPreferences.woerterPruefen]). [ja] false: "Spaeter".
+  void merkeWoerterGesichert(bool ja) =>
+      _merkeGleich((e) => e.copyWith(woerterPruefen: !ja));
+
+  /// Die eine Frage nach dem ersten Austausch ist gestellt.
+  void merkeWoerterGefragt() => _merkeGleich((e) => e.copyWith(woerterGefragt: true));
+
+  /// Die ruhige Karte "App-Passwort" kommt nicht wieder.
+  void schutzAngebotWeg() {
+    if (einstellungen.schutzAnbieten) {
+      _merkeGleich((e) => e.copyWith(schutzAnbieten: false));
+    }
+  }
+
+  /// SOFORT IN DER OBERFLAECHE, gespeichert wird gleich danach: eine Karte
+  /// soll nicht stehen bleiben, bis die Datenbank fertig ist. Scheitert nie
+  /// laut: ein Hinweis darf keinen Fehler ausloesen.
+  void _merkeGleich(AppPreferences Function(AppPreferences) aendere) {
+    einstellungen = aendere(einstellungen);
+    unawaited(_merkeEinstellung((e) => e));
     notifyListeners();
   }
 
@@ -5356,6 +5478,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     'nurNahbereich', 'metaNichtEntfernt', 'mikrofonNein', 'mikrofonDauerhaft',
     'aufnahmeFehler', 'sprachFehler', 'speichernFehler', 'teilenFehler', //
     'teilenNochmal', 'speicherVoll', 'relay.lagerFehlt', 'relay.anhangFehlt',
+    'n_server.dateiAnderswo',
   };
 
   static bool istAnhangFehler(String? f) =>
@@ -5875,6 +5998,7 @@ class AppState extends ChangeNotifier with VerlaufLaden {
       return 'relay.lagerFehlt';
     }
     if (e is AnhangKaputt) return 'anhangKaputt';
+    if (e is AnhangAmAnderenServer) return 'n_server.dateiAnderswo';
     if (e is LagerException || e is RelayException) return 'anhangNetz';
     // Die Leitung selbst: Funkloch, WLAN gewechselt, keine Verbindung.
     if (e is SocketException || e is HttpException || e is TlsException) {
@@ -6348,6 +6472,13 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     notifyListeners();
   }
 
+  /// Der Hinweis "Zum Home-Bildschirm" (Safari): ob er dran ist, dass er
+  /// geschlossen wurde, und beim Loeschen beides vergessen. Umzustellen fuer Tests.
+  bool Function() homeHinweisNoetig = browserHomeHinweisNoetig;
+  void Function() homeHinweisMerken = browserHomeHinweisMerken;
+  void Function() homeHinweisVergessen =
+      kIsWeb ? browserHomeHinweisVergessen : () {};
+
   /// "Alles loeschen" (siehe oben).
   ///
   /// [abmelden]: dem Relay vorher Bescheid geben, dass dieses Geraet geht
@@ -6364,6 +6495,10 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     if (abmelden) _echt?.verabschiedeVomRelay();
     _fehlversuche = 0;
     unawaited(Benachrichtigungen.instanz.nimmWarnungWeg());
+    // ZUERST, vor allem, worauf gewartet wird: blieb der Vermerk "geschlossen"
+    // stehen, fehlte auf der Startseite nach dem Panik-Wort ein Hinweis, den
+    // eine frische Installation zeigt.
+    homeHinweisVergessen();
 
     // Der Kern meldet dabei "getrennt", und das plante sonst einen neuen
     // Versuch: dauerte das Aufraeumen laenger als dessen Wartezeit, ging er
@@ -6590,10 +6725,13 @@ class AppState extends ChangeNotifier with VerlaufLaden {
     empfangsHindernis = null;
     _einstellungenBekannt = false;
     einstellungen = const AppPreferences();
+    serverBeimStart = null;
+    torBeimStart = false;
     neuesteFassung = null;
     ebenAktualisiert = false;
     // Samt dem geladenen Paket: wer hier nachsieht, soll nichts finden.
     unawaited(_update?.vergiss());
+    unawaited(Fenster.sprache(null));
     // SOFORT MELDEN, ohne vorher auf das System zu warten: ein Bild dazwischen
     // zeichnete sonst den alten Bildschirm ohne Daten und stuerzte ab. Und der
     // Zettel ist da schon vergessen, sonst holte sich die Oberflaeche die alte

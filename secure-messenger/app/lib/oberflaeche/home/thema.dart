@@ -27,9 +27,10 @@ extension _Thema on _HomeState {
       unawaited(GlasSchriften.lade());
       unawaited(EigeneGlasEbene.lade());
     }
-    // ZU UND VON "LIQUID GLASS" OHNE UEBERBLENDEN: dort ist nicht die Farbe
-    // anders, sondern das ganze Fenster.
-    if (sofort || ohneBewegung || neu.apple != null || _apple != null) {
+    // ZU UND VON "LIQUID GLASS" UND "MATERIAL" OHNE UEBERBLENDEN: dort ist nicht die
+    // Farbe anders, sondern das ganze Fenster.
+    if (neu.retro != null) unawaited(RetroSchrift.vorDemBild());
+    if (sofort || ohneBewegung || neu.eigenesFenster || _schriftThema.eigenesFenster) {
       _wechsel.stop();
       setState(() {
         _vonThema = null;
@@ -68,7 +69,7 @@ extension _Thema on _HomeState {
       if (!mounted) return;
       // "Liquid Glass" bleibt, wo es ist: von dort zoege das Wandern in eine
       // andere Oberflaeche, nicht in eine andere Farbe.
-      if (_gewaehltesThema.apple != null) return;
+      if (_gewaehltesThema.eigenesFenster) return;
       final kreis = wanderKreis(_themen);
       final i = kreis.indexWhere((t) => t.id == _thema.id);
       wechsleThema(kreis[(i + 1) % kreis.length], dauer: const Duration(seconds: 7));
@@ -111,7 +112,7 @@ extension _Thema on _HomeState {
     }
     // "HOHER KONTRAST" steckt in "Liquid Glass" in den Farben selbst: Kopf, Liste und
     // Schreibzeile stehen auf Glas und fragen die Palette [p] nicht.
-    if (_apple case final f? when f.hoch != st.anzeigeKontrast) {
+    if ((_apple?.hoch ?? _m3?.hoch ?? _retro?.hoch) case final hoch? when hoch != st.anzeigeKontrast) {
       _baueThemenNeu();
       if (_vonThema == null) anzeigeThema.value = _thema;
     }
@@ -149,12 +150,18 @@ extension _Thema on _HomeState {
   /// sie sonst anders macht, steht in home/apple_*.dart.
   AppleFarben? get _apple => _schriftThema.apple;
 
+  /// Googles Farbrollen, wenn gerade eines der drei Material-Themen gilt, sonst null.
+  ///
+  /// DIE ZWEITE WEICHE, gebaut wie [_apple] und nie zugleich mit ihr. Was sie anders macht, steht
+  /// in home/m3_*.dart.
+  M3Farben? get _m3 => _schriftThema.m3;
+
   void _baueThemenNeu() {
     _themen = bauThemen(
-        systemAkzent: _systemAkzent,
+        material: _materialStand,
         glas: _glasStand,
         hoherKontrast: st.anzeigeKontrast);
-    if (_thema.apple != null) {
+    if (_thema.eigenesFenster) {
       _thema = _themen.firstWhere((t) => t.id == _thema.id, orElse: () => _thema);
     }
   }
@@ -166,11 +173,27 @@ extension _Thema on _HomeState {
   ///
   /// Erst nach dem Bild: die App darueber baut gerade.
   void _ziehThemaNach() {
+    if ((_thema.m3 ?? _thema.retro) != null && !identical(_thema, anzeigeThema.value)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _vonThema == null && (_thema.m3 ?? _thema.retro) != null) anzeigeThema.value = _thema;
+      });
+      return;
+    }
     final hier = _thema.apple, dort = anzeigeThema.value.apple;
     if (hier == null || hier.hoch == dort?.hoch && hier.stand == dort?.stand) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _vonThema == null && _thema.apple != null) anzeigeThema.value = _thema;
     });
+  }
+
+  /// Das System wurde hell oder dunkel, oder ein anderes Hintergrundbild brachte andere Farben.
+  void _nimmMaterialStand() {
+    if (!mounted) return;
+    final stand = MaterialFarben.instanz.stand.value;
+    if (stand == _materialStand) return;
+    _materialStand = stand;
+    setState(_baueThemenNeu);
+    if (_vonThema == null && (_thema.m3 ?? _thema.retro) != null) anzeigeThema.value = _thema;
   }
 
   /// Nimmt einen neuen Stand vom Mac: hell oder dunkel, eine andere Akzentfarbe,
@@ -207,7 +230,9 @@ extension _Thema on _HomeState {
 
   /// Grossbuchstaben, wo der Entwurf sie will. Apple schreibt gewoehnlich, mit
   /// grossem Anfang: manche dieser Worte stehen in den Texten klein.
-  String gross(String s) => _apple == null
+  String gross(String s) => _apple == null &&
+          (_m3 == null || M3Stil.versalienImTest) &&
+          (_retro == null || RetroStil.versalienImTest)
       ? s.toUpperCase()
       : s.isEmpty
           ? s
@@ -215,12 +240,20 @@ extension _Thema on _HomeState {
 
   /// Eine Schriftgroesse des Entwurfs, wo sie blank in einem [TextStyle] steht: unter dem
   /// Finger Apples Grad dafuer, sonst sie selbst.
-  double _pt(double g) => _apple != null && appleHand ? handGrad(appleGrad(g)) : g;
+  double _pt(double g) => _retro != null
+      ? RetroSchrift.grad(g)
+      : _m3 != null
+      ? M3Schrift.zu(g, FontWeight.w400, null).fontSize!
+      : _apple != null && appleHand
+          ? handGrad(appleGrad(g))
+          : g;
 
   /// [stil] fuer etwas, das man Zeichen fuer Zeichen liest: IDs und Pruefnummern.
   /// Nur im Thema "Liquid Glass" ist das eine eigene Schrift.
   TextStyle _alsKennung(TextStyle stil, {bool wenn = true}) =>
-      _apple == null || !wenn
+      _retro != null && wenn
+          ? RetroSchrift.kennung(stil)
+          : _apple == null || !wenn
           ? stil
           : eigenesGlas
               ? glasKennung(stil)
@@ -238,6 +271,8 @@ extension _Thema on _HomeState {
     // der Plattform: die vier fertigen Schreibtisch-Bildschirme sind
     // ausgemessen, wie sie sind, und sollen sich nicht verschieben.
     if (_apple != null) return _appleSchrift(size, weight, color, height);
+    if (_m3 != null) return M3Schrift.zu(size, weight, color);
+    if (_retro != null) return RetroSchrift.zu(size, weight, color, hoehe: height);
     if (_abfolgeImFenster) size *= _schriftFaktor;
     return TextStyle(
       fontFamily: family,
@@ -297,6 +332,7 @@ extension _Thema on _HomeState {
           bau: (_, fokus) => Semantics(
             button: true,
             selected: gewaehlt,
+            value: _gewaehltAmMac(gewaehlt),
             label: ansage,
             excludeSemantics: true,
             // `excludeSemantics` nimmt auch das Antippen des GestureDetector
@@ -329,16 +365,20 @@ extension _Thema on _HomeState {
       final breite = ((platz.maxWidth - 16) / 3).floorToDouble();
       return Wrap(spacing: 8, runSpacing: 8, children: [
         // ZUERST UND BREIT: es ist als einziges fuer diesen Mac gemacht, und als
-        // zehnte kleine Kachel am Ende fand es niemand.
+        // zehnte kleine Kachel am Ende fand es niemand. Auf Android ist das "Material".
+        if (_nurAufAndroid) _m3Kachel(_themen, platz.maxWidth),
         for (final th in _themen)
           if (th.apple case final f?) _appleKachel(th, f, platz.maxWidth, th.id == gewaehlt),
+        if (!_nurAufAndroid) _m3Kachel(_themen, platz.maxWidth),
         for (final th in _themen)
-          if (th.apple == null) _themaKnopf(
+          if (th.apple == null && th.m3 == null) _themaKnopf(
             th,
             gewaehlt: th.id == gewaehlt,
             ansage: th.nameIn(lang),
             rund: _apple != null ? 10 : 8,
-            kind: _apple != null
+            kind: th.retro != null && _apple == null
+                ? _retroKachel(th, breite, th.id == gewaehlt)
+                : _apple != null
                 ? _appleThemenbild(th, breite, th.id == gewaehlt)
                 : Container(
                 width: breite,

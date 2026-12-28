@@ -20,9 +20,10 @@ HIER = Path(__file__).resolve().parent
 WEB = HIER.parent / 'website'
 sys.path.insert(0, str(HIER / 'webseite'))
 from inhalt import GRUPPEN, SEITEN, WERTE, V  # noqa: E402
+import bilder  # noqa: E402
 import suche  # noqa: E402
 
-STAND = '2026-12-27'
+STAND = '2026-12-28'
 STIL = re.sub(r'\n+', '\n', re.sub(r'(?s)/\*.*?\*/', '', (HIER / 'webseite/stil.css').read_text('utf-8')))
 
 
@@ -121,7 +122,19 @@ def kopf(datei, titel, besch, extra='', geraet=''):
 {extra}''' + rahmen()
 
 
-def rahmen():
+# DATENSCHUTZ UND REGELN TRAGEN KEINE SPIELEREI: keine Suche, keine Sprueche, kein Chat. Die Lupe fuehrt
+# dort zur Suche der Startseite.
+SCHLANK = {'privacy', 'terms'}
+
+
+def lupe(schlank=False):
+    bild = pixel('suche') + pixel('suche').replace('"pixel"', '"pixel voll"')
+    if schlank:
+        return f'<a class="lupe" href="/#suche" aria-label="Suche / Search">{bild}</a>'
+    return f'<button type="button" class="lupe" data-suche aria-label="Suche / Search">{bild}</button>'
+
+
+def rahmen(schlank=False):
     return f'''<style>
 {STIL}</style>
 <noscript><style>.toggle,[data-suche]{{display:none!important}}</style></noscript>
@@ -129,7 +142,7 @@ def rahmen():
 <body>
 <header class="bezel"><div class="wrap bezel-in">
   <a class="mark" href="/">BitDM</a>
-  <button type="button" class="lupe" data-suche aria-label="Suche / Search">{pixel('suche')}{pixel('suche').replace('"pixel"', '"pixel voll"')}</button>
+  {lupe(schlank)}
   <a class="btn btn-primary" href="/#download">Download</a>
   <div class="toggle" role="group" aria-label="Sprache / Language">
     <button type="button" data-set-lang="de" aria-pressed="false">DE</button>
@@ -139,17 +152,17 @@ def rahmen():
 '''
 
 
-def themen(hier=None):
+def themen(hier=None, schlank=False):
     aus = []
     for k, name, mehr in GRUPPEN:
         links = [(d, s[1]) for d, s in SEITEN.items() if s[0] == k] + mehr
         aus.append(f'<div><span class="screen">{z(name)}</span>' + ''.join(
-            '<button type="button" class="wort" data-suche>' + z(t) + '</button>' if d == 'suche' else
+            ('<a href="/#suche">' + z(t) + '</a>' if schlank else '<button type="button" class="wort" data-suche>' + z(t) + '</button>') if d == 'suche' else
             f'<a href="/{d}.html"{" aria-current=page" if d == hier else ""}>{z(t)}</a>' for d, t in links) + '</div>')
     return '\n'.join(aus)
 
 
-def fuss(mit_themen):
+def fuss(mit_themen, schlank=False, chat=False, gross=False):
     r = [('privacy', ('Datenschutz', 'Privacy')), ('privacy.html#impressum', ('Impressum', 'Imprint')), ('terms', ('Nutzungsregeln', 'Rules of use')),
          ('https://github.com/Henner4746/BitDM', ('Quellcode', 'Source code')), ('https://www.youtube.com/@BitDM', 'YouTube'),
          ('what-bitdm-is-good-for', ('Wofür BitDM gut ist', 'What BitDM is good for')), ('messenger-without-phone-number', ('Messenger ohne Telefonnummer', 'Messenger without a phone number')),
@@ -158,12 +171,12 @@ def fuss(mit_themen):
     return f'''<footer><div class="wrap">
 {'<nav class="themen" aria-label="BitDM">' + themen() + '</nav>' if mit_themen else ''}
 <div class="recht">{links}<!--email_off--><a href="mailto:kontakt@bitdm.net">kontakt@bitdm.net</a><!--/email_off--></div>
-<p class="klein">{z(('BitDM hatte noch kein unabhängiges Sicherheitsaudit. Die Chats auf der Startseite sind nachgebaut, die Inhalte erfunden.', 'BitDM hasn’t had an independent security audit yet. The chats on the home page are replicas with made-up content.'))}</p>
+<p class="klein">{z(('BitDM hatte noch kein unabhängiges Sicherheitsaudit. Die Bilder zeigen die echte App, alle Chats sind erfunden. Der Chat zum Ausprobieren auf der Startseite ist nachgebaut.', 'BitDM hasn’t had an independent security audit yet. The pictures show the real app, all chats are made up. The chat you can try on the home page is a replica.'))}</p>
 </div></footer>
 <script>
 {UMSCHALTER}
 </script>
-{suchfenster()}
+{'<script>' + chr(10) + (HIER / 'webseite/bilder.js').read_text('utf-8') + '</script>' + chr(10) if gross else ''}{'' if schlank else suchfenster(chat)}
 </body>
 </html>
 '''
@@ -200,30 +213,39 @@ def block(b):
     raise SystemExit(art)
 
 
+def schuss(name, breit, mittel=False):
+    """Ein Bild der App mit Unterschrift, ein Klick macht es gross (webseite/bilder.js). [breit]: wie breit es dasteht (sizes)."""
+    b, h = bilder.masse(name)
+    u = bilder.NAMEN[name]
+    mitte = ' {}-mittel.webp 540w,' if mittel else ''   # nur fuer die Startseite: spart auf feinen Schirmen ein Drittel
+    aus = ''
+    for sp, text, alt in (('de', u[0], 'BitDM-Bildschirmfoto: '), ('en', u[1], 'BitDM screenshot: ')):
+        d = f'/bilder/app/{name}-{sp}'
+        aus += (f'<a class="{sp}" href="{d}.webp" data-b="{b}" data-h="{h}" data-text="{text}"><img src="{d}-klein.webp" srcset="{d}-klein.webp {b // 2}w,{mitte.format(d)} {d}.webp {b}w" sizes="{breit}"'
+                f' width="{b // 2}" height="{h // 2}" loading="lazy" decoding="async" alt="{alt}{text}"></a>')
+    return f'<figure class="schuss{" quer" if bilder.quer(name) else ""}">{aus}<figcaption>{z(u)}</figcaption></figure>'
+
+
+def schuesse(namen):
+    return '<div class="schuesse">' + ''.join(schuss(n, '(min-width:1280px) 230px, (min-width:640px) 260px, 42vw' if not bilder.quer(n) else '(min-width:1280px) 480px, 88vw') for n in namen) + '</div>'
+
+
 def teile():
-    """Die Bilder: Nachbauten der App (Stand 3.0.0) und das echte Foto der Pruefnummer. Schluessel ist die Themenseite."""
-    k = lambda wer, u: f'<div class="app-kopf"><span class="app-knopf">‹</span><span class="app-wer"><span class="app-id">{wer}</span><span class="app-unter">{z(u)}</span></span></div>'
+    """Die Bilder. Fast alle kommen aus der App selbst (webseite/bilder.py). GEZEICHNET SIND NUR der Chat
+    zum Ausprobieren auf der Startseite und zwei Skizzen: was der Server sieht, und der geteilte Schirm."""
     direkt = f'<span class="direkt">{z(("Direkt", "Direct"))}</span>'
     b = lambda t, f, ich='': f'<div class="blase{ich}">{z(t)}<div class="blase-fuss">{f}</div></div>'
     ja = '<span class="haken">✓✓</span>'
-    bild = ''.join(f'<img class="{s}" src="bilder/pruefnummer-{s}.webp" width="512" height="266" alt="{a}">' for s, a in (('de', 'Die Prüfnummer zweier Kontakte in BitDM'), ('en', 'The safety number of two contacts in BitDM')))
-    nah = f'<div class="app">{k("Mara", ("Offline · Bluetooth an", "Offline · Bluetooth on"))}<div class="app-verlauf">{b(("Kein Netz hier oben. Kommt das an?", "No signal up here. Does this arrive?"), direkt + "14:31" + ja, " ich")}{b(("Ja! Bin gleich um die Ecke.", "Yes! I’m just around the corner."), direkt + "14:31")}</div></div>'
-    datei = f'<div class="app">{k("Mara", ("Verschlüsselt · Details", "Encrypted · Details"))}<div class="app-verlauf"><div class="blase ich dat"><div class="dz"><b>MP4</b><span>{z(("wanderung.mp4", "hike.mp4"))}<small>{z(("4,2 GB", "4.2 GB"))}</small></span></div><i class="balken"></i><div class="blase-fuss">{z(("3,1 von 4,2 GB", "3.1 of 4.2 GB"))}</div></div>{b(("Endlich der ganze Film!", "Finally the whole film!"), "18:07")}</div></div>'
-# Vom echten Bildschirm (app/test_manuell/webseite_bilder_test.dart), nicht nachgebaut (Henrik, 27.12.2026).
-    foto = lambda datei, h, a, art='': ''.join(f'<img class="{x}{art}" src="/bilder/{datei}-{x}.webp" width="824" height="{h}" alt="{y}">' for x, y in zip(('de', 'en'), a))
-    panik = '<div class="sperrbild">' + foto('sperre', 480, ('Der Sperrbildschirm von BitDM mit einem eingetippten Wort', 'The BitDM lock screen with a word typed in')) + foto('nach-panik', 480, ('BitDM danach: wie frisch installiert', 'BitDM afterwards: as if freshly installed'), ' nach') + '</div>'
-    sperre = foto('sperre-ganz', 880, ('Der Sperrbildschirm von BitDM', 'The BitDM lock screen'))
-    app = lambda x, art='': f'<div class="app{art}">{x}</div>'
-    woerter = app('<span class="app-id">' + z(('Deine 12 Wörter', 'Your 12 words')) + '</span><ol class="woerter">' + ''.join(f'<li>{w}</li>' for w in 'village mother food ghost jeans fish banner trust forest cupboard depend agree'.split()) + '</ol>', ' tafel')
-    kennung = 'mbm774g7owkl4iqvpi7awecf4hyctoh4zk7yblrizlxwywbocpgy7cwy'
-    ident = app('<span class="app-id">' + z(('Meine ID', 'My ID')) + '</span><div class="kennung">' + ''.join(f'<span>{kennung[n:n + 4]}</span>' for n in range(0, 56, 4)) + '</div>', ' tafel')
-    gruppe = app(k(z(('Wandern', 'Hiking')), ('Gruppe · 6 Leute', 'Group · 6 people')) + '<div class="app-verlauf"><div class="blase umfrage"><b>' + z(('Wann gehen wir los?', 'When do we leave?')) + '</b>'
-                 + ''.join(f'<span>{t}<em>{n}</em></span><i class="balken" style="--v:{v}%"></i>' for t, n, v in ((z(('Samstag', 'Saturday')), 4, 80), (z(('Sonntag', 'Sunday')), 1, 20))) + '</div>' + b(('Samstag passt mir!', 'Saturday works for me!'), '19:20' + ja, ' ich') + '</div>')
-    server = app('<div class="sicht"><span class="app-unter">' + z(('Auf deinem Gerät', 'On your device')) + '</span><p>' + z(('Wir sind an der Hütte. Wo seid ihr?', 'We’re at the hut. Where are you?')) + '</p></div><div class="sicht"><span class="app-unter">' + z(('Auf dem Server', 'On the server'))
-                 + '</span><p class="salat">MwohBWtsemNtem5nYnFqbmZjaXlsd2txNTJlYmd5ZXJtMzNsY2U2cnBkbG1iN2p6YWg3c2hncXJlbGt2EiEF3pNcRq9yTfMoeGJ1aVdrTjhLcVp4RGZXbUxvUXlUZzAaMwohBW…</p></div>')
-    schirm = '<div class="schirm"><span></span><span></span><b>' + z(('Hier ist BitDM offen. Die anderen sehen nichts.', 'BitDM is open here. The others see nothing.')) + '</b></div>'
-    B = {'start-panik': panik, 'encryption': bild, 'messaging-without-internet-bluetooth': nah, 'large-files': datei, 'panic-word': sperre, 'app-lock': sperre, 'twelve-words': woerter,
-         'lost-phone': woerter, 'your-id': ident, 'groups': gruppe, 'what-the-server-sees': server, 'screenshot-protection': schirm}
+    karte = lambda datei, a, art='': ''.join(f'<img class="{x}{art}" src="/bilder/app/{datei}-{x}.webp" width="720" height="410" loading="lazy" alt="{y}">' for x, y in zip(('de', 'en'), a))
+    panik = '<div class="sperrbild">' + karte('karte-panik', ('Der Sperrbildschirm von BitDM mit einem eingetippten Wort', 'The BitDM lock screen with a word typed in')) + karte('karte-nach-panik', ('BitDM danach: wie frisch installiert', 'BitDM afterwards: as if freshly installed'), ' nach') + '</div>'
+    server = '<div class="app"><div class="sicht"><span class="app-unter">' + z(('Auf deinem Gerät', 'On your device')) + '</span><p>' + z(('Wir sind an der Hütte. Wo seid ihr?', 'We’re at the hut. Where are you?')) + '</p></div><div class="sicht"><span class="app-unter">' + z(('Auf dem Server', 'On the server')) + '</span><p class="salat">MwohBWtsemNtem5nYnFqbmZjaXlsd2txNTJlYmd5ZXJtMzNsY2U2cnBkbG1iN2p6YWg3c2hncXJlbGt2EiEF3pNcRq9yTfMoeGJ1aVdrTjhLcVp4RGZXbUxvUXlUZzAaMwohBW…</p></div></div>'
+    schirm = '<div class="schirm" aria-hidden="true"><span></span><span></span><b>' + z(('Hier ist BitDM offen. Die anderen sehen nichts.', 'BitDM is open here. The others see nothing.')) + '</b></div>'
+    B = {'start-panik': panik, 'what-the-server-sees': server,
+         'start-pruefnummer': karte('karte-pruefnummer', ('Die Prüfnummer eines Kontakts in BitDM', 'The safety number of a contact in BitDM')),
+         'start-nah': karte('karte-ohne-internet', ('Ein Chat über Bluetooth, jede Nachricht trägt die Marke Direkt', 'A chat over Bluetooth, every message is marked Direct')),
+         'start-datei': karte('karte-datei', ('Ein Film mit 4,2 GB kommt gerade an', 'A 4.2 GB film is arriving'))}
+    B |= {seite: schuesse(namen) for seite, namen in bilder.SEITENBILDER.items()}
+    B['screenshot-protection'] = schirm + B['screenshot-protection']
     return b, ja, direkt, B
 
 
@@ -248,12 +270,15 @@ def pixel(name):
 
 def themenseite(datei, s):
     _, _, h1, lead, besch, bloecke = s
-    bild = teile()[3].get(datei)
+    bild = teile()[3].get(datei, '')
+    if bild:
+        bild = f'<div class="display gb themenbild"{"" if "<img" in bild else " aria-hidden=true"}>{bild}</div>\n'
+    holen = datei.startswith('install-')   # am Handy erst der Knopf zum Herunterladen, dann das Bild
     marke = lambda t: t if 'BitDM' in t or 'bitdm' in t else f'{t} | BitDM'
     return (kopf(datei, tuple(marke(t) for t in h1), besch)
             + f'<div class="wrap seite">\n<main class="inhalt{" mit-bild" if bild else ""}"><div class="oben"><h1>{z(h1)}</h1><p class="lead">{z(lead)}</p></div>\n'
-            + (f'<div class="display gb themenbild"{"" if "<img" in bild else " aria-hidden=true"}>{bild}</div>\n' if bild else '') + '<div class="text">' + '\n'.join(map(block, bloecke))
-            + f'</div></main>\n<nav class="themen" aria-label="BitDM">{themen(datei)}</nav>\n</div>\n' + fuss(False))
+            + ('' if holen else bild) + '<div class="text">' + '\n'.join(map(block, bloecke)) + '</div>' + (bild if holen else '')
+            + f'</main>\n<nav class="themen" aria-label="BitDM">{themen(datei)}</nav>\n</div>\n' + fuss(False, gross='schuss' in bild))
 
 
 def start():
@@ -272,9 +297,9 @@ def start():
 {b(('Die Suppe steht auf dem Tisch.', 'The soup is on the table.'), direkt + '14:29')}</div>
 <form class="app-eingabe"><span class="app-plus" aria-hidden="true">+</span><input class="app-feld" type="text" readonly maxlength="140" autocomplete="off" enterkeyhint="send" aria-label="Nachricht an Mara, nur zum Ausprobieren / Message to Mara, just to try" data-de="Sind gleich da!" data-en="Almost there!" value="Almost there!"><button class="app-pfeil" aria-label="Senden / Send"><svg viewBox="0 0 18 16" width="18" height="16"><path d="M0 0 18 8 0 16 5.4 8z"/></svg></button></form>
 <div class="app-blatt" role="dialog" aria-label="BitDM" tabindex="-1" hidden><i></i><strong>{z(('Probier lieber die echte App', 'Better try the real app'))}</strong><p>{z(('Das hier ist nur ein Bild zum Spielen. Mara bekommt deine Nachricht nicht, und wir auch nicht.', 'This is just a picture to play with. Mara won’t get your message, and neither will we.'))}</p><div class="wege"></div><button type="button" class="weiter">{z(('Weiter hier spielen', 'Keep playing here'))}</button></div></div></figure>'''
-    gruende = [(('Nur ihr könnt mitlesen', 'Only you can read it'), ('Jede Nachricht ist Ende-zu-Ende verschlüsselt. Auch unser Server kann sie nicht lesen.', 'Every message is end-to-end encrypted. Even our server can’t read it.'), B['encryption'], 'encryption'),
-               (('Schreiben ohne Internet', 'Messaging without internet'), ('Zwei Android-Handys in der Nähe schreiben sich direkt über Bluetooth.', 'Two Android phones close together message each other over Bluetooth.'), B['messaging-without-internet-bluetooth'], 'messaging-without-internet-bluetooth'),
-               (('Dateien bis 5 GB', 'Files up to 5 GB'), ('Auch der ganze Urlaubsfilm kommt verschlüsselt an.', 'Even the whole holiday film arrives encrypted.'), B['large-files'], 'large-files'),
+    gruende = [(('Nur ihr könnt mitlesen', 'Only you can read it'), ('Jede Nachricht ist Ende-zu-Ende verschlüsselt. Auch unser Server kann sie nicht lesen.', 'Every message is end-to-end encrypted. Even our server can’t read it.'), B['start-pruefnummer'], 'encryption'),
+               (('Schreiben ohne Internet', 'Messaging without internet'), ('Zwei Android-Handys in der Nähe schreiben sich direkt über Bluetooth.', 'Two Android phones close together message each other over Bluetooth.'), B['start-nah'], 'messaging-without-internet-bluetooth'),
+               (('Dateien bis 5 GB', 'Files up to 5 GB'), ('Auch der ganze Urlaubsfilm kommt verschlüsselt an.', 'Even the whole holiday film arrives encrypted.'), B['start-datei'], 'large-files'),
                (('Panik-Wort', 'Panic word'), ('Ein geheimes Wort beim Entsperren löscht deine lokalen BitDM-Daten. Sonst nichts.', 'A secret word at unlock erases your local BitDM data. Nothing else.'), B['start-panik'], 'panic-word')]
     g = '\n'.join(f'<li><div class="display gb"{"" if "<img" in x else " aria-hidden=true"}>{x}</div><h2>{z(t)}</h2><p>{z(p)}</p><a class="mehr" href="{d}.html" aria-label="Mehr dazu / More: {t[0]} / {t[1]}">{z(("Mehr dazu ›", "More ›"))}</a></li>' for t, p, x, d in gruende)
     dl = lambda f, seite, de, en: f'<span class="held-dl" data-fuer="{f}"><a class="btn btn-primary" href="{seite}">{z((de, en))}</a>'
@@ -285,7 +310,7 @@ def start():
                + dl('linux', 'install-linux.html', 'Für Linux herunterladen', 'Download for Linux') + aus()
                + dl('web', 'install-iphone.html', 'Auf dem iPhone einrichten', 'Set up on iPhone') + f'<a class="nebenweg" href="/iphone/">{z(("Experimentelle iOS-App für Fortgeschrittene", "Experimental iOS app for advanced users"))}</a></span>'
                + '<span class="held-dl" data-fuer="chromeos">' + aus(True))
-    # MEHR INFO NUR BEI GENUG PLATZ (Henrik, 27.12.2026): auf schmalen Schirmen fuehren die Themen im Fuss dorthin.
+    # MEHR INFO NUR BEI GENUG PLATZ: auf schmalen Schirmen fuehren die Themen im Fuss dorthin.
     gut = [(('Was der Server sieht', 'What the server sees'), ('Wer wann wem schreibt, aber nie was.', 'Who writes to whom and when, but never what.'), 'what-the-server-sees'),
            (('Zwölf Wörter', 'Twelve words'), ('Sie bringen deine ID auf jedes neue Gerät. Schreib sie auf Papier.', 'They bring your ID to any new device. Write them on paper.'), 'twelve-words'),
            (('Gruppen bis 20', 'Groups of up to 20'), ('Mit Umfragen, Fotos und selbstlöschenden Nachrichten. Keine Anrufe.', 'With polls, photos and disappearing messages. No calls.'), 'groups'),
@@ -295,6 +320,7 @@ def start():
     holen = [('android', ('Android', 'Android'), (f'ab Android 9 · {WERTE["apk"][1]}', f'Android 9+ · {WERTE["apk"][1]}')), ('iphone', ('iPhone', 'iPhone'), ('läuft in Safari', 'runs in Safari')), ('windows', ('Windows', 'Windows'), (f'64 Bit · {WERTE["exe"][1]}', f'64-bit · {WERTE["exe"][1]}')),
              ('mac', ('Mac', 'Mac'), (f'ab macOS 12 · {WERTE["dmg"][1]}', f'macOS 12+ · {WERTE["dmg"][1]}')), ('linux', ('Linux', 'Linux'), (f'64 Bit · {WERTE["tar"][1]}', f'64-bit · {WERTE["tar"][1]}')), ('browser', ('Browser', 'Browser'), ('ohne Installation', 'nothing to install'))]
     h = ''.join(f'<li><a href="install-{d}.html">{z(t)}<small>{z(x)}</small></a></li>' for d, t, x in holen)
+    reihe = ''.join(schuss(n, '(min-width:1600px) 210px, (min-width:1120px) 16vw, (min-width:640px) 23vw, 44vw', True) for n in bilder.START)
     # Wohin die drei Woerter fuehren: eigene kurze Seiten, nur der Quellcode liegt woanders.
     fakten = (f'<li><a href="free.html">{z(("Kostenlos", "Free"))}</a></li>'
               f'<li><a href="https://github.com/Henner4746/BitDM" target="_blank" rel="noopener noreferrer">{z(("Quelloffen", "Open source"))}</a></li>'
@@ -317,9 +343,26 @@ def start():
 </ul>
 </div>
 <ul class="wrap gut">{info}</ul>
+<section class="wrap ansehen"><h2>{z(('So sieht BitDM aus', 'What BitDM looks like'))}</h2><div class="reihe">{reihe}</div><a class="mehr" href="/screenshots.html">{z(('Alle Bilder ›', 'All screenshots ›'))}</a></section>
 <section class="wrap holen" id="download"><h2>{z(('BitDM herunterladen', 'Download BitDM'))}</h2><ul>{h}</ul></section>
 </main>
-''' + fuss(True)
+''' + fuss(True, chat=True, gross=True)
+
+
+def bilderseite():
+    """screenshots.html: alle Bilder, auf breiten Schirmen acht nebeneinander."""
+    h1 = ('So sieht BitDM aus', 'What BitDM looks like')
+    teil = ''
+    for titel, spalten, liste in bilder.ABSCHNITTE:
+        breit = ('(min-width:1120px) 31vw, (min-width:640px) 46vw, 92vw' if bilder.quer(liste[0][0]) else
+                 '(min-width:1600px) 210px, (min-width:1120px) 16vw, (min-width:640px) 23vw, 44vw')
+        teil += (f'<section class="s{spalten}" id="{anker(titel)}"><h2>{z(titel)}</h2><div class="reihe">'
+                 + ''.join(schuss(n, breit) for n, _ in liste) + '</div></section>\n')
+    spruenge = ''.join(f'<a href="#{anker(t)}">{z(t)}</a>' for t, _, _ in bilder.ABSCHNITTE)
+    return (kopf('screenshots', ('Bilder aus der App | BitDM', 'Screenshots | BitDM'),
+                 'Screenshots of BitDM: chats, groups, app lock, panic word, messaging over Bluetooth, and every theme on phone, tablet and PC.')
+            + f'<main class="wrap galerie"><header><h1>{z(h1)}</h1><p class="lead">{z(("Echte Bilder aus der App. Namen und Chats sind erfunden.", "Real screenshots of the app. Names and chats are made up."))}</p>'
+              f'<nav class="spruenge" aria-label="{"Abschnitte / Sections"}">{spruenge}</nav></header>\n{teil}</main>\n' + fuss(True, gross=True))
 
 
 ALT = {'iphone-index': ('iphone/index', 'install-iphone'), 'vs': ('vs', 'vs'), 'docs': ('docs', 'docs'), 'privacy': ('privacy', None), 'terms': ('terms', None), 'what-bitdm-is-good-for': ('what-bitdm-is-good-for', None),
@@ -329,6 +372,8 @@ ALT = {'iphone-index': ('iphone/index', 'install-iphone'), 'vs': ('vs', 'vs'), '
 def alte_seite(name, hier):
     """Vergleich, Datenschutz und so weiter: Texte unveraendert aus webseite/alt/, nur in den neuen Rahmen gesetzt."""
     kopfteil, inhalt = (HIER / f'webseite/alt/{name}.html').read_text('utf-8').split('\n<!-- INHALT -->\n')
+    # <!-- BILDER name name --> wird zu Bildern der App (webseite/bilder.py).
+    inhalt, gross = re.subn(r'<!-- BILDER ([\w -]+?) -->', lambda m: schuesse(m[1].split()), inhalt)
     # KURZE ABSCHNITTE STEHEN ZU ZWEIT NEBENEINANDER, lange ueber die volle Breite in zwei Spalten.
     teile_ = re.split(r'(?=<section\b)', inhalt)
     def kurz(t):
@@ -353,7 +398,7 @@ def alte_seite(name, hier):
 {SPRACHE % ''}
 </script>
 {kopfteil}
-''' + rahmen() + f'<div class="wrap seite">\n<main class="inhalt alt">\n' + ''.join(teile_) + f'</main>\n<nav class="themen" aria-label="BitDM">{themen(hier)}</nav>\n</div>\n' + fuss(False))
+''' + rahmen(name in SCHLANK) + f'<div class="wrap seite">\n<main class="inhalt alt">\n' + ''.join(teile_) + f'</main>\n<nav class="themen" aria-label="BitDM">{themen(hier, name in SCHLANK)}</nav>\n</div>\n' + fuss(False, name in SCHLANK, gross=gross > 0))
 
 
 FAQ_WORTE = {'What does BitDM cost?': ['kosten'], 'Who is behind it?': ['kosten'], 'Can my friends join?': ['finden'], 'Does BitDM work on several devices?': ['mehrere'],
@@ -361,7 +406,12 @@ FAQ_WORTE = {'What does BitDM cost?': ['kosten'], 'Who is behind it?': ['kosten'
              'How do I get rid of someone?': ['nerven'], 'How do I delete everything?': ['alles']}
 
 
-def suchfenster():
+def notlage():
+    muster = [m for m in (HIER / 'webseite/notlage.txt').read_text('utf-8').splitlines() if m and not m.startswith('#')]
+    return (HIER / 'webseite/notlage.js').read_text('utf-8').replace('__MUSTER__', json.dumps(muster))
+
+
+def suchfenster(chat=False):
     """Steckt in jeder Seite, denn der Server erlaubt kein Nachladen; gelesen wird es erst beim Oeffnen."""
     ohne = lambda t: re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', ' ', t)).strip()
     beide = lambda t: [ohne(t), ohne(t)] if isinstance(t, str) else [ohne(t[0]), ohne(t[1])]
@@ -380,9 +430,23 @@ def suchfenster():
 <ul id="treffer" aria-live="polite"></ul></div></dialog>
 <script type="application/json" id="suchdaten">{json.dumps(daten, ensure_ascii=False, separators=(',', ':')).replace('<', chr(92) + 'u003c')}</script>
 <script>
-{(HIER / 'webseite/suche.js').read_text('utf-8')}</script>
+{notlage()}{(HIER / 'webseite/suche.js').read_text('utf-8')}</script>
 <script>
-{(HIER / 'webseite/flug.js').read_text('utf-8')}{(HIER / 'webseite/chat.js').read_text('utf-8')}{(HIER / 'webseite/spiel.js').read_text('utf-8')}{(HIER / 'webseite/ostereier.js').read_text('utf-8')}</script>'''
+{''.join((HIER / f'webseite/{n}.js').read_text('utf-8') for n in (['flug', 'chat', 'spiel'] if chat else []) + ['ostereier'])}</script>'''
+
+
+def pruefe_bilder():
+    """Jedes Bild auf einer Seite gibt es, und git nimmt es mit: am 28.12.2026 lagen 302 Bilder nur hier,
+    weil eine Zeile in website/.gitignore ihren Ordner ausblendete."""
+    namen = set()
+    for seite in WEB.glob('*.html'):
+        for m in re.findall(r'(?:src|href|content|srcset|data-gross)="((?:https://bitdm\.net)?/?bilder/[^" ]+)', seite.read_text('utf-8')):
+            namen.add(m.replace('https://bitdm.net', '').lstrip('/').split('?')[0])
+    fehlt = [n for n in sorted(namen) if not (WEB / n).is_file()]
+    aus = subprocess.run(['git', 'check-ignore', '--no-index', '--stdin'], cwd=WEB, input='\n'.join(sorted(namen)), text=True, capture_output=True).stdout.split()
+    if fehlt or aus:
+        raise SystemExit(f'Bilder fehlen: {fehlt[:5]}  Von git ausgeblendet: {aus[:5]}')
+    print(len(namen), 'Bilder auf den Seiten, alle da')
 
 
 def main():
@@ -391,15 +455,17 @@ def main():
     (WEB / 'index.html').write_text(start(), 'utf-8', newline='\n')
     for d, s in SEITEN.items():
         (WEB / f'{d}.html').write_text(themenseite(d, s), 'utf-8', newline='\n')
+    (WEB / 'screenshots.html').write_text(bilderseite(), 'utf-8', newline='\n')
     karte = (WEB / 'sitemap.xml').read_text('utf-8')
-    for d in SEITEN:
+    for d in [*SEITEN, 'screenshots']:
         u = f'https://bitdm.net/{d}.html'
         zeile = f'  <url><loc>{u}</loc><lastmod>{STAND}</lastmod></url>\n'
         karte = re.sub(rf'  <url><loc>{re.escape(u)}</loc>.*?\n', zeile, karte) if u in karte else karte.replace('</urlset>', zeile + '</urlset>')
     karte = re.sub(r'(<loc>https://bitdm\.net/</loc><lastmod>)[\d-]+', rf'\g<1>{STAND}', karte)
     (WEB / 'sitemap.xml').write_text(karte, 'utf-8', newline='\n')
+    pruefe_bilder()
     subprocess.run([sys.executable, str(HIER / 'webseite_skripte.py'), str(WEB)], check=True)
-    print(len(SEITEN) + 1 + len(ALT), 'Seiten gebaut, Version', V)
+    print(len(SEITEN) + 2 + len(ALT), 'Seiten gebaut, Version', V)
 
 
 if __name__ == '__main__':

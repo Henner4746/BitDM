@@ -3,6 +3,14 @@
 //
 // Paket "geraete" (22.12.2026), Bericht t10-geraete Funde 1, 2, 5, 6, 7, 8.
 // Echter Kern, echte Datenbank je Geraet, echter relay_server.py.
+//
+// ZWEI MINUTEN FUER EINEN GANZEN FALL. Rot wird ein Fall, wenn etwas [wartet]
+// 25 Sekunden lang nicht ankommt, und dann steht da, was. Mit den gewoehnlichen
+// 30 Sekunden um das Ganze ging die aeussere Uhr zuerst: am 27.12.2026 stand
+// der Rechner bei GitHub zwoelf Sekunden still (auch die Datei daneben), und
+// der letzte Schritt bekam noch drei.
+@Timeout(Duration(minutes: 2))
+library;
 
 import 'dart:io';
 
