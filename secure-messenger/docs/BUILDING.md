@@ -34,7 +34,7 @@ It also holds Microsoft's C++ runtime (`msvcp140.dll`, `vcruntime140.dll`,
 For an installer instead of a zip:
 
 ```powershell
-& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DVersion=3.0.0 windows\bitdm.iss
+& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DVersion=3.1.0 windows\bitdm.iss
 ```
 
 Tests:

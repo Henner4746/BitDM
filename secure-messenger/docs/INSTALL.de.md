@@ -6,7 +6,7 @@
 
 ### Android
 
-[`bitdm-3.0.0.apk`](https://bitdm.net/bitdm-3.0.0.apk) (61 MB). Auf dem Handy:
+[`bitdm-3.1.0.apk`](https://bitdm.net/bitdm-3.1.0.apk) (63 MB). Auf dem Handy:
 
 1. Dein Browser sagt „Die Datei könnte schädlich sein“. Tippe auf „Trotzdem
    herunterladen“.
@@ -24,12 +24,12 @@ nicht dasselbe:
 
 | Was | Wert |
 |---|---|
-| **Diese Datei** (sha256 des APK) | `69dee2337876ea01791a5f4da9db0ba3cd65fd5399d5b78fa2f6297fcc08e169` |
+| **Diese Datei** (sha256 des APK) | `da37e0e603387f759053c0c6ddb2910fca70954acf2ce35c463ab54ff83d1b3e` |
 | **Signierschlüssel** (Zertifikatsabdruck) | `e325b01c08a1a679b6aac20ac9ae3ee255591b46b37dd92717f97085acc22063` |
 
 ```bash
-sha256sum bitdm-3.0.0.apk
-apksigner verify --print-certs bitdm-3.0.0.apk
+sha256sum bitdm-3.1.0.apk
+apksigner verify --print-certs bitdm-3.1.0.apk
 ```
 
 Der erste Wert deckt nur diese eine Datei. Der zweite deckt jede künftige
@@ -64,17 +64,17 @@ Testbau von 1.9.1 war bitgleich mit der APK oben.
 
 ### Windows
 
-Installer [`bitdm-windows-setup-3.0.0.exe`](https://bitdm.net/bitdm-windows-setup-3.0.0.exe)
-(16.542.124 Byte) oder [`bitdm-windows-3.0.0.zip`](https://bitdm.net/bitdm-windows-3.0.0.zip)
-(20.244.838 Byte, auspacken und `bitdm.exe` starten). Beide hängen auch am
-[GitHub-Release](https://github.com/Henner4746/BitDM/releases/tag/v3.0.0).
+Installer [`bitdm-windows-setup-3.1.0.exe`](https://bitdm.net/bitdm-windows-setup-3.1.0.exe)
+(16.841.057 Byte) oder [`bitdm-windows-3.1.0.zip`](https://bitdm.net/bitdm-windows-3.1.0.zip)
+(20.676.177 Byte, auspacken und `bitdm.exe` starten). Beide hängen auch am
+[GitHub-Release](https://github.com/Henner4746/BitDM/releases/tag/v3.1.0).
 Seit 2.1.0 baut beide der Workflow `Windows` auf einem GitHub-Runner, und jede
 trägt eine Herkunftsbeglaubigung (`gh attestation verify <datei> -R Henner4746/BitDM`).
 
 | Was | Wert |
 |---|---|
-| **Installer** (sha256) | `12ef18fb93d84588192f4310e44f0a1c501957dac80b72fda6943560c628ffcc` |
-| **Zip** (sha256) | `f2a1b0f8a9b3514b66bb8ff9b42d49c11d7c3d0fc1541d2e4288d9a808c3b289` |
+| **Installer** (sha256) | `95b95aea12920773eef73cb812fb98b917f8e2090ecfb28633b86a86b8677d99` |
+| **Zip** (sha256) | `12668af623e775e71987bae66241445ee5916ca167f3b648d49640e04fc42e98` |
 
 SmartScreen wird davor warnen, und daran ist hier nichts zu ändern: das
 Signieren von Windows-Programmen braucht ein Authenticode-Zertifikat von einer
@@ -105,19 +105,19 @@ die Zuordnung der Meldungen.
 
 ### Linux
 
-[`bitdm-linux-x64-3.0.0.tar.gz`](https://github.com/Henner4746/BitDM/releases/download/v3.0.0/bitdm-linux-x64-3.0.0.tar.gz)
-(18.076.814 Byte) vom
-[GitHub-Release](https://github.com/Henner4746/BitDM/releases/tag/v3.0.0),
+[`bitdm-linux-x64-3.1.0.tar.gz`](https://github.com/Henner4746/BitDM/releases/download/v3.1.0/bitdm-linux-x64-3.1.0.tar.gz)
+(18.509.253 Byte) vom
+[GitHub-Release](https://github.com/Henner4746/BitDM/releases/tag/v3.1.0),
 gebaut von [`.github/workflows/linux.yml`](../../.github/workflows/linux.yml) auf
 Ubuntu 22.04 aus dem markierten Quellcode.
 
 | Was | Wert |
 |---|---|
-| **tar.gz** (sha256) | `4ae3cdea534656bdde7e02393220972de37aed3eeda487074c8eb7b94b5fbd6b` |
+| **tar.gz** (sha256) | `6c3b052afd67a1197e4176fd297609cdc2c202be1c4c753960d28afa00976f3b` |
 
 Am Release hängt außerdem ein Herkunftsnachweis:
-`gh attestation verify bitdm-linux-x64-3.0.0.tar.gz -R Henner4746/BitDM`
-prüft, dass die Datei aus genau diesem Workflow für das Tag `v3.0.0` stammt.
+`gh attestation verify bitdm-linux-x64-3.1.0.tar.gz -R Henner4746/BitDM`
+prüft, dass die Datei aus genau diesem Workflow für das Tag `v3.1.0` stammt.
 
 In einen eigenen Ordner entpacken und dort `./bitdm` starten; Schritt für Schritt, auch mit Menüeintrag:
 [`docs/LINUX.md`](LINUX.md). Gebraucht werden GTK 3, libsecret und
@@ -132,14 +132,14 @@ Benachrichtigungen und andere Distributionen sind noch nicht ausprobiert.
 
 ### Mac
 
-[`BitDM-3.0.0-mac.dmg`](https://github.com/Henner4746/BitDM/releases/download/v3.0.0/BitDM-3.0.0-mac.dmg)
-(34.016.434 Bytes) aus dem
-[GitHub-Release](https://github.com/Henner4746/BitDM/releases/tag/v3.0.0), ab
+[`BitDM-3.1.0-mac.dmg`](https://github.com/Henner4746/BitDM/releases/download/v3.1.0/BitDM-3.1.0-mac.dmg)
+(35.766.949 Bytes) aus dem
+[GitHub-Release](https://github.com/Henner4746/BitDM/releases/tag/v3.1.0), ab
 macOS 12, für Apple-Chip und Intel.
 
 | Was | Wert |
 |---|---|
-| **dmg** (sha256) | `e3ccced05e89c27c1946e646fcd4069ebe7da63d10911a28872d6c7870798963` |
+| **dmg** (sha256) | `e9e81288bd7ffb1bad3a744530751b73afa7aa2722b9c814229a91cba90b2772` |
 
 BitDM ist derzeit nicht von Apple notarisiert. Deshalb zeigt macOS beim ersten Öffnen
 eine Sicherheitswarnung. Vergleiche den Prüfwert, dann:

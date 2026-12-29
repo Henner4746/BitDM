@@ -35,7 +35,7 @@ Visual Studio dazulegt. Ein frisches Windows hat sie nicht, und ohne sie startet
 Installationsprogramm statt eines Zip:
 
 ```powershell
-& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DVersion=3.0.0 windows\bitdm.iss
+& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DVersion=3.1.0 windows\bitdm.iss
 ```
 
 Tests:

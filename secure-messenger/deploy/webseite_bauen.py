@@ -23,7 +23,7 @@ from inhalt import GRUPPEN, SEITEN, WERTE, V  # noqa: E402
 import bilder  # noqa: E402
 import suche  # noqa: E402
 
-STAND = '2026-12-28'
+STAND = '2026-12-29'
 STIL = re.sub(r'\n+', '\n', re.sub(r'(?s)/\*.*?\*/', '', (HIER / 'webseite/stil.css').read_text('utf-8')))
 
 

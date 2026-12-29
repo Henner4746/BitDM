@@ -16,16 +16,16 @@ there is no account and nothing to register. [bitdm.net](https://bitdm.net/)
 [More screenshots](https://bitdm.net/screenshots.html). Names and chats are made up.
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_3.0-6f62a8.svg)](LICENSE)
-![Version](https://img.shields.io/badge/version-3.0.0-6f62a8)
+![Version](https://img.shields.io/badge/version-3.1.0-6f62a8)
 
 ## Download
 
-| System | Version 3.0.0 | Good to know |
+| System | Version 3.1.0 | Good to know |
 |---|---|---|
-| **Android 9+** | [APK](https://bitdm.net/bitdm-3.0.0.apk) | also through our own [F-Droid repository](secure-messenger/docs/INSTALL.md#android) |
-| **Windows** | [Installer](https://bitdm.net/bitdm-windows-setup-3.0.0.exe) · [Zip](https://bitdm.net/bitdm-windows-3.0.0.zip) | not signed for Windows, so a notice appears |
-| **Mac, macOS 12+** | [dmg](https://github.com/Henner4746/BitDM/releases/download/v3.0.0/BitDM-3.0.0-mac.dmg) | not notarized by Apple, so a warning appears |
-| **Linux** | [tar.gz](https://github.com/Henner4746/BitDM/releases/download/v3.0.0/bitdm-linux-x64-3.0.0.tar.gz) | only tested in a container so far |
+| **Android 9+** | [APK](https://bitdm.net/bitdm-3.1.0.apk) | also through our own [F-Droid repository](secure-messenger/docs/INSTALL.md#android) |
+| **Windows** | [Installer](https://bitdm.net/bitdm-windows-setup-3.1.0.exe) · [Zip](https://bitdm.net/bitdm-windows-3.1.0.zip) | not signed for Windows, so a notice appears |
+| **Mac, macOS 12+** | [dmg](https://github.com/Henner4746/BitDM/releases/download/v3.1.0/BitDM-3.1.0-mac.dmg) | not notarized by Apple, so a warning appears |
+| **Linux** | [tar.gz](https://github.com/Henner4746/BitDM/releases/download/v3.1.0/bitdm-linux-x64-3.1.0.tar.gz) | only tested in a container so far |
 | **iPhone** | [in Safari](https://bitdm.net/install-iphone.html) | runs from the Home Screen |
 | **Browser** | [bitdm.net/app](https://bitdm.net/app/) | nothing to install |
 

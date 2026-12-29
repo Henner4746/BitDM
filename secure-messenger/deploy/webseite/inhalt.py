@@ -2,14 +2,14 @@
 
 Bei jeder neuen Version: WERTE nachziehen. Die Angaben stammen aus der langen Startseite vom 26.12.2026.
 """
-V = '3.0.0'
+V = '3.1.0'
 GH = f'https://github.com/Henner4746/BitDM/releases/download/v{V}/'
 WERTE = {
-    'apk': (f'bitdm-{V}.apk', '61 MB', '69dee2337876ea01791a5f4da9db0ba3cd65fd5399d5b78fa2f6297fcc08e169'),
-    'exe': (f'bitdm-windows-setup-{V}.exe', '16 MB', '12ef18fb93d84588192f4310e44f0a1c501957dac80b72fda6943560c628ffcc'),
-    'zip': (f'bitdm-windows-{V}.zip', '19 MB', 'f2a1b0f8a9b3514b66bb8ff9b42d49c11d7c3d0fc1541d2e4288d9a808c3b289'),
-    'dmg': (f'{GH}BitDM-{V}-mac.dmg', '32 MB', 'e3ccced05e89c27c1946e646fcd4069ebe7da63d10911a28872d6c7870798963'),
-    'tar': (f'{GH}bitdm-linux-x64-{V}.tar.gz', '17 MB', '4ae3cdea534656bdde7e02393220972de37aed3eeda487074c8eb7b94b5fbd6b'),
+    'apk': (f'bitdm-{V}.apk', '63 MB', 'da37e0e603387f759053c0c6ddb2910fca70954acf2ce35c463ab54ff83d1b3e'),
+    'exe': (f'bitdm-windows-setup-{V}.exe', '16 MB', '95b95aea12920773eef73cb812fb98b917f8e2090ecfb28633b86a86b8677d99'),
+    'zip': (f'bitdm-windows-{V}.zip', '20 MB', '12668af623e775e71987bae66241445ee5916ca167f3b648d49640e04fc42e98'),
+    'dmg': (f'{GH}BitDM-{V}-mac.dmg', '34 MB', 'e9e81288bd7ffb1bad3a744530751b73afa7aa2722b9c814229a91cba90b2772'),
+    'tar': (f'{GH}bitdm-linux-x64-{V}.tar.gz', '18 MB', '6c3b052afd67a1197e4176fd297609cdc2c202be1c4c753960d28afa00976f3b'),
 }
 ZERT = 'e325b01c08a1a679b6aac20ac9ae3ee255591b46b37dd92717f97085acc22063'
 REPO = 'bitdm.net/fdroid/repo?fingerprint=7C35B6517F5E4E2D35729C15EE9AC0839930E44C773D57ED60A959CD8F1D6B85'
