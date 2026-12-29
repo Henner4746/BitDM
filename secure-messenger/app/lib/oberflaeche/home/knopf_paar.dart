@@ -16,7 +16,12 @@ extension _KnopfPaar on _HomeState {
   ///
   /// Bei doppelter Schrift standen sonst "EINSPIELE / N" und "LOESCHE / N" da:
   /// die halbe Breite reicht fuer das Wort nicht (Nachttest t12-6).
-  Widget _knopfPaar(Widget links, Widget rechts) => _grosseSchrift
+  Widget _knopfPaar(Widget links, Widget rechts) => _m3 != null && links is M3Knopf && !links.breit ||
+          _retro != null && links is RetroKnopf && !links.breit
+      // GOOGLES KNOEPFE sind so breit wie ihr Wort und stehen links; bei grosser Schrift bricht die
+      // Reihe von selbst um.
+      ? Wrap(spacing: 8, children: [links, rechts])
+      : _grosseSchrift
       ? Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
@@ -72,7 +77,7 @@ extension _KnopfPaar on _HomeState {
 
   /// Eine Zeile zum Antippen in der Chatliste ("+ Neue Gruppe"). So hoch wie
   /// das Antippmass; bis 22.12.2026 waren es 29 bis 37 Punkte.
-  Widget _listenZeile(Widget inhalt, VoidCallback onTap, {Key? key}) => InkWell(
+  Widget _listenZeile(Widget inhalt, VoidCallback onTap, {Key? key}) => _alsKnopf(InkWell(
         key: key,
         onTap: onTap,
         child: ConstrainedBox(
@@ -83,13 +88,17 @@ extension _KnopfPaar on _HomeState {
                 alignment: Alignment.centerLeft, heightFactor: 1, child: inhalt),
           ),
         ),
-      );
+      ));
+
+  /// Was sich antippen laesst und seinen Text schon mitbringt: ein [InkWell] allein ist fuer
+  /// VoiceOver und TalkBack nur Text (AP-044).
+  Widget _alsKnopf(Widget zeile) => Semantics(container: true, button: true, child: zeile);
 }
 
 /// Rollt [child] ins Bild, sobald es erscheint. Fuer eine Meldung, die in einem
 /// rollenden Text aufgeht und bei grosser Schrift sonst niemand saehe.
 class _RolltInsBild extends StatefulWidget {
-  const _RolltInsBild({required this.child});
+  const _RolltInsBild({super.key, required this.child});
 
   final Widget child;
 

@@ -33,9 +33,9 @@ extension _SchluesselPruefung on _HomeState {
             color: p.surf2,
             borderRadius: BorderRadius.circular(4),
             border: Border.all(color: p.line)),
-        child: Text(kurz ? '✓' : gross(t('schluessel_pruefung.abzeichen')),
-            // Vorgelesen wird immer das ganze Wort.
-            semanticsLabel: kurz ? t('schluessel_pruefung.abzeichen') : null,
+        child: Text(kurz ? '✓' : '✓ ${gross(t('schluessel_pruefung.abzeichen'))}',
+            // Vorgelesen wird nur das Wort, und immer das ganze.
+            semanticsLabel: t('schluessel_pruefung.abzeichen'),
             style: mono(size: 9.5, weight: FontWeight.w600, color: p.accLight, spacing: 1.2)),
       );
 
@@ -88,16 +88,21 @@ extension _SchluesselPruefung on _HomeState {
         ]),
         if (_pruefQrZeigen) ...[
           const SizedBox(height: 12),
-          Center(
-            child: Container(
-              padding: const EdgeInsets.all(8),
-              color: Colors.white,
-              child: QrBild(n.qrPayload,
-                  key: const ValueKey('pruef-qr'),
-                  vordergrund: Colors.black,
-                  hintergrund: Colors.white,
-                  ansage: t('n_vorlesen.qrPruefnummer'),
-                  kante: 200),
+          // SONST ZEIGTE MAN EINEN HALBEN CODE: er erscheint unter dem Knopf, und im
+          // niedrigen Fenster lag er zur Haelfte ausserhalb des Blatts (AP-036).
+          _RolltInsBild(
+            key: const ValueKey('pruef-qr-platz'),
+            child: Center(
+              child: Container(
+                padding: const EdgeInsets.all(8),
+                color: Colors.white,
+                child: QrBild(n.qrPayload,
+                    key: const ValueKey('pruef-qr'),
+                    vordergrund: Colors.black,
+                    hintergrund: Colors.white,
+                    ansage: t('n_vorlesen.qrPruefnummer'),
+                    kante: 200),
+              ),
             ),
           ),
           const SizedBox(height: 8),

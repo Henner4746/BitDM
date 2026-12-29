@@ -266,7 +266,10 @@ class _WalletAnlegenState extends State<_WalletAnlegen> {
       h._appleKapsel(t('walletCreate'), darf ? () => _tu(_legeAn) : null, haupt: true, breit: true),
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
-        child: Text(t('walletIntro'), style: systemschrift(11, farbe: p.muted, hoehe: 1.35)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(t('walletIntro'), style: systemschrift(11, farbe: p.muted, hoehe: 1.35)),
+          h._mehrDazuImFenster(context, 'wallet'),
+        ]),
       ),
       h._appleInfoGruppe(titel: t('walletRestore'), zeilen: [
         h._walletFeld(context, t('walletRestoreHint'), _woerter,
@@ -281,12 +284,29 @@ class _WalletAnlegenState extends State<_WalletAnlegen> {
   Widget build(BuildContext context) {
     final darf = (!_netz.echtesGeld || _mainnetOk) && !_arbeitet;
     if (h._apple != null && appleHand) return _hand(context, darf);
+    if (h._m3 != null) {
+      return h._m3WalletAnlegen(context,
+          netze: _netze,
+          netz: _netz,
+          waehle: _waehle,
+          mainnetOk: _mainnetOk,
+          umMainnet: () => setState(() => _mainnetOk = !_mainnetOk),
+          server: _server,
+          serverGetippt: _serverGetippt,
+          amServer: _amServer,
+          serverFehler: _serverFehler,
+          woerter: _woerter,
+          fehler: _fehler,
+          anlegen: darf ? () => unawaited(_tu(_legeAn)) : null,
+          einspielen: darf ? () => unawaited(_tu(_spieleEin)) : null);
+    }
     // GESPERRT SIEHT AUCH SO AUS, wie bei der Woerterprobe (identitaet.dart).
     Widget knopf(String text, Future<String?> Function() tun) =>
         h.outlineBtn(text, darf ? () => _tu(tun) : null,
             textColor: darf ? null : p.dim, rahmen: darf ? null : p.line);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(t('walletIntro'), style: h.mono(size: 12, color: p.muted, height: 1.55)),
+      h._mehrDazuImFenster(context, 'wallet'),
       const SizedBox(height: 16),
       h._walletUeberschrift(t('walletNet')),
       const SizedBox(height: 6),
@@ -294,7 +314,9 @@ class _WalletAnlegenState extends State<_WalletAnlegen> {
         for (final n in _netze)
           ChoiceChip(
             key: ValueKey('wallet-wahl-${n.code}'),
-            label: Text(n.echtesGeld ? 'Mainnet' : n.code, style: h.mono(size: 12, color: p.ink)),
+            label: Semantics(
+                value: h._gewaehltAmMac(_netz == n),
+                child: Text(n.echtesGeld ? 'Mainnet' : n.code, style: h.mono(size: 12, color: p.ink))),
             selected: _netz == n,
             onSelected: (_) => _waehle(n),
           ),
@@ -415,6 +437,15 @@ class _WalletSendenState extends State<_WalletSenden> {
   @override
   Widget build(BuildContext context) => h._apple != null && appleHand
       ? _hand(context)
+      : h._m3 != null
+      ? h._m3WalletSenden(context,
+          netz: widget.netz,
+          ziel: _ziel,
+          betrag: _betrag,
+          alles: _alles,
+          umAlles: () => setState(() => _alles = !_alles),
+          fehler: _fehler,
+          weiter: () => unawaited(_weiter()))
       : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         h._walletUeberschrift(t('walletSendTo')),
         Feldname(t('walletSendTo'), TextField(
@@ -516,6 +547,12 @@ class _WalletServerState extends State<_WalletServer> {
                 ActionChip(
                   key: ValueKey('wallet-server-$s'),
                   label: Text(Uri.parse(s).host, style: h.mono(size: 11.5, color: p.ink)),
+                  // Googles Vorschlagschip (AssistChipTokens).
+                  backgroundColor: h._m3 == null ? null : Colors.transparent,
+                  side: h._m3 == null ? null : BorderSide(color: h._m3!.s.outlineVariant),
+                  shape: h._m3 == null
+                      ? null
+                      : RoundedRectangleBorder(borderRadius: BorderRadius.circular(M3Ecke.klein)),
                   onPressed: () => setState(() {
                     _feld.text = s;
                     _fehler = null;

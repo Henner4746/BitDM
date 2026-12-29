@@ -105,7 +105,9 @@ extension _Teilen on _HomeState {
                   style: mono(size: 12, color: p.ink, height: 1.5))),
             ]),
           ),
-        if (text != null)
+        if (text != null && _m3 != null)
+          _m3GeteilterText(text)
+        else if (text != null)
           Container(
             width: double.infinity,
             margin: const EdgeInsets.only(bottom: 8),
@@ -175,6 +177,7 @@ extension _Teilen on _HomeState {
     // Wie in der Chatliste: der Spitzname, darunter die Kurz-ID
     // (spitznamen.dart).
     final titel = g?.name ?? (st.istNotizen(id) ? t('notes') : kontaktTitel(id));
+    if (_m3 != null) return _m3TeilenZeile(id, g, titel);
     return InkWell(
       key: ValueKey('teilen-ziel-$id'),
       onTap: () => _teileNach(id),
@@ -188,7 +191,7 @@ extension _Teilen on _HomeState {
               child: Text('${g.mitglieder.length}', style: doto(size: 13, weight: FontWeight.w600, color: p.tintInk)),
             )
           else
-            Identicon(id, 32, avp, 8),
+            _personBild(id, 32, 8),
           const SizedBox(width: 11),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

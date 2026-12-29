@@ -104,16 +104,10 @@ void main() {
 
   Future<void> zurListe(WidgetTester tester) async {
     await start(tester);
-    await tester.tap(find.text('CREATE IDENTITY'));
+    await tester.tap(find.text('GET STARTED'));
     await tester.pump(const Duration(milliseconds: 600));
     await warte(tester, 600);
-    await woerterNotiert(tester);
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('SKIP FOR NOW'));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.byKey(const ValueKey('ohne-schutz-weiter')));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('CHATS'));
+    await bisInDieChats(tester);
     await warte(tester);
   }
 
@@ -138,10 +132,10 @@ void main() {
     await start(tester);
     // Die Beschriftung steht in Grossbuchstaben da; vorgelesen wird sie in
     // gewoehnlicher Schreibweise, und zwar genau einmal.
-    final k = knoten(tester, 'Create identity');
+    final k = knoten(tester, 'Get started');
     expect(k, isSemantics(
         isButton: true, hasEnabledState: true, isEnabled: true, hasTapAction: true));
-    expect(find.bySemanticsLabel(RegExp('CREATE IDENTITY')), findsNothing,
+    expect(find.bySemanticsLabel(RegExp('GET STARTED')), findsNothing,
         reason: 'die Grossbuchstaben werden zusaetzlich vorgelesen');
   });
 
@@ -151,7 +145,7 @@ void main() {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     try {
       await start(tester);
-      expect(knoten(tester, 'Create identity'),
+      expect(knoten(tester, 'Get started'),
           isSemantics(isButton: true, hasTapAction: true, isFocusable: true));
     } finally {
       debugDefaultTargetPlatformOverride = null;

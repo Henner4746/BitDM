@@ -21,8 +21,7 @@ const Map<String, Map<String, String>> texteNUpdate = {
         'BitDM couldn’t verify the new version. It was deleted, and you still have {alt}.',
     // Der Schalter
     'n_update.schalter': 'Update automatically',
-    'n_update.schalterSub':
-        'BitDM downloads new versions from our server, never over Tor. Nothing is installed until you choose “Restart”.',
+    'n_update.schalterSub': 'It only restarts when you want it to',
     // Warum gerade nicht
     'n_update.besetzt': 'Not right now: {grund}. Try again in a moment.',
     'n_update.grund_aufnahme': 'a recording is running',
@@ -36,9 +35,10 @@ const Map<String, Map<String, String>> texteNUpdate = {
     // Android
     'n_update.androidTitel': 'Download BitDM {neu}?',
     'n_update.androidFrage':
-        'BitDM downloads the new version straight from our server ({groesse}). It doesn’t come from F-Droid and isn’t checked there. BitDM verifies our signature, then Android asks whether you want to install it.',
+        'BitDM downloads {groesse} straight from our server, not from F-Droid and not '
+            'checked there. Then Android asks whether to install it.',
     'n_update.androidBereit':
-        'BitDM {neu} is downloaded and verified. Android will ask you once more and close BitDM. Open it again afterwards.',
+        'BitDM {neu} is ready. Android closes BitDM for this. Open it again afterwards.',
     'n_update.installieren': 'Install',
     // Mac
     'n_update.macBereit': 'BitDM {neu} is downloaded and verified. “Open package” quits BitDM, the rest is up to you:',
@@ -64,8 +64,7 @@ const Map<String, Map<String, String>> texteNUpdate = {
         'Die neue Fassung ließ sich nicht prüfen. BitDM hat sie gelöscht und bleibt bei {alt}.',
     // Der Schalter
     'n_update.schalter': 'Von selbst aktualisieren',
-    'n_update.schalterSub':
-        'BitDM lädt neue Fassungen von unserem Server, nie über Tor. Eingerichtet wird erst, wenn du „Neu starten“ wählst.',
+    'n_update.schalterSub': 'Neu gestartet wird erst, wenn du es willst',
     // Warum gerade nicht
     'n_update.besetzt': 'Gerade geht das nicht: {grund}. Versuch es gleich noch einmal.',
     'n_update.grund_aufnahme': 'eine Aufnahme läuft',
@@ -79,9 +78,10 @@ const Map<String, Map<String, String>> texteNUpdate = {
     // Android
     'n_update.androidTitel': 'BitDM {neu} laden?',
     'n_update.androidFrage':
-        'BitDM lädt die neue Fassung direkt von unserem Server ({groesse}). Sie kommt nicht aus F-Droid und wird dort nicht geprüft. BitDM prüft unsere Unterschrift, danach fragt Android, ob du sie installieren willst.',
+        'BitDM lädt {groesse} direkt von unserem Server, nicht aus F-Droid und dort '
+            'nicht geprüft. Danach fragt Android, ob du es installieren willst.',
     'n_update.androidBereit':
-        'BitDM {neu} ist geladen und geprüft. Android fragt noch einmal nach und schließt BitDM dabei. Öffne es danach wieder.',
+        'BitDM {neu} ist bereit. Android schließt BitDM dabei. Öffne es danach wieder.',
     'n_update.installieren': 'Installieren',
     // Mac
     'n_update.macBereit': 'BitDM {neu} ist geladen und geprüft. „Paket öffnen“ beendet BitDM, den Rest machst du:',

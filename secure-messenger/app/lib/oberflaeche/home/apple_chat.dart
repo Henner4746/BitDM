@@ -414,8 +414,11 @@ extension _AppleChat on _HomeState {
           final leer = wert.text.trim().isEmpty;
           final bilder = _bearbeitungsZiel == null && _teilen.vorbereitetFuer(cid).isNotEmpty;
           if (leer && !bilder && st.spracheMoeglich && _bearbeitungsZiel == null) {
-            return _appleErstBeimLoslassen('mic', t('voice'), () => _starteAufnahme(cid),
-                key: const ValueKey('mikro-bereit'));
+            return _appleErstBeimLoslassen('mic', t('voice'), () {
+              // VOR DER AUFNAHME: danach hoerte man den Stoss darin.
+              AppleHaptik.stoss();
+              unawaited(_starteAufnahme(cid));
+            }, key: const ValueKey('mikro-bereit'));
           }
           final bereit = !leer || bilder;
           return Tooltip(
@@ -424,15 +427,20 @@ extension _AppleChat on _HomeState {
               child: GestureDetector(
                 key: const ValueKey('senden-knopf'),
                 excludeFromSemantics: true,
-                onLongPress: _planeSenden,
+                onLongPress: () {
+                  AppleHaptik.gehalten();
+                  _planeSenden();
+                },
                 onSecondaryTap: _planeSenden,
                 child: _appleRundknopf(
                   _bearbeitungsZiel == null ? 'arrow.up' : 'checkmark',
                   t('send'),
                   () {
                     if (draftCtl.text.trim().isNotEmpty) {
+                      AppleHaptik.stoss();
                       unawaited(send());
                     } else if (bilder && !_teilen.sendet && st.versandFrei) {
+                      AppleHaptik.stoss();
                       unawaited(_sendeGeteilte(cid));
                     }
                   },
@@ -603,6 +611,7 @@ extension _AppleChat on _HomeState {
     final blase = WischZumAntworten(
       onAntworten: !m.widerrufen && _kannSchreiben(cid) ? () => _antworteAuf(m) : null,
       pfeilFarbe: f.akzentText,
+      beiSchwelle: AppleHaptik.stoss,
       child: NachrichtFokus(
       an: _imFenster && !appleHand,
       farbe: f.akzent,
@@ -615,7 +624,7 @@ extension _AppleChat on _HomeState {
         onLongPressStart: !appleHand
             ? null
             : (d) {
-                unawaited(HapticFeedback.mediumImpact());
+                AppleHaptik.gehalten();
                 nachrichtMenue(cid, m, stelle: d.globalPosition);
               },
         onSecondaryTapUp: (d) => nachrichtMenue(cid, m, stelle: d.globalPosition),

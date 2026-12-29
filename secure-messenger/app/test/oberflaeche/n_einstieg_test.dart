@@ -1,13 +1,12 @@
 // n_einstieg_test.dart — der Einstieg nach dem Testlauf vom 22.12.2026.
 //
-//   * die zwoelf Woerter: jedes erreichbar und in einer Zeile, der Knopf fest
-//     unten, auf kleinen Bildschirmen, quer und mit grosser Schrift;
-//   * wer die App auf den Woertern oder in der Kontrolle schliesst, wird beim
-//     naechsten Start erinnert;
-//   * die Kontrolle nennt die falschen Nummern;
+//   * die zwoelf Woerter: jedes erreichbar und in einer Zeile, der Knopf unter
+//     ihnen erreichbar, auf kleinen Bildschirmen, quer und mit grosser Schrift;
+//   * die Wortabfrage in den Einstellungen nennt die falschen Nummern;
 //   * "Woerter neu eingeben" loescht nichts, was noch gebraucht wird;
-//   * nach dem Wiederherstellen kommt der Schutz-Schritt;
 //   * Reiter, "Meine ID", "Kontakt hinzufuegen" und die Texte am PC.
+//
+// Der Ablauf der drei Schritte selbst steht in einstieg_test.dart.
 //
 // Die Woerter sind die des Entwurfskerns ("abandon … about"); kein Geheimnis.
 
@@ -29,6 +28,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../support/einst.dart';
 import '../support/echte_schriften.dart';
 import '../support/woerter_probe_hilfe.dart';
+import '../support/zeichen_finder.dart';
 
 void main() {
   late _ZaehlenderKern kern;
@@ -116,23 +116,25 @@ void main() {
           await bisZuDenWoertern(tester, s);
           expect(tester.takeException(), isNull, reason: 'Ueberlauf');
 
-          // DER KNOPF STEHT FEST UNTEN, ganz im Bild.
-          final knopf = find.text(txt(s, 'phraseDone').toUpperCase());
-          Rect knopfRand() => tester.getRect(find.byKey(const ValueKey('woerter-fuss')));
-          final fuss = knopfRand();
-          expect(fuss.bottom, lessThanOrEqualTo(g.height + 0.1));
-          expect(tester.getRect(knopf).bottom, lessThan(g.height));
+          // DER FUSS STEHT FEST UNTEN, ganz im Bild. Wo dafuer kein Platz ist
+          // (quer, oder klein mit doppelter Schrift), rollt er mit.
+          final fuss = find.byKey(const ValueKey('schritt-2-fuss'));
+          final fest = fuss.evaluate().isNotEmpty;
+          expect(fest, g.height > 400 && !(g.height < 700 && schrift == 2),
+              reason: 'ob der Fuss fest steht');
+          final unten = fest ? tester.getRect(fuss).top : g.height;
+          if (fest) expect(tester.getRect(fuss).bottom, lessThanOrEqualTo(g.height + 0.1));
 
-          // OHNE ZU SCROLLEN ist schon ein Wort zu sehen (quer mit doppelter
-          // Schrift passt dafuer nichts mehr hin, dort zaehlt das Scrollen).
+          // OHNE ZU SCROLLEN ist schon ein Wort zu sehen (quer passt dafuer
+          // nichts mehr hin, dort zaehlt das Scrollen).
           final woerter = find.text('abandon');
           expect(woerter, findsNWidgets(11));
           if (g.height > 400) {
-            expect(tester.getRect(woerter.first).bottom, lessThan(fuss.top),
+            expect(tester.getRect(woerter.first).bottom, lessThan(unten),
                 reason: 'auf dem ersten Blick steht kein einziges Wort da');
           }
 
-          // JEDES WORT laesst sich hinscrollen, ganz ueber den Knopf, und
+          // JEDES WORT laesst sich hinscrollen, ganz ueber den Fuss, und
           // steht in EINER Zeile.
           final zeile = tester.getSize(woerter.first).height;
           for (var i = 0; i < 12; i++) {
@@ -141,7 +143,7 @@ void main() {
             await tester.pump();
             final r = tester.getRect(wort);
             expect(r.top, greaterThanOrEqualTo(0), reason: 'Wort ${i + 1}');
-            expect(r.bottom, lessThanOrEqualTo(fuss.top + 0.1), reason: 'Wort ${i + 1}');
+            expect(r.bottom, lessThanOrEqualTo(unten + 0.1), reason: 'Wort ${i + 1}');
             expect(r.height, closeTo(zeile, 0.1),
                 reason: 'Wort ${i + 1} bricht um');
             final absatz = tester.renderObject<RenderParagraph>(
@@ -150,32 +152,45 @@ void main() {
                 lessThanOrEqualTo(absatz.size.width + 0.5),
                 reason: 'Wort ${i + 1} passt nicht in seine Zeile');
           }
-          expect(knopfRand(), fuss, reason: 'der Knopf wanderte beim Scrollen mit');
+          if (fest) {
+            expect(tester.getRect(fuss).top, unten,
+                reason: 'der Fuss wanderte beim Scrollen mit');
+          }
 
-          // Auch die Kontrolle danach laeuft nicht ueber, und jedes Wort zur
-          // Wahl steht in einer Zeile.
-          await tester.tap(knopf);
-          await warte(tester);
-          expect(probeFragen, findsNWidgets(3));
-          expect(tester.takeException(), isNull, reason: 'Ueberlauf in der Kontrolle');
+          // Und beide Knoepfe sind zu treffen.
+          for (final k in ['woerter-aufgeschrieben', 'woerter-spaeter']) {
+            await tester.ensureVisible(find.byKey(ValueKey(k)));
+            await tester.pump();
+            expect(find.byKey(ValueKey(k)).hitTestable(), findsOneWidget, reason: k);
+          }
+          await tester.pump(const Duration(seconds: 2));
         });
       }
     }
   });
 
-  group('DIE KONTROLLE', () {
+  /// Einstellungen › Identitaet & Geraete › "12 Wörter prüfen".
+  Future<List<String>> bisZurAbfrage(WidgetTester tester) async {
+    kern.simulateExistingIdentity = true;
+    await starte(tester);
+    await tippe(tester, find.text(txt('en', 'navSet').toUpperCase()).last);
+    await oeffneGruppe(tester, 'konto');
+    await tippe(tester, find.byKey(const ValueKey('woerter-pruefen')));
+    expect(probeFragen, findsNWidgets(3));
+    return kern.getRecoveryPhrase();
+  }
+
+  List<int> stellen() => probeFragen
+      .evaluate()
+      .map((e) => int.parse((e.widget.key! as ValueKey<String>).value.split('-').last))
+      .toList();
+
+  group('DIE WORTABFRAGE', () {
     testWidgets('NENNT DIE FALSCHE NUMMER, oder alle falschen', (tester) async {
       groesse(tester, const Size(420, 1400));
-      await bisZuDenWoertern(tester);
-      final woerter = List.of(st.frischePhrase!);
+      final woerter = await bisZurAbfrage(tester);
 
       // Alle drei falsch.
-      await tippe(tester, find.text('I WROTE THEM DOWN'));
-      List<int> stellen() => probeFragen
-          .evaluate()
-          .map((e) => int.parse(
-              (e.widget.key! as ValueKey<String>).value.split('-').last))
-          .toList();
       final alle = stellen();
       await beantworteProbe(tester, woerter, falsch: true);
       await tippe(tester, find.byKey(const ValueKey('probe-pruefen')));
@@ -186,7 +201,7 @@ void main() {
           findsOneWidget);
 
       // Nur die erste falsch: die anderen beiden richtig nachwaehlen.
-      await tippe(tester, find.text('I WROTE THEM DOWN'));
+      await tippe(tester, find.byKey(const ValueKey('probe-nochmal')));
       final jetzt = stellen();
       await beantworteProbe(tester, woerter, falsch: true);
       for (final k in [1, 2]) {
@@ -197,43 +212,10 @@ void main() {
       expect(find.textContaining("Word ${jetzt[0] + 1} doesn't match."),
           findsOneWidget);
     });
-  });
 
-  group('APP WAEHREND DER WOERTER GESCHLOSSEN', () {
-    final erinnerung = find.byKey(const ValueKey('woerter-erinnerung'));
-
-    /// Ein neuer Start auf demselben "Geraet" (wie in einstieg_test.dart).
-    Future<AppState> neustart(WidgetTester tester) async {
-      final prefs = await kern.getPreferences();
-      await tester.pumpWidget(const SizedBox());
-      kern = _ZaehlenderKern()..simulateExistingIdentity = true;
-      await kern.setPreferences(prefs);
-      final neu = AppState(kern)..updateBenachrichtigen = false;
-      addTearDown(neu.dispose);
-      await starte(tester, mit: neu);
-      return neu;
-    }
-
-    testWidgets('AUF DER WOERTERSEITE: beim naechsten Start die Erinnerung, '
-        'und die Woerter sind von dort aus zu sehen', (tester) async {
+    testWidgets('WER SIE NIE NOTIERT HAT, sieht sie dort, ohne zu raten', (tester) async {
       groesse(tester, const Size(420, 1400));
-      await kern.setPreferences(const AppPreferences(readReceipts: false));
-      await bisZuDenWoertern(tester);
-      final gespeichert = await kern.getPreferences();
-      expect(gespeichert.woerterPruefen, isTrue,
-          reason: 'der Merker steht nicht schon beim Anlegen');
-      expect(gespeichert.readReceipts, isFalse,
-          reason: 'der Merker hat andere Einstellungen ueberschrieben');
-
-      final neu = await neustart(tester);
-      expect(erinnerung, findsOneWidget,
-          reason: 'die App vergass, dass die Woerter nie geprueft wurden');
-      expect(neu.einstellungen.woerterPruefen, isFalse,
-          reason: 'die Erinnerung kommt genau einmal');
-
-      await tippe(tester, find.byKey(const ValueKey('erinnerung-jetzt')));
-      expect(probeFragen, findsNWidgets(3));
-      // Wer sie nie notiert hat, sieht sie hier noch einmal — ohne zu raten.
+      await bisZurAbfrage(tester);
       await tippe(tester, find.byKey(const ValueKey('probe-liste')));
       expect(
           find.descendant(
@@ -242,34 +224,33 @@ void main() {
           findsOneWidget);
       expect(find.textContaining('match'), findsNothing,
           reason: 'es wurde noch nichts geprueft, also war auch nichts falsch');
-      await tippe(tester, find.text(txt('en', 'close')).last);
-      await tester.pump(const Duration(seconds: 2));
     });
 
-    testWidgets('MITTEN IN DER KONTROLLE: ebenso', (tester) async {
-      groesse(tester, const Size(420, 1400));
-      await bisZuDenWoertern(tester);
-      await tippe(tester, find.text('I WROTE THEM DOWN'));
+    testWidgets('KLEINES TELEFON, DOPPELTE SCHRIFT: nichts laeuft ueber', (tester) async {
+      groesse(tester, const Size(360, 640), schrift: 2);
+      kern.simulateExistingIdentity = true;
+      await starte(tester);
+      // Links am Reiter: rechts unten liegt im Entwicklungsbau der Knopf "≡".
+      await tester.tapAt(
+          tester.getRect(find.text(txt('en', 'navSet').toUpperCase()).last).centerLeft +
+              const Offset(4, 0));
+      await warte(tester);
+      await oeffneGruppe(tester, 'konto');
+      await tippe(tester, find.byKey(const ValueKey('woerter-pruefen')));
       expect(probeFragen, findsNWidgets(3));
-      await neustart(tester);
-      expect(erinnerung, findsOneWidget);
-      await tippe(tester, find.byKey(const ValueKey('erinnerung-nein')));
-      await tester.pump(const Duration(seconds: 2));
+      expect(tester.takeException(), isNull);
     });
+  });
 
-    testWidgets('BESTANDEN: keine Erinnerung, auch wenn die App auf dem '
-        'naechsten Bild geschlossen wird', (tester) async {
-      groesse(tester, const Size(420, 1400));
-      await bisZuDenWoertern(tester);
-      final woerter = List.of(st.frischePhrase!);
-      await tippe(tester, find.text('I WROTE THEM DOWN'));
-      await beantworteProbe(tester, woerter);
-      await tippe(tester, find.byKey(const ValueKey('probe-pruefen')));
-      expect(find.byKey(const ValueKey('probe-gut')), findsOneWidget);
-      await neustart(tester);
-      expect(erinnerung, findsNothing);
-      await tester.pump(const Duration(seconds: 2));
-    });
+  testWidgets('DER MERKER STEHT SCHON BEIM ANLEGEN und laesst andere Einstellungen in Ruhe',
+      (tester) async {
+    groesse(tester, const Size(420, 1400));
+    await kern.setPreferences(const AppPreferences(readReceipts: false));
+    await bisZuDenWoertern(tester);
+    final gespeichert = await kern.getPreferences();
+    expect(gespeichert.woerterPruefen, isTrue);
+    expect(gespeichert.readReceipts, isFalse);
+    await tester.pump(const Duration(seconds: 2));
   });
 
   /// Der ganze Weg ueber die Oberflaeche, bis in die Chatliste.
@@ -279,10 +260,6 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     await tippe(tester, find.text(txt('en', 'restoreDo').toUpperCase()).last);
     await warte(tester, 1600);
-    expect(find.text('SKIP FOR NOW'), findsOneWidget,
-        reason: 'wer umzog, wurde nie nach einem Schutz gefragt');
-    await tippe(tester, find.text('SKIP FOR NOW'));
-    await tippe(tester, find.byKey(const ValueKey('ohne-schutz-weiter')));
   }
 
   group('WOERTER NEU EINGEBEN (die Karte nach dem Wiederherstellen)', () {
@@ -342,7 +319,7 @@ void main() {
       expect(us.hatIdentitaet, isTrue);
 
       await tester.enterText(feld, woerter.join(' '));
-      await tippe(tester, find.text('‹'));
+      await tippe(tester, zeichen('‹'));
       expect(karte, findsOneWidget, reason: 'zurueck fuehrte nicht zur Liste');
       expect(us.hatIdentitaet, isTrue);
     });
@@ -417,8 +394,8 @@ void main() {
     });
   });
 
-  testWidgets('NACH DEM WIEDERHERSTELLEN KOMMT DER SCHUTZ-SCHRITT, danach die '
-      'Chatliste', (tester) async {
+  testWidgets('NACH DEM WIEDERHERSTELLEN KOMMT DIE CHATLISTE mit dem Angebot, eine '
+      'Sicherung einzuspielen', (tester) async {
     groesse(tester, const Size(420, 1400));
     await starte(tester);
     await stelleWieder(tester, Bip39.generate());
@@ -438,7 +415,7 @@ void main() {
     expect(tester.takeException(), isNull);
 
     await tester.enterText(feld, 'abandon ability able');
-    await tippe(tester, find.text('‹'));
+    await tippe(tester, zeichen('‹'));
     expect(find.text(txt('de', 'create').toUpperCase()), findsOneWidget);
     await tippe(tester, find.text(txt('de', 'restoreLink').toUpperCase()));
     expect(tester.widget<TextField>(feld).controller!.text, 'abandon ability able');
@@ -492,9 +469,15 @@ void main() {
       await tester.pump(const Duration(seconds: 2));
     });
 
+    for (final (breite, schrift) in const [
+      (Size(360, 640), 2.0),
+      // BREITER ALS 360: dort war das Fenster in "Material" leer.
+      (Size(411, 891), 1.5),
+      (Size(411, 891), 2.0),
+    ]) {
     testWidgets('DER DIALOG MIT DEN WOERTERN: kein Wort bricht um, auch bei '
-        'doppelter Schrift', (tester) async {
-      groesse(tester, const Size(360, 640), schrift: 2.0);
+        'grosser Schrift (${breite.width.toInt()}, $schrift)', (tester) async {
+      groesse(tester, breite, schrift: schrift);
       await inDieApp(tester);
       // Links am Reiter: rechts unten liegt im Entwicklungsbau der Knopf "≡"
       // darueber.
@@ -512,6 +495,7 @@ void main() {
       await tippe(tester, find.text(txt('en', 'close')).last);
       await tester.pump(const Duration(seconds: 2));
     });
+    }
 
     testWidgets('MEINE ID: der Code zeigt die nackte ID', (tester) async {
       groesse(tester, const Size(411, 1200));
@@ -547,7 +531,7 @@ void main() {
         await tippe(tester, find.text(txt('en', 'sendReq').toUpperCase()));
       }
 
-      await tippe(tester, find.text('+'));
+      await tippe(tester, zeichen('+'));
       final meldung = find.byKey(const ValueKey('adress-fehler'));
       // Mit Strichen und gross geschrieben, wie aus der Zwischenablage.
       await sende(adresseFormatiert(st.meineAdresse).toUpperCase());
@@ -562,8 +546,8 @@ void main() {
       // Und beim Verlassen der Seite geht sie auch.
       await sende(st.meineAdresse);
       expect(meldung, findsOneWidget);
-      await tippe(tester, find.text('‹'));
-      await tippe(tester, find.text('+'));
+      await tippe(tester, zeichen('‹'));
+      await tippe(tester, zeichen('+'));
       expect(meldung, findsNothing);
       expect(st.letzterFehler, isNull);
       await tester.pump(const Duration(seconds: 2));
@@ -574,7 +558,7 @@ void main() {
       groesse(tester, const Size(411, 1200));
       await inDieApp(tester);
       final bekannt = st.aktiveKontakte.firstWhere((k) => !st.istNotizen(k.id)).id;
-      await tippe(tester, find.text('+'));
+      await tippe(tester, zeichen('+'));
       await tester.enterText(find.byKey(const ValueKey('neue-id')), bekannt);
       await tester.pump();
       await tippe(tester, find.text(txt('en', 'sendReq').toUpperCase()));
@@ -591,15 +575,14 @@ void main() {
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;
     try {
       groesse(tester, const Size(700, 480));
-      await bisZuDenWoertern(tester);
-      final woerter = List.of(st.frischePhrase!);
-      await tippe(tester, find.text(txt('en', 'phraseDone').toUpperCase()));
+      final woerter = await bisZurAbfrage(tester);
       await beantworteProbe(tester, woerter, falsch: true);
       await tippe(tester, find.byKey(const ValueKey('probe-pruefen')));
       final hinweis = find.textContaining("don't match");
       expect(hinweis, findsOneWidget);
       expect(tester.getRect(hinweis).top, greaterThanOrEqualTo(0),
           reason: 'die Seite stand noch dort, wo der Knopf "Pruefen" war');
+      await tester.pump(const Duration(seconds: 2));
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }
@@ -612,7 +595,11 @@ void main() {
     kern.simulateExistingIdentity = true;
     await kern.setPreferences(const AppPreferences(woerterPruefen: true));
     await starte(tester);
-    final text = find.textContaining('BitDM fragt nicht noch einmal');
+    // Sie kommt nach dem ersten Austausch: ein Chat, in dem beide schrieben.
+    await tester.runAsync(() => st.unterhaltungOeffnen(
+        st.aktiveKontakte.firstWhere((k) => k.id.endsWith('q2lx')).id));
+    await warte(tester);
+    final text = find.text(txt('de', 'einstieg.erinnerungText'));
     expect(text, findsOneWidget);
     final absatz = tester.renderObject<RenderParagraph>(
         find.descendant(of: text, matching: find.byType(RichText)));
@@ -675,7 +662,7 @@ void main() {
       }
       expect(schritte, findsOneWidget);
       expect(find.textContaining('scan'), findsNothing);
-      expect(find.text(txt('en', 'n_einstieg.schritt2OhneKamera')), findsOneWidget);
+      expect(find.text(txt('en', 'leere_chatliste.schritt2_text')), findsOneWidget);
       await tester.pump(const Duration(seconds: 2));
     } finally {
       debugDefaultTargetPlatformOverride = null;

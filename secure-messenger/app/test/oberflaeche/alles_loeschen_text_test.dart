@@ -17,9 +17,9 @@ import '../support/n_notfall_hilfe.dart';
 
 void main() {
   test('KEIN TEXT BEHAUPTET MEHR, DIE IDENTITAET SEI UNWIEDERBRINGLICH', () {
-    for (final (sprache, woerter) in [('de', '12 Wörter'), ('en', '12 words')]) {
-      expect(textFuer(sprache, 'panicBody'), contains(woerter));
-      expect(textFuer(sprache, 'wiped'), contains(woerter));
+    for (final (sprache, woerter) in [('de', RegExp('(12|zwölf) Wörter')), ('en', RegExp('(12|twelve) words'))]) {
+      expect(textFuer(sprache, 'panicBody'), matches(woerter));
+      expect(textFuer(sprache, 'wiped'), matches(woerter));
       for (final s in ['panicSub', 'panicBody', 'wiped']) {
         expect(textFuer(sprache, s),
             isNot(matches('no recovery|cannot be recovered|irreversibl|keine Wiederherstellung|nicht wiederherstellbar|unwiderruflich')));

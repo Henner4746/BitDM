@@ -847,7 +847,7 @@ class DateiKanal(private val app: Context) : MethodChannel.MethodCallHandler {
         kopien.clear()
 
         // AUCH WAS EIN ABSTURZ HINTERLASSEN HAT. Wer nur die eigene Liste
-        // aufraeumt, laesst nach jedem harten Beenden eine Leiche liegen.
+        // aufraeumt, laesst nach jedem harten Beenden eine Datei liegen.
         Anhangkopien.raeume(activity.cacheDir)
     }
 }

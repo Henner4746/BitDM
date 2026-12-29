@@ -28,7 +28,9 @@ void main() {
       for (final sprache in ['en', 'de']) {
         for (final MapEntry(key: k, value: text) in tabelle[sprache]!.entries) {
           expect(text.trim(), isNotEmpty, reason: '$sprache/$k');
-          expect(textFuer(sprache, k, telefon: true), text);
+          // Den Knopf der Startseite setzt textFuer ein.
+          expect(textFuer(sprache, k, telefon: true),
+              text.replaceAll('{restoreLink}', strings[sprache]!['restoreLink']!));
         }
       }
     }

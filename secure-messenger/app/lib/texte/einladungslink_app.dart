@@ -10,26 +10,24 @@ const Map<String, Map<String, String>> texteEinladungslinkApp = {
   'en': <String, String>{
     // Unter dem Feld, wenn die ID aus einem Link kam (kontakt_neu.dart).
     'einladungslink_app.vorausgefuellt':
-        'This ID comes from an invite link. Nothing has happened yet: only “Send request” asks this ID to connect.',
+        'The ID comes from an invite link. Nothing has been sent yet.',
     // Dasselbe, wenn die ID im Link die Pruefsumme nicht besteht.
     'einladungslink_app.linkKaputt':
         'This invite link is incomplete or wrong. Ask your contact to send it again.',
     // Sperrbildschirm (sperre.dart). Ohne die ID: die gehoert nicht vor die Sperre.
-    'einladungslink_app.wartetSperre':
-        'An invite link is waiting. After you unlock, “Add contact” opens with the ID filled in.',
+    'einladungslink_app.wartetSperre': 'An invite link is waiting. Unlock to open it.',
     // Startbildschirm, solange es noch keine Identitaet gibt (identitaet.dart).
     // Aus einem Link ODER aus der Zwischenablage ("Ich habe eine Einladung").
     'einladungslink_app.wartetEinrichtung':
-        'Your invitation is here. Once BitDM is set up, “Add contact” opens with the ID filled in.',
+        'Your invitation waits until BitDM is set up.',
   },
   'de': <String, String>{
     'einladungslink_app.vorausgefuellt':
-        'Die ID kommt aus einem Einladungslink. Noch ist nichts passiert: Erst mit „Anfrage senden“ fragst du diese ID an.',
+        'Die ID kommt aus einem Einladungslink. Gesendet ist noch nichts.',
     'einladungslink_app.linkKaputt':
         'Dieser Einladungslink ist unvollständig oder falsch. Bitte deinen Kontakt, ihn noch einmal zu schicken.',
-    'einladungslink_app.wartetSperre':
-        'Ein Einladungslink wartet. Nach dem Entsperren öffnet sich „Kontakt hinzufügen“ mit der ID.',
+    'einladungslink_app.wartetSperre': 'Ein Einladungslink wartet. Entsperre, um ihn zu öffnen.',
     'einladungslink_app.wartetEinrichtung':
-        'Deine Einladung ist da. Sobald BitDM eingerichtet ist, öffnet sich „Kontakt hinzufügen“ mit der ID.',
+        'Deine Einladung wartet, bis BitDM eingerichtet ist.',
   },
 };

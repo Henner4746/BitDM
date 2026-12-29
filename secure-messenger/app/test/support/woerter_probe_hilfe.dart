@@ -1,17 +1,16 @@
-// woerter_probe_hilfe.dart — durch "I WROTE THEM DOWN" und die Kontrolle
-// danach, fuer alle Tests, die nur am Einstieg vorbei wollen.
+// woerter_probe_hilfe.dart — durch den Einstieg, fuer alle Tests, die nur an
+// ihm vorbei wollen, und die Antworten fuer die Wortabfrage.
 //
-// Seit 20.12.2026 geht "I WROTE THEM DOWN" nicht mehr sofort zu "Secure this
-// device": erst fragt die App drei zufaellige Stellen der zwoelf Woerter ab
-// (lib/core/woerter_probe.dart), dann steht der freiwillige naechste Schritt
-// da. Diese Hilfe beantwortet die Fragen RICHTIG — ueber denselben Weg wie
-// ein Mensch, mit den Woertern, die eben auf dem Bildschirm standen — und
-// tippt "Continue". Danach steht der Test dort, wo er vorher nach dem einen
-// Tipp stand; das Pumpen danach bleibt beim Aufrufer.
+// Seit 27.12.2026 sind es drei Schritte (lib/oberflaeche/home/einstieg.dart):
+// "GET STARTED" tippt der Test selbst, [bisInDieChats] geht von den zwoelf
+// Woertern bis in die Chatliste.
 //
-// NICHT "Later": das merkte sich eine Erinnerung fuer den naechsten Start
-// (AppPreferences.woerterPruefen), und Tests mit Neustart saehen dann einen
-// Dialog, den sie nicht erwarten.
+// "I WROTE THEM DOWN" UND NICHT "LATER": sonst steht ueber den Chats die Karte
+// "Save your twelve words", und nach der ersten Antwort kommt eine Frage, die
+// diese Tests nicht erwarten. Was "Later" tut, prueft einstieg_test.dart.
+//
+// Die Wortabfrage gibt es nur noch in den Einstellungen; [beantworteProbe]
+// beantwortet sie ueber denselben Weg wie ein Mensch.
 
 import 'package:bitdm/oberflaeche/home.dart';
 import 'package:flutter/widgets.dart';
@@ -49,28 +48,32 @@ Future<void> beantworteProbe(WidgetTester tester, List<String> woerter,
   }
 }
 
-/// Tippt "I WROTE THEM DOWN", besteht die Kontrolle und tippt "Continue".
-Future<void> woerterNotiert(WidgetTester tester) async {
+/// Tippt auf den Knopf mit dem Schluessel [k], auch wenn er noch unter dem
+/// Rand liegt.
+Future<void> _tippe(WidgetTester tester, String k) async {
+  final f = find.byKey(ValueKey(k));
+  await tester.ensureVisible(f);
+  await tester.pump(const Duration(milliseconds: 50));
+  await tester.tap(f);
+}
+
+/// Schritt 2: tippt "I WROTE THEM DOWN" ([spaeter]: "LATER"). Danach steht
+/// Schritt 3 da; das Pumpen bleibt beim Aufrufer.
+Future<void> woerterNotiert(WidgetTester tester, {bool spaeter = false}) async {
   final st = tester.widget<Home>(find.byType(Home)).state;
-  final woerter = List<String>.of(st.frischePhrase ?? const <String>[]);
-  expect(woerter, isNotEmpty, reason: 'wir stehen nicht auf den zwoelf Woertern');
+  expect(st.frischePhrase, isNotEmpty,
+      reason: 'wir stehen nicht auf den zwoelf Woertern');
+  // Die Sperre gegen den Doppeltipp auf "Get started" ist eine Zeit und keine
+  // Zahl von Bildern (doppeltipp.dart).
+  await tester.pump(const Duration(milliseconds: 350));
+  await _tippe(tester, spaeter ? 'woerter-spaeter' : 'woerter-aufgeschrieben');
+}
 
-  // Im Fenster steht der Knopf unter den Woertern und rollt mit.
-  await tester.ensureVisible(find.text('I WROTE THEM DOWN'));
-  await tester.pump(const Duration(milliseconds: 50));
-  await tester.tap(find.text('I WROTE THEM DOWN'));
-  await tester.pump(const Duration(milliseconds: 400));
-  await beantworteProbe(tester, woerter);
-
-  final pruefen = find.byKey(const ValueKey('probe-pruefen'));
-  await tester.ensureVisible(pruefen);
-  await tester.pump(const Duration(milliseconds: 50));
-  await tester.tap(pruefen);
-  await tester.pump(const Duration(milliseconds: 400));
-
-  final weiter = find.byKey(const ValueKey('probe-weiter'));
-  expect(weiter, findsOneWidget, reason: 'die Kontrolle ist nicht bestanden');
-  await tester.ensureVisible(weiter);
-  await tester.pump(const Duration(milliseconds: 50));
-  await tester.tap(weiter);
+/// Schritt 2 und 3: die Woerter bestaetigt, den ersten Kontakt uebersprungen.
+/// Danach steht die Chatliste da.
+Future<void> bisInDieChats(WidgetTester tester, {bool spaeter = false}) async {
+  await woerterNotiert(tester, spaeter: spaeter);
+  await tester.pump(const Duration(milliseconds: 600));
+  await _tippe(tester, 'erstkontakt-weiter');
+  await tester.pump(const Duration(milliseconds: 600));
 }

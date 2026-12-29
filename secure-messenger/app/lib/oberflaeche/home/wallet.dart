@@ -22,7 +22,10 @@ extension _Wallet on _HomeState {
     Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (ctx) => ListenableBuilder(
         listenable: st,
-        builder: (ctx, _) => _apple != null && appleHand
+        builder: (ctx, _) => _m3 != null
+            ? _m3Unterseite(ctx,
+                key: const ValueKey('wallet-seite'), titel: t('wallet'), kind: _walletInhalt(ctx))
+            : _apple != null && appleHand
             ? _handUnterseite(ctx,
                 key: const ValueKey('wallet-seite'),
                 titel: t('wallet'),
@@ -31,9 +34,10 @@ extension _Wallet on _HomeState {
           key: const ValueKey('wallet-seite'),
           backgroundColor: p.bg,
           appBar: AppBar(
-            backgroundColor: p.bg,
-            foregroundColor: p.ink,
-            title: Text(t('wallet'), style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
+            backgroundColor: _retro?.titelA ?? p.bg,
+            foregroundColor: _retro?.aufTitel ?? p.ink,
+            title: Text(t('wallet'),
+                style: mono(size: 15, weight: FontWeight.w600, color: _retro?.aufTitel ?? p.ink)),
           ),
           body: _escapeAusFeld(SafeArea(
             child: SingleChildScrollView(
@@ -54,7 +58,7 @@ extension _Wallet on _HomeState {
               ? _walletUnlesbar(ctx)
               : _WalletAnlegen(h: this);
 
-  Widget _netzMarke(BitcoinNetz n) => Container(
+  Widget _netzMarke(BitcoinNetz n) => _m3 != null ? _m3NetzMarke(n) : Container(
         key: ValueKey('wallet-netz-${n.code}'),
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
         decoration: _deko(
@@ -98,10 +102,13 @@ extension _Wallet on _HomeState {
         builder: (c) => Rueckfrage(
           backgroundColor: p.surf,
           title: Text(t('walletWordsTitle'), style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
-          content: SingleChildScrollView(
+          // IN MATERIAL STEHT DIE BREITE FEST: ein Fenster fragt seinen Inhalt sonst, wie breit er
+          // sein will, und das beantwortet die Liste nicht. Auf breiten Schirmen blieb es leer.
+          content: SizedBox(width: _m3 != null ? double.maxFinite : null, child: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(t('walletWordsText'), style: mono(size: 11.5, color: p.tintInk, height: 1.5)),
               const SizedBox(height: 12),
+              if (_m3 != null) _woerterListe(woerter, imDialog: true) else
               Wrap(spacing: 8, runSpacing: 8, children: [
                 for (var i = 0; i < woerter.length; i++)
                   Container(
@@ -111,7 +118,7 @@ extension _Wallet on _HomeState {
                   ),
               ]),
             ]),
-          ),
+          )),
           actions: [
             TextButton(onPressed: () => Navigator.pop(c), child: Text(t('walletWordsDone'))),
           ],
@@ -120,6 +127,7 @@ extension _Wallet on _HomeState {
 
   Widget _walletAnsicht(BuildContext ctx) {
     if (_apple != null && appleHand) return _handWalletAnsicht(ctx);
+    if (_m3 != null) return _m3WalletAnsicht(ctx);
     final w = st.wallet!;
     final s = st.walletStand;
     final ohneNetz = st.walletOhneNetz;

@@ -268,6 +268,10 @@ object BitdmMaschine {
         // Hintergrund ist. Siehe GeheimeAblage.kt.
         MethodChannel(bote, GeheimeAblage.KANAL).setMethodCallHandler(GeheimeAblage(app))
 
+        // Die Farben des Systems fuer das Thema "Material". An der Maschine: das
+        // erste Bild soll sie schon haben, auch wenn Dart lange vor dem Fenster lief.
+        MethodChannel(bote, MaterialFarben.KANAL).setMethodCallHandler(MaterialFarben(app))
+
         // "In der Naehe". Auf einer eigenen Warteschlange, nicht auf dem
         // Haupt-Thread: startScan und openGattServer gehen ueber den
         // Bluetooth-Dienst, und ein Binder-Aufruf zu einem beschaeftigten

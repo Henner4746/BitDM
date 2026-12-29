@@ -144,32 +144,19 @@ void main() {
     final en = strings['en']!;
 
     for (final plattform in const [TargetPlatform.linux, TargetPlatform.windows]) {
-      testWidgets('Startseite auf ${plattform.name}: "your device"', (tester) async {
-        debugDefaultTargetPlatformOverride = plattform;
-        await starte(tester, FakeMessengerCore());
-        expect(find.text(textFuer('en', 'restoreLinkSub', telefon: false)), findsOneWidget);
-        expect(find.text(en['restoreLinkSub']!), findsNothing);
-        debugDefaultTargetPlatformOverride = null;
-      });
-
-      testWidgets('Sperrbildschirm auf ${plattform.name}: "on this device"', (tester) async {
+      testWidgets('Sperrbildschirm auf ${plattform.name}: kein Wort vom Telefon', (tester) async {
         debugDefaultTargetPlatformOverride = plattform;
         final st = await starte(tester, _GesperrterKern());
         expect(st.gesperrt, isTrue);
         expect(find.text(textFuer('en', 'lockedSub', telefon: false)), findsOneWidget);
-        expect(find.text(en['lockedSub']!), findsNothing);
+        expect(find.textContaining('phone'), findsNothing);
         // Ohne Fachdatei gibt es keinen Faktor — dann steht auch dieser da.
         expect(find.text(textFuer('en', 'lockedNoFactor', telefon: false)), findsOneWidget);
         debugDefaultTargetPlatformOverride = null;
       });
     }
 
-    testWidgets('Startseite auf Android: weiter "your phone"', (tester) async {
-      await starte(tester, FakeMessengerCore());
-      expect(find.text(en['restoreLinkSub']!), findsOneWidget);
-    });
-
-    testWidgets('Sperrbildschirm auf Android: weiter "on this phone"', (tester) async {
+    testWidgets('Sperrbildschirm auf Android: derselbe Satz', (tester) async {
       await starte(tester, _GesperrterKern());
       expect(find.text(en['lockedSub']!), findsOneWidget);
     });

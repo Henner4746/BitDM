@@ -28,23 +28,23 @@ extension _Listenkarten on _HomeState {
         if (st.speicherKlemmt)
           Padding(
             key: const ValueKey('speicher-voll'),
-            padding: const EdgeInsets.fromLTRB(22, 10, 22, 0),
+            padding: EdgeInsets.fromLTRB(_kartenRand(22), 10, _kartenRand(22), 0),
             child: webHinweis(t('n_browser.speicherVoll')),
           ),
         // NICHT IN DER GERAETELISTE: Code eingeben oder alle anderen abmelden
         // (geraete_seite.dart). Ohne das stuende hier nur "keine Verbindung".
-        if (_geraetFehlt)
+        if (_geraetFehlt && !st.listeBeimServerAelter)
           _BleibtDa(
               key: const ValueKey('beitritt'),
               child: BeitrittsKarte(st: st, stil: _geraeteStil)),
-        // DER SERVER HAT DATEN VERLOREN, und dieses Geraet kommt nicht mehr hinein.
-        // "Keine Verbindung" allein schickte einen zum WLAN.
+        // DER SERVER HAT DATEN VERLOREN, und welches Geraet bleibt, entscheidet
+        // der Nutzer. "Keine Verbindung" allein schickte einen zum WLAN.
         if (st.listeBeimServerAelter)
-          Padding(
-            key: const ValueKey('liste-aelter'),
-            padding: const EdgeInsets.fromLTRB(22, 10, 22, 0),
-            child: webHinweis(t('n_geraete.listeAelter')),
-          ),
+          NachVerlustKarte(
+              key: const ValueKey('liste-aelter'),
+              st: st,
+              stil: _geraeteStil,
+              mehr: () => _zeigeHilfe('geraeteliste')),
         // VERTIPPT? Zu den eben eingegebenen Woertern kennt der Relay kein
         // Geraet (SEC-H2, RealMessengerCore.wiederhergestelltUnbekannt).
         if (st.wiederhergestelltUnbekannt) unbekannteWoerterKarte(),
@@ -55,10 +55,13 @@ extension _Listenkarten on _HomeState {
         if (imBrowser && st.faktoren.isEmpty)
           Padding(
             key: const ValueKey('ohne-passwort'),
-            padding: const EdgeInsets.fromLTRB(22, 10, 22, 0),
+            padding: EdgeInsets.fromLTRB(_kartenRand(22), 10, _kartenRand(22), 0),
             child: webHinweis(t('webVolatile'),
                 knopf: t('n_browser.passwortJetzt'), beiKnopf: () => methodAct('pw')),
           ),
+        // DIE ZWOELF WOERTER STEHEN NOCH NIRGENDS, danach das App-Passwort
+        // (woerter_sichern.dart).
+        ..._einstiegsKarten(),
         // NACH DEN ZWOELF WOERTERN gleich die Sicherung anbieten — aber nicht,
         // solange sie vertippt sein koennen: dann ginge sie ohnehin nicht auf.
         // Und erst, wenn dieses Geraet dazugehoert; das Angebot uebersteht

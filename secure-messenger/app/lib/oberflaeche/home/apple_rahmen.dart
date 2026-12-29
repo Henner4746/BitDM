@@ -160,7 +160,7 @@ extension _AppleRahmen on _HomeState {
   /// Bildschirme, die neben der Seitenleiste stehen. "Hinzufuegen", Hilfe und
   /// Verbindungstest gehoeren hier dazu: eine Unterseite nimmt bei Apple nicht die
   /// ganze Leiste weg.
-  static const _nebenDerLeiste = {'chats', 'chat', 'id', 'set', 'add', 'test', 'nahHilfe', 'hilfe'};
+  static const _nebenDerLeiste = {'chats', 'chat', 'id', 'set', 'add', 'test', 'hilfe'};
 
   /// Ob gerade die Seitenleiste zu sehen ist.
   bool get _appleMitSeite =>
@@ -274,7 +274,6 @@ extension _AppleRahmen on _HomeState {
       'id' => idScreen(),
       'add' => addScreen(),
       'test' => testScreen(),
-      'nahHilfe' => nahHilfeScreen(),
       'hilfe' => hilfeScreen(),
       final s when s != 'set' && istEinstellung(s) => einstSeiteScreen(s),
       _ => settingsScreen(),
@@ -294,6 +293,14 @@ extension _AppleRahmen on _HomeState {
   /// Der Rand einer rollenden Seite. [normal] ist der aus dem Entwurf; mit Glas kommt
   /// dazu, was Kopf und Fuss verdecken, und die Spalte steht in der Mitte.
   EdgeInsets _seitenRand(EdgeInsets normal) {
+    if (_m3 != null) {
+      if (!_m3ImInneren) return const EdgeInsets.fromLTRB(24, 16, 24, 24);
+      final seite = math.max(16.0, (_m3Seitenbreite - 640) / 2);
+      // Auf den Reitern haelt schon die Leiste Abstand zum Rand des Systems.
+      final unten = reiter.contains(screen) && !_m3MitSchiene ? 0.0 : _m3Unten;
+      return EdgeInsets.fromLTRB(seite, 0, seite, 24 + unten);
+    }
+    if (_retro != null) return EdgeInsets.fromLTRB(10, _schirmDarin == null ? 14 : 4, 10 + RetroRollen.rand, 14);
     if (_apple == null) return normal;
     if (appleHand) {
       if (!_appleImInneren) return EdgeInsets.fromLTRB(16, 0, 16, 28);
@@ -415,19 +422,15 @@ extension _AppleRahmen on _HomeState {
           child: SizedBox(
             width: links(3),
             height: hoch,
-            child: Stack(clipBehavior: Clip.none, children: [
-              // Die Wahl gleitet, wie im System.
-              AnimatedPositioned(
-                duration: Bewegung.aus(context) ? Duration.zero : const Duration(milliseconds: 220),
-                curve: Curves.easeOutCubic,
-                left: links(ziele.indexOf(aktiv)),
-                width: breiten[ziele.indexOf(aktiv)],
-                top: 0,
-                height: hoch,
-                child: DecoratedBox(
-                    decoration: ShapeDecoration(color: f.fuellWahl, shape: const StadiumBorder())),
-              ),
-              Row(children: [
+            child: GleitWahl(
+              links: [links(0), links(1), links(2)],
+              breiten: breiten,
+              wahl: ziele.indexOf(aktiv),
+              beiWahl: (i) => go(ziele[i]),
+              beiNochmal: () => go(aktiv),
+              fuellung: f.fuellWahl,
+              waechst: 4,
+              bau: (hervor) => Row(children: [
                 for (final (i, (id, zeichen, voll)) in const [
                   ('chats', 'bubble.left.and.bubble.right', 'bubble.left.and.bubble.right.fill'),
                   ('id', 'qrcode', 'qrcode'),
@@ -450,22 +453,22 @@ extension _AppleRahmen on _HomeState {
                               decoration: ShapeDecoration(
                                   color: druck
                                       ? f.fuell
-                                      : ueber && aktiv != id
+                                      : ueber && i != hervor
                                           ? f.fuellHauch
                                           : null,
                                   shape: const StadiumBorder()),
                               child: Row(mainAxisSize: MainAxisSize.min, children: [
                                 Stack(clipBehavior: Clip.none, children: [
-                                  Zeichen(aktiv == id ? voll : zeichen,
+                                  Zeichen(i == hervor ? voll : zeichen,
                                       groesse: mitWort ? 12 : 14,
                                       gewicht: Gewicht.mittel,
-                                      farbe: aktiv == id ? f.wahlZeichen : f.glasText),
+                                      farbe: i == hervor ? f.wahlZeichen : f.glasText),
                                   if (id == 'chats' && neu > 0)
                                     Positioned(left: mitWort ? 8 : 15, top: -8, child: _reiterZahl(neu)),
                                 ]),
                                 if (mitWort) ...[
                                   const SizedBox(width: 5),
-                                  Text(namen[i], maxLines: 1, style: stil(aktiv == id)),
+                                  Text(namen[i], maxLines: 1, style: stil(i == hervor)),
                                 ],
                               ]),
                             ),
@@ -473,7 +476,7 @@ extension _AppleRahmen on _HomeState {
                         ),
                       ))),
               ]),
-            ]),
+            ),
           ),
         ),
       ),

@@ -183,7 +183,7 @@ void main() {
   test('DER WIEDERHERSTELLEN-TEXT SAGT NICHT MEHR, ABMELDEN GEHE NICHT', () {
     // T1-UX-005: der Satz stand neben "Alle anderen abmelden".
     for (final sprache in ['de', 'en']) {
-      final text = strings[sprache]!['restoreIntro']!;
+      final text = textFuer(sprache, 'hilfe.verloren.antwort');
       expect(text.contains('A device cannot be logged out'), isFalse);
       expect(text.contains('Abmelden lässt sich ein Gerät nicht'), isFalse);
     }

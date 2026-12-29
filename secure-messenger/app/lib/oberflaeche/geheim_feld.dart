@@ -9,6 +9,7 @@
 // naechsten Oeffnen ist es wieder verdeckt.
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../core/fenster.dart';
@@ -17,6 +18,10 @@ import 'apple_stil.dart';
 import 'apple_zeichen.dart';
 import 'eingabetaste.dart';
 import 'feldname.dart';
+import 'm3_stil.dart';
+import 'm3_teile.dart';
+import 'retro_stil.dart';
+import 'retro_zeichen.dart';
 
 class GeheimFeld extends StatefulWidget {
   const GeheimFeld({
@@ -122,7 +127,24 @@ class _GeheimFeldState extends State<GeheimFeld> {
     // Eine Maus trifft auch, was kleiner ist als ein Finger.
     final apple = AppleStil.von(context) != null;
     final auge = apple ? 34.0 : Masse.antippMass;
-    return Feldname(widget.hinweis, TextField(
+    final umschalten = widget.aktiv
+        ? () {
+            setState(() => _sichtbar = !_sichtbar);
+            _melde();
+          }
+        : null;
+    Widget angesagt(Widget? bild, {bool tippen = false}) => Semantics(
+          button: true,
+          container: true,
+          enabled: widget.aktiv,
+          label: _sichtbar ? widget.verbergenText : widget.zeigenText,
+          onTap: tippen ? umschalten : null,
+          child: bild,
+        );
+    // AM MAC STEHT DAS AUGE FUER VOICEOVER NEBEN DEM FELD: was darin liegt, reicht Flutter dort
+    // nicht weiter, und der Knopf war nicht zu finden (AP-032). Zu sehen ist es wie ueberall.
+    final daneben = !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS;
+    final feld = Feldname(widget.hinweis, TextField(
         autofillHints: ausfuellen,
         key: widget.feldKey,
         controller: widget.controller,
@@ -164,24 +186,20 @@ class _GeheimFeldState extends State<GeheimFeld> {
           suffixIconConstraints: BoxConstraints(minWidth: auge, minHeight: auge),
           // KEIN IconButton: der stuende im Tab-Weg zwischen den beiden
           // Passwortfeldern, und Tab nach dem ersten Feld landete im Auge.
-          suffixIcon: Semantics(
-            button: true,
-            container: true,
-            enabled: widget.aktiv,
-            label: _sichtbar ? widget.verbergenText : widget.zeigenText,
-            child: GestureDetector(
+          suffixIcon: (daneben ? (Widget? w) => ExcludeSemantics(child: w) : angesagt)(
+            GestureDetector(
               key: const ValueKey('passwort-auge'),
               behavior: HitTestBehavior.opaque,
-              onTap: widget.aktiv
-                  ? () {
-                      setState(() => _sichtbar = !_sichtbar);
-                      _melde();
-                    }
-                  : null,
+              onTap: umschalten,
               child: SizedBox(
                 width: auge,
                 height: auge,
-                child: apple
+                child: RetroStil.von(context) != null
+                    ? Center(child: RetroZeichen(_sichtbar ? 'auge.zu' : 'auge', groesse: 24))
+                    : M3Stil.von(context) != null
+                    ? Center(
+                        child: M3Zeichen(_sichtbar ? 'eye.slash' : 'eye', farbe: widget.augeFarbe))
+                    : apple
                     ? Center(
                         child: Zeichen(_sichtbar ? 'eye.slash' : 'eye',
                             groesse: 13, farbe: widget.augeFarbe))
@@ -194,5 +212,11 @@ class _GeheimFeldState extends State<GeheimFeld> {
           ),
         ),
       ));
+    if (!daneben) return feld;
+    return Stack(fit: StackFit.passthrough, children: [
+      feld,
+      Positioned(
+          right: 0, top: 0, bottom: 0, width: auge, child: angesagt(null, tippen: true)),
+    ]);
   }
 }

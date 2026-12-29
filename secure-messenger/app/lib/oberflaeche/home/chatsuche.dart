@@ -136,7 +136,7 @@ extension _Chatsuche on _HomeState {
   }
 
   /// Eine Nachricht als Trefferzeile — fuer die Suche und fuer die Sterne.
-  Widget nachrichtTreffer(Message m) => _apple != null
+  Widget nachrichtTreffer(Message m) => _eigeneForm
       ? _appleChatZeile(
           key: ValueKey('treffer-${m.chatId}-${m.id}'),
           id: 'treffer-${m.id}',

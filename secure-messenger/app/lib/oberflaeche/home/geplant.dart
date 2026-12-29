@@ -29,7 +29,8 @@ extension _Geplant on _HomeState {
         initialDate: vorher,
         firstDate: jetzt,
         lastDate: jetzt.add(const Duration(days: 365)),
-        helpText: t('scheduleTitle'));
+        helpText: t('scheduleTitle'),
+        builder: _m3 == null ? null : (_, kalender) => _m3Waehler(kalender!));
     if (tag == null || !mounted) return null;
     final zeit = await _frageUhrzeit(TimeOfDay.fromDateTime(vorher));
     if (zeit == null || !mounted) return null;
@@ -61,7 +62,7 @@ extension _Geplant on _HomeState {
         return MediaQuery(
             data: mq.copyWith(
                 alwaysUse24HourFormat: lang == 'de' || mq.alwaysUse24HourFormat),
-            child: uhr!);
+            child: _m3 == null ? uhr! : _m3Uhr(ctx, uhr!));
       });
 
   /// WANN GEPLANTES WIRKLICH HINAUSGEHT: das haengt am Geraet und an der

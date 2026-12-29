@@ -1,4 +1,4 @@
-// nahbereich.dart — Nahbereich: Block in den Einstellungen, Funkrechte, Hilfe, Verbindungstest.
+// nahbereich.dart — Nahbereich: Block in den Einstellungen, Funkrechte, Verbindungstest.
 //
 // Teil von home.dart (part). Der Zustand (Felder) steht in _HomeState,
 // und was beim Sperren vergessen wird, regelt _raeumeOberflaecheAuf dort.
@@ -71,15 +71,17 @@ extension _Nahbereich on _HomeState {
     }
 
     /// Ein erklaerender Satz unter einem Schalter.
-    Widget satz(String s) => _apple != null
+    Widget satz(String s) => _m3 != null
+        ? _ausserhalb(_m3Fussnote(s))
+        : _apple != null
         ? settingCard(child: Text(s, style: mono(size: 11, color: p.muted)))
         : Padding(
             padding: const EdgeInsets.symmetric(horizontal: 11),
             child: Text(s, style: mono(size: 11, color: p.dim, height: 1.5)));
 
     /// Ein Kasten, der keine Zeile ist.
-    Widget kasten(Widget w) => _apple != null
-        ? _ausserhalb(Padding(padding: const EdgeInsets.only(top: 10, bottom: 10), child: w))
+    Widget kasten(Widget w) => _eigeneForm || _retro != null
+        ? _ausserhalb(Padding(padding: EdgeInsets.symmetric(vertical: _m3 != null ? 8 : 10), child: w))
         : w;
 
     return [
@@ -156,9 +158,11 @@ extension _Nahbereich on _HomeState {
       // wie eine Ueberschrift zu einer Warnung, zu der es nicht gehoert.
       if (prefs.nurNahbereich) ...[
         const SizedBox(height: 3),
-        if (_apple != null)
+        if (_eigeneForm || _retro != null)
           kasten(_hinweisKasten(
-              '${t('nearOnlyNow')}\n${t(prefs.naheAn ? 'nearOnlyWarnRadio' : 'nearOnlyWarn')}'))
+              '${t('nearOnlyNow')}\n${t(prefs.naheAn ? 'nearOnlyWarnRadio' : 'nearOnlyWarn')}',
+              // Mit Bluetooth ist es eine Wahl und kein Fehler.
+              warnend: _m3 == null || !prefs.naheAn))
         else
         Container(
           width: double.infinity,
@@ -185,31 +189,6 @@ extension _Nahbereich on _HomeState {
           ]),
         ),
       ],
-
-      // Die Anleitung ist IMMER erreichbar, nicht erst wenn etwas an ist.
-      // Wer wissen will, was ihn erwartet, soll nachlesen koennen, BEVOR er
-      // etwas umlegt.
-      const SizedBox(height: 3),
-      if (_apple != null)
-        settingCard(
-            onTap: () => go('nahHilfe'),
-            child: Row(children: [
-              Expanded(child: Text(gross(t('nearGuideLink')), style: _zeilenTitel)),
-              _weiterPfeil,
-            ]))
-      else
-      GestureDetector(
-        onTap: () => go('nahHilfe'),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(11, 2, 11, 6),
-          child: Text(gross(t('nearGuideLink')),
-              style: mono(
-                  size: 10,
-                  weight: FontWeight.w600,
-                  color: p.accLight,
-                  spacing: 1.2)),
-        ),
-      ),
     ];
   }
 
@@ -359,11 +338,13 @@ extension _Nahbereich on _HomeState {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           h2(t('n_weiter.titel'), size: 20),
-                          for (final k in const ['bringt', 'lesen', 'wen', 'kostet']) ...[
+                          for (final k in const ['bringt', 'wen', 'lesen', 'kostet']) ...[
                             const SizedBox(height: 10),
                             Text(t('n_weiter.$k'),
                                 style: mono(size: 12.5, color: p.ink, height: 1.5)),
                           ],
+                          const SizedBox(height: 10),
+                          _mehrDazuImFenster(ctx, 'funk'),
                         ]),
                   ),
                 ),
@@ -415,6 +396,13 @@ extension _Nahbereich on _HomeState {
   /// technische Grund. Wer ihn abfotografiert und weiterschickt, hat alles
   /// beisammen, was jemand zum Beheben braucht.
   Widget testScreen() {
+    // DEN FUNK GIBT ES NUR UNTER ANDROID, siehe unten.
+    if (_m3 != null) {
+      return _m3TestSeite([
+        for (final s in st.testSchritte)
+          if (_nurAufAndroid || kIsWeb || s.schluessel != 'pruefFunk') s,
+      ]);
+    }
     Color farbe(Befund b) => switch (b) {
           Befund.gut => p.accLight,
           Befund.schlecht => p.accent,
@@ -436,8 +424,6 @@ extension _Nahbereich on _HomeState {
           if (_apple == null) const SizedBox(width: 11),
           Expanded(child: h2(t('connTest'), size: 20)),
         ]),
-        const SizedBox(height: 6),
-        Text(t('connTestSub'), style: mono(size: 12, color: p.dim, height: 1.5)),
         const SizedBox(height: 16),
 
         for (final sch in st.testSchritte)
@@ -533,90 +519,6 @@ extension _Nahbereich on _HomeState {
           ),
         ],
       ]),
-    );
-  }
-
-  // ══════════════════════════════════════════════════ Anleitung zur Naehe
-
-  /// Schritt fuer Schritt, was "nur in der Naehe" verlangt und was es leistet.
-  ///
-  /// EHRLICH AN DER STELLE, AN DER ES WEHTUT: Funk erreicht nur Kontakte, die
-  /// schon bestaetigt sind, und nur ueber wenige Meter. Das steht hier nicht im
-  /// Kleingedruckten, sondern in einem eigenen Kasten ganz oben — wer die
-  /// Schritte befolgt und dann vergeblich wartet, verliert das Vertrauen in
-  /// alles andere mit. Bis 15.10.2026 stand in diesem Kasten, die Zustellung
-  /// ueber Funk sei noch nicht gebaut; das war seit dem 29.07.2026 ueberholt.
-  ///
-  /// NUR UNTER ANDROID ERREICHBAR. Der einzige Weg hierher ist `go('nahHilfe')`
-  /// in `nahbereichBlock()`, und der ganze Block steht in den Einstellungen
-  /// hinter `if (_nurAufAndroid)`. Auf Windows, Linux und im Web kann diesen
-  /// Bildschirm niemand oeffnen — beim Desktop-Feinschliff am 30.07.2026 ist er
-  /// deshalb bewusst ungeschliffen geblieben (er hat dieselben Maengel wie
-  /// 'test' hatte, aber niemand sieht sie). Wenn der Nahbereich fuer den
-  /// Desktop kommt, faellt er zusammen mit `nahbereichBlock` wieder an.
-  Widget nahHilfeScreen() {
-    Widget schritt(int nr, String titel, String text) {
-      final zeile = Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SizedBox(
-              width: 26,
-              child: Text('$nr',
-                  style: doto(
-                      size: 15, weight: FontWeight.w600, color: p.accLight)),
-            ),
-            Expanded(
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(titel, style: _zeilenTitel),
-                    const SizedBox(height: 3),
-                    Text(text,
-                        style: mono(size: 11.5, color: p.muted, height: 1.55)),
-                  ]),
-            ),
-      ]);
-      if (_apple != null) return settingCard(child: zeile);
-      return Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(13),
-          margin: const EdgeInsets.only(bottom: 6),
-          decoration: _deko(
-              color: p.surf2, borderRadius: BorderRadius.circular(8)),
-          child: zeile);
-    }
-
-    // Im Thema "Glas" steht er in einer Gruppe wie die Schritte.
-    Widget absatz(String s) {
-      final text = Text(s, style: mono(size: 12, color: p.muted, height: 1.6));
-      return _apple != null ? settingCard(child: text) : text;
-    }
-
-    return SingleChildScrollView(
-      padding: _seitenRand(const EdgeInsets.fromLTRB(22, 17, 22, 22)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: _gruppiert([
-        _ausserhalb(Row(children: [
-          iconBtn('‹', _gehZurueck),
-          if (_apple == null) const SizedBox(width: 11),
-          Expanded(child: h2(t('nearGuide'), size: 20)),
-        ])),
-        const SizedBox(height: 12),
-        _ausserhalb(_hinweisKasten(t('nearGuideKurz'))),
-        const SizedBox(height: 18),
-        label6(t('nearGuideWhat')),
-        absatz(t('nearGuideWhatBody')),
-        const SizedBox(height: 18),
-        label6(t('nearGuideSteps')),
-        schritt(1, t('nearStep1'), t('nearStep1Body')),
-        schritt(2, t('nearStep2'), t('nearStep2Body')),
-        schritt(3, t('nearStep3'), t('nearStep3Body')),
-        schritt(4, t('nearStep4'), t('nearStep4Body')),
-        schritt(5, t('nearStep5'), t('nearStep5Body')),
-        const SizedBox(height: 18),
-        label6(t('nearGuideBack')),
-        absatz(t('nearGuideBackBody')),
-        const SizedBox(height: 18),
-        label6(t('nearGuideLimits')),
-        absatz(t('nearGuideLimitsBody')),
-      ])),
     );
   }
 }

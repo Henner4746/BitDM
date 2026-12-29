@@ -22,6 +22,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../support/woerter_probe_hilfe.dart';
+import '../support/zeichen_finder.dart';
 
 void main() {
   late AppState st;
@@ -70,16 +71,17 @@ void main() {
     await tester.runAsync(() async => st.boot());
     await tester.pumpWidget(BitApp(state: st));
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('CREATE IDENTITY'));
+    await tester.tap(find.text('GET STARTED'));
     await tester.pump(const Duration(milliseconds: 600));
     await tester.runAsync(
           () async => Future<void>.delayed(const Duration(milliseconds: 10)));
     await tester.pump(const Duration(milliseconds: 600));
-    await woerterNotiert(tester);
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('SKIP FOR NOW'));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.byKey(const ValueKey('ohne-schutz-weiter')));
+    await bisInDieChats(tester);
+    await tester.pump(const Duration(milliseconds: 600));
+    // Unten der Reiter: "Freund einladen" steht auf "Meine ID".
+    await tester.tap(find.text('MY ID').last);
+    // Zweimal: solange die Seiten wechseln, stehen beide im Baum.
+    await tester.pump(const Duration(milliseconds: 600));
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('MY ID'), findsWidgets);
   }
@@ -222,9 +224,9 @@ void main() {
 
   testWidgets('"Kontakt hinzufügen" fuehrt auch zum Blatt', (tester) async {
     await bisId(tester);
-    await tester.tap(find.text('CHATS').first);
+    await tester.tap(find.text('CHATS').last);
     await tester.pump(const Duration(milliseconds: 600));
-    await tester.tap(find.text('+'));
+    await tester.tap(zeichen('+'));
     await tester.pump(const Duration(milliseconds: 600));
     await tester
         .tap(find.text(textFuer('en', 'n_einladen.nochNicht').toUpperCase()));

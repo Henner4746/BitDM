@@ -11,6 +11,8 @@ import 'package:bitdm/oberflaeche/glas_start.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/zeichen_finder.dart' show inRetro;
+
 void main() {
   const glas = GlasStand(moeglich: true, eigen: true, hand: true);
   final da = find.byKey(const ValueKey('oberflaeche'));
@@ -24,7 +26,8 @@ void main() {
   Future<void> zeige(WidgetTester t) => t.pumpWidget(
       const GlasZuerst(child: SizedBox(key: ValueKey('oberflaeche'), width: 1, height: 1)));
 
-  testWidgets('EIN ANDERES THEMA HOLT NICHTS und steht sofort da', (t) async {
+  // Fuer die Tests in "Retro" laedt flutter_test_config.dart die Schrift gleich am Anfang.
+  testWidgets('EIN ANDERES THEMA HOLT NICHTS und steht sofort da', skip: inRetro, (t) async {
     Glas.instanz.stand.value = glas;
     expect(glasVorDemBild(), isNull);
     await zeige(t);
@@ -38,7 +41,7 @@ void main() {
     expect(glasVorDemBild(), isNull);
   });
 
-  testWidgets('GLAS: erst die Schrift, dann die Oberflaeche, und bis dahin der Grund', (t) async {
+  testWidgets('GLAS: erst die Schrift, dann die Oberflaeche, und bis dahin der Grund', skip: inRetro, (t) async {
     Glas.instanz.stand.value = glas;
     anzeigeThema.value = liquidGlassThema(glas)!;
     await zeige(t);

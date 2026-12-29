@@ -22,10 +22,8 @@ const Map<String, Map<String, String>> texteZustellung = {
     // Zwei Geraete haben nicht mehr dieselbe Sitzung
     // (core/sitzung_gestoert.dart).
     'n_zustellung.gestoert':
-        'You and {name} cannot read each other’s messages right now. This '
-            'happens when one of the two devices holds an older copy of its '
-            'data. Renew the encryption and it works again. What did not '
-            'arrive is sent once more.',
+        'You and {name} cannot read each other right now. Renewing helps, gaps are '
+            'sent again.',
     'n_zustellung.erneuern': 'Renew encryption',
     'n_zustellung.erneuertGerade': 'One moment …',
     'n_zustellung.erneuert': 'Renewed. Messages arrive again.',
@@ -34,7 +32,7 @@ const Map<String, Map<String, String>> texteZustellung = {
 
     // Was nicht in die Sicherung kommt.
     'n_zustellung.sicherungOhne':
-        'Self-destructing messages are not included in the backup.',
+        'Disappearing messages are not included in the backup.',
   },
   'de': <String, String>{
     'n_zustellung.oeffnen': 'BitDM einmal öffnen, damit Nachrichten ankommen',
@@ -49,10 +47,8 @@ const Map<String, Map<String, String>> texteZustellung = {
         'Geht hinaus, wenn BitDM dann offen und entsperrt ist. Sonst beim nächsten Öffnen.',
 
     'n_zustellung.gestoert':
-        'Du und {name} könnt eure Nachrichten gerade nicht lesen. Das kommt '
-            'vor, wenn auf einem der beiden Geräte ein älterer Stand liegt. '
-            'Erneuere die Verschlüsselung, dann geht es wieder. Was nicht '
-            'ankam, wird noch einmal geschickt.',
+        'Du und {name} könnt euch gerade nicht lesen. Erneuern hilft, Fehlendes wird '
+            'neu geschickt.',
     'n_zustellung.erneuern': 'Verschlüsselung erneuern',
     'n_zustellung.erneuertGerade': 'Einen Moment …',
     'n_zustellung.erneuert': 'Erneuert. Nachrichten kommen wieder an.',

@@ -196,6 +196,27 @@ void main() {
   }
 
   group('PANIK-WORT', () {
+    for (final gesperrt in [true, false]) {
+      test('AUCH WAEHREND DES LOESCHENS steht nie da, dass hier etwas liegt '
+          '(${gesperrt ? 'am Sperrbildschirm' : 'offen'})', () async {
+        var app = await eingerichtet();
+        if (gesperrt) {
+          await beende(app);
+          app = await starte();
+        }
+        final (st, _) = app;
+        expect(st.gesperrt, gesperrt);
+        final gemeldet = <bool>[];
+        st.addListener(() {
+          if (!st.hatIdentitaet && !st.gesperrt) gemeldet.add(st.alteDaten);
+        });
+        gesperrt ? await st.entsperreMitPasswort(_panik) : await st.bestaetigeMitPasswort(_panik);
+        expect(gemeldet, isNotEmpty);
+        expect(gemeldet, everyElement(isFalse));
+        wieNeu(st);
+      });
+    }
+
     test('Schluesselbund offen: alles weg, auch der ganze Eintrag', () async {
       final (st, _) = await eingerichtet();
       expect(bund.eintrag, isNotNull, reason: 'Voraussetzung: die Wallet steht darin');

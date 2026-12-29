@@ -12,6 +12,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/woerter_probe_hilfe.dart';
+import '../support/zeichen_finder.dart';
 
 class _FunkAttrappe implements Nahfunk {
   @override
@@ -66,16 +67,10 @@ void main() {
     await tester.runAsync(() async => st.boot());
     await tester.pumpWidget(BitApp(state: st));
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('CREATE IDENTITY'));
+    await tester.tap(find.text('GET STARTED'));
     await tester.pump(const Duration(milliseconds: 600));
     await warte(tester, 600);
-    await woerterNotiert(tester);
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('SKIP FOR NOW'));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.byKey(const ValueKey('ohne-schutz-weiter')));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('CHATS'));
+    await bisInDieChats(tester);
     await warte(tester);
   }
 
@@ -104,7 +99,7 @@ void main() {
   }
 
   Future<void> zumBlatt(WidgetTester tester) async {
-    await tester.tap(find.text('i').last);
+    await tester.tap(zeichen('i').last);
     await warte(tester);
   }
 
@@ -122,7 +117,7 @@ void main() {
         findsOneWidget);
 
     // Ein solcher Name ist nicht in der Sicherung; also steht es auch so da.
-    expect(find.textContaining('not part of a backup'), findsOneWidget);
+    expect(find.textContaining('not in the backup'), findsOneWidget);
 
     String? kopie;
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -182,7 +177,7 @@ void main() {
     await zumBlatt(tester);
     await tippe(tester, find.byKey(const ValueKey('mitglied-$_fremd')));
     await tippe(tester, find.text('ADD AS CONTACT'));
-    expect(find.textContaining('once you switch that off'), findsOneWidget);
+    expect(find.textContaining('Switch it off'), findsOneWidget);
     expect(find.textContaining('request sent'), findsNothing);
     expect(find.textContaining('as soon as there is a connection'), findsNothing);
     await warte(tester, 2400);
@@ -205,7 +200,7 @@ void main() {
     await warte(tester);
     final meine = st.verlaufVon(_gid).last;
     expect(find.byKey(ValueKey('zitat-von-${meine.id}')), findsOneWidget);
-    await tester.tap(find.text('‹'));
+    await tester.tap(zeichen('‹'));
     await warte(tester);
     for (var i = 0; i < 40 && find.text('You: Passt').evaluate().isEmpty; i++) {
       await warte(tester, 40);
@@ -281,30 +276,30 @@ void main() {
     expect(find.text('The group needs a name.'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await warte(tester);
-    await tester.tap(find.text('‹'));
+    await tester.tap(zeichen('‹'));
     await warte(tester);
 
     // Neue Gruppe: ein Tipp daneben fragt, wenn schon etwas dasteht. Die Zeile
     // steht am Ende der Liste, unter dem Bild ist sie noch nicht gebaut.
-    await tester.dragUntilVisible(find.text('+ New group'), find.byType(ListView),
+    await tester.dragUntilVisible(neueGruppeZeile('New group'), find.byType(ListView),
         const Offset(0, -100));
-    await tippe(tester, find.text('+ New group'));
+    await tippe(tester, neueGruppeZeile('New group'));
     await tester.enterText(find.byType(TextField).last, 'Kegeln');
-    await tester.tapAt(const Offset(4, 4));
+    await tippeDaneben(tester);
     await warte(tester);
     expect(find.text('Discard the new group?'), findsOneWidget);
     await tester.tap(find.text('Keep editing'));
     await warte(tester);
     expect(find.text('Kegeln'), findsOneWidget, reason: 'der Name ist weg');
-    await tester.tapAt(const Offset(4, 4));
+    await tippeDaneben(tester);
     await warte(tester);
     await tester.tap(find.text('Discard'));
     await warte(tester);
     expect(find.text('Kegeln'), findsNothing);
 
     // Leer schliesst es wie bisher.
-    await tippe(tester, find.text('+ New group'));
-    await tester.tapAt(const Offset(4, 4));
+    await tippe(tester, neueGruppeZeile('New group'));
+    await tippeDaneben(tester);
     await warte(tester);
     expect(find.text('Discard the new group?'), findsNothing);
     expect(find.byKey(const ValueKey('gruppe-neu-verteiler-hinweis')), findsNothing);
@@ -322,7 +317,7 @@ void main() {
     await tippe(tester, find.text('LEAVE GROUP'));
     final text = tester.widget<Text>(find.byKey(const ValueKey('gruppe-verlassen-text'))).data!;
     expect(text, contains('Lena'), reason: 'wer uebernimmt, steht nicht da');
-    expect(text, startsWith('You are the admin.'));
+    expect(text, contains('becomes admin after you'));
     await tester.tap(find.text('Leave group').last);
     await warte(tester);
 
@@ -345,7 +340,8 @@ void main() {
     await warte(tester);
     expect(st.gruppeZu(_gid), isNull);
     expect(find.text('Verein'), findsNothing);
-    expect(find.text('+ New group'), findsOneWidget, reason: 'zurueck in der Liste');
+    if (inRetro) await rolleListeBis(tester, neueGruppeZeile('New group'));
+    expect(neueGruppeZeile('New group'), findsOneWidget, reason: 'zurueck in der Liste');
   });
 
   testWidgets('FUND 14: wer wie abgestimmt und reagiert hat', (tester) async {

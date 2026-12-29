@@ -203,7 +203,6 @@ extension _AppleInfo on _HomeState {
             ]),
             _appleInfoGruppe(
               titel: t('encryption'),
-              fuss: t('schluessel_pruefung.protokollDetail'),
               zeilen: [_appleInfoZeile(t('protocol'), wert: t('schluessel_pruefung.protokoll'))],
             ),
             _appleInfoGruppe(titel: t('safetyNumber'), fuss: t('schluessel_pruefung.hinweis'), zeilen: [
@@ -216,6 +215,8 @@ extension _AppleInfo on _HomeState {
                   else
                     _applePruefnummer(nummer.groups),
                   ..._pruefBereich(cid),
+                  const SizedBox(height: 6),
+                  _mehrDazuImFenster(context, 'pruefnummer'),
                 ]),
               ),
             ]),
@@ -375,6 +376,7 @@ extension _AppleInfo on _HomeState {
           _appleInfoZeile(t('n_gruppen.loeschen'),
               zeichen: 'trash', warnend: true, tun: () => danach(() => _loescheGruppeNachRueckfrage(g.id))),
       ]),
+      _mehrDazuImFenster(ctx, 'gruppe'),
     ]);
   }
 
@@ -437,12 +439,15 @@ extension _AppleInfo on _HomeState {
         toggled: an,
         enabled: true,
         child: settingCard(
-          onTap: um,
+          onTap: () {
+            AppleHaptik.auswahl();
+            um();
+          },
           knopf: false,
           child: Row(children: [
             Expanded(child: Text(text, style: _zeilenTitel)),
             const SizedBox(width: 12),
-            _appleSchalter(an),
+            AppleSchalter(an: an, um: um),
           ]),
         ),
       );
@@ -545,120 +550,10 @@ extension _AppleInfo on _HomeState {
     );
   }
 
-  // ---- Willkommen und Sperre ----
-
-  /// Der erste Bildschirm, aufgebaut wie Apples Willkommensfenster: das Zeichen der App,
-  /// ein Titel, drei Zeilen, ein Knopf, alles Weitere leiser darunter.
-  Widget _appleWillkommen() {
-    final f = _apple!;
-    final hinweise = [
-      ..._einladungWartet('einladungslink_app.wartetEinrichtung'),
-      if (st.abgemeldetHinweis) ...[
-        const SizedBox(height: 10),
-        _hinweisKasten(abgemeldetText(st, t)),
-      ] else if (st.alteDaten) ...[
-        const SizedBox(height: 10),
-        KeyedSubtree(
-            key: const ValueKey('alte-daten-hinweis'), child: _hinweisKasten(t('n_sicher.alteDaten'))),
-      ],
-      if (wiped) ...[const SizedBox(height: 10), _hinweisKasten(t('wiped'), warnend: false)],
-      if (_anlegenGescheitert) ...[
-        const SizedBox(height: 10),
-        _RolltInsBild(child: _hinweisKasten(t('createFailed'))),
-      ],
-    ];
-    if (appleHand) return _handWillkommen(hinweise);
-    Text leise(String s, {Key? key}) => Text(s,
-        key: key, textAlign: TextAlign.center, style: systemschrift(11, farbe: p.muted, hoehe: 1.35));
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(22, 32, 22, 24),
-      child: Column(children: [
-        const ExcludeSemantics(child: Zeichen.derApp(groesse: 72)),
-        const SizedBox(height: 14),
-        Semantics(
-          container: true,
-          header: true,
-          child: Text('${t('h1a')}\n${t('h1b')}',
-              textAlign: TextAlign.center,
-              style: systemschrift(26, gewicht: FontWeight.w700, farbe: p.ink, hoehe: 1.15)),
-        ),
-        const SizedBox(height: 10),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 360),
-          child: Text(t('intro'),
-              textAlign: TextAlign.center, style: systemschrift(13, farbe: p.muted, hoehe: 1.35)),
-        ),
-        const SizedBox(height: 22),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: _buehneKnopf + 40),
-          child: Column(children: [
-            for (final (zeichen, text) in [
-              ('person.crop.circle.badge.xmark', t('b1')),
-              ('key.fill', t('b2')),
-              ('arrow.clockwise', t('b3')),
-            ])
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Row(children: [
-                  SizedBox(
-                      width: 34,
-                      child: Center(child: Zeichen(zeichen, groesse: 19, farbe: f.akzentText))),
-                  const SizedBox(width: 10),
-                  Expanded(child: Text(text, style: systemschrift(13, farbe: p.ink, hoehe: 1.3))),
-                ]),
-              ),
-          ]),
-        ),
-        ...hinweise,
-        const SizedBox(height: 14),
-        _appleBuehnenKnopf(t('create'), doCreate, haupt: true),
-        const SizedBox(height: 6),
-        leise(t('createNote')),
-        const SizedBox(height: 14),
-        _appleTextKnopf(t('restoreLink'), _zurWiederherstellung),
-        const SizedBox(height: 4),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 340),
-          child: leise(t('n_geraete.startMitbenutzen').replaceFirst('{knopf}', t('restoreLink')),
-              key: const ValueKey('start-mitbenutzen')),
-        ),
-        const SizedBox(height: 16),
-        // EIN SCHALTER WIE UEBERALL, kein leeres Kaestchen wie auf einer Webseite.
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: _buehneKnopf),
-          child: Column(children: [
-            ..._gruppiert(_appleStartZeilen()),
-            if (st.torBeimStart) ...[
-              const SizedBox(height: 6),
-              leise(t('n_sicher.torBeimStart'), key: const ValueKey('tor-beim-start-text')),
-            ],
-          ]),
-        ),
-      ]),
-    );
-  }
-
-  /// Was auf dem ersten Bildschirm noch zu waehlen ist, als eine Gruppe.
-  List<Widget> _appleStartZeilen() => [
-        _appleSchalterZeile(t('torTitle'), st.torBeimStart,
-            () => st.waehleTorBeimStart(!st.torBeimStart),
-            key: const ValueKey('tor-beim-start')),
-        if (_einladungen.wartend == null)
-          KeyedSubtree(
-            key: const ValueKey('onboard-einladung'),
-            child: settingCard(
-              onTap: _nimmEinladungAusAblage,
-              child: Row(children: [
-                Expanded(child: Text(t('n_einladen.habeEinladung'), style: _zeilenTitel)),
-                const SizedBox(width: 12),
-                _weiterPfeil,
-              ]),
-            ),
-          ),
-      ];
+  // ---- Sperre ----
 
   /// Die Sperre, und jeder andere Halt vor dem Anfang: dieselbe Tafel wie
-  /// [_appleWillkommen], mit dem Schloss am Zeichen der App.
+  /// Schritt 1 (einstieg.dart), mit dem Schloss am Zeichen der App.
   Widget _appleTafel(
           {Key? key, required String titel, required List<String> text, Key? textKey, required List<Widget> kinder}) =>
       SingleChildScrollView(

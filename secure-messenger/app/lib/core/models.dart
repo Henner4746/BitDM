@@ -1084,13 +1084,24 @@ class AppPreferences {
   /// Eingerichtet wird nie von selbst, und ueber Tor auch nicht geladen.
   final bool updateVonSelbst;
 
-  /// DIE ZWOELF WOERTER SIND NOCH NICHT GEPRUEFT. Gesetzt gleich beim Anlegen,
-  /// geloescht mit der bestandenen Kontrolle (lib/core/woerter_probe.dart).
-  /// Steht es beim naechsten Start noch da — "Spaeter", oder die App wurde auf
-  /// den Woertern geschlossen —, erinnert die App EINMAL daran und setzt es
-  /// zurueck, ob der Nutzer dann prueft oder nicht. Ab Werk aus: wer
-  /// wiederherstellt, hat die Woerter ja schon in der Hand.
+  /// DIE ZWOELF WOERTER SIND NOCH NICHT GESICHERT. Gesetzt gleich beim Anlegen,
+  /// geloescht, sobald sie im Passwortmanager liegen, aufgeschrieben oder in
+  /// den Einstellungen geprueft sind (lib/core/woerter_probe.dart). Solange es
+  /// dasteht, erinnert eine Karte ueber den Chats (home/woerter_sichern.dart).
+  /// Ab Werk aus: wer wiederherstellt, hat die Woerter ja schon in der Hand.
+  ///
+  /// Der Name ist der alte; in der Datenbank heisst es weiter 'woerter_pruefen'.
   final bool woerterPruefen;
+
+  /// Ob BitDM nach dem ersten Austausch mit einem Kontakt schon EINMAL
+  /// deutlich nach den Woertern gefragt hat.
+  final bool woerterGefragt;
+
+  /// DIE RUHIGE KARTE "APP-PASSWORT" IST NOCH OFFEN. Gesetzt beim Anlegen und
+  /// Wiederherstellen, geloescht mit der ersten Sperre oder wenn jemand die
+  /// Karte wegtippt. Ab Werk aus: wer BitDM schon vorher benutzt hat, wurde
+  /// bei der Einrichtung gefragt.
+  final bool schutzAnbieten;
 
   /// NACH DEM WIEDERHERSTELLEN IST DAS EINSPIELEN EINER SICHERUNG NOCH OFFEN:
   /// die Karte ueber der Chatliste (AppState.sicherungAnbieten) steht da, bis
@@ -1101,6 +1112,10 @@ class AppPreferences {
 
   /// Das gewaehlte Thema (siehe lib/themen.dart), als Kennung.
   final String thema;
+
+  /// Ob das Angebot, "Material" auszuprobieren, hier schon stand und weggetippt wurde. Es kommt
+  /// EINMAL, und nur bei jemandem, der BitDM vorher schon hatte (einst_uebersicht.dart).
+  final bool materialAngeboten;
 
   /// Alle wie viele Minuten das Thema von allein weiterwandert. 0 = nie.
   final int themaWandern;
@@ -1190,6 +1205,7 @@ class AppPreferences {
 
   const AppPreferences({
     this.thema = 'nocturne',
+    this.materialAngeboten = false,
     this.themaWandern = 0,
     this.schriftGroesse = 'normal',
     this.hoherKontrast = false,
@@ -1220,6 +1236,8 @@ class AppPreferences {
     this.fassungGemeldet,
     this.updateVonSelbst = true,
     this.woerterPruefen = false,
+    this.woerterGefragt = false,
+    this.schutzAnbieten = false,
     this.sicherungAngebot = false,
     this.sicherungErinnern = true,
     this.sicherungSeit,
@@ -1228,6 +1246,7 @@ class AppPreferences {
 
   AppPreferences copyWith({
     String? thema,
+    bool? materialAngeboten,
     int? themaWandern,
     String? schriftGroesse,
     bool? hoherKontrast,
@@ -1260,6 +1279,8 @@ class AppPreferences {
     String? fassungGemeldet,
     bool? updateVonSelbst,
     bool? woerterPruefen,
+    bool? woerterGefragt,
+    bool? schutzAnbieten,
     bool? sicherungAngebot,
     bool? sicherungErinnern,
     DateTime? sicherungSeit,
@@ -1267,6 +1288,7 @@ class AppPreferences {
   }) =>
       AppPreferences(
         thema: thema ?? this.thema,
+        materialAngeboten: materialAngeboten ?? this.materialAngeboten,
         themaWandern: themaWandern ?? this.themaWandern,
         schriftGroesse: schriftGroesse ?? this.schriftGroesse,
         hoherKontrast: hoherKontrast ?? this.hoherKontrast,
@@ -1298,6 +1320,8 @@ class AppPreferences {
         fassungGemeldet: fassungGemeldet ?? this.fassungGemeldet,
         updateVonSelbst: updateVonSelbst ?? this.updateVonSelbst,
         woerterPruefen: woerterPruefen ?? this.woerterPruefen,
+        woerterGefragt: woerterGefragt ?? this.woerterGefragt,
+        schutzAnbieten: schutzAnbieten ?? this.schutzAnbieten,
         sicherungAngebot: sicherungAngebot ?? this.sicherungAngebot,
         sicherungErinnern: sicherungErinnern ?? this.sicherungErinnern,
         sicherungSeit: sicherungSeit ?? this.sicherungSeit,

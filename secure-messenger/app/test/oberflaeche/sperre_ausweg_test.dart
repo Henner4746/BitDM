@@ -27,7 +27,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/einst.dart';
-import '../support/woerter_probe_hilfe.dart';
+import '../support/zeichen_finder.dart';
 
 class _Ablage implements SchluesselAblage {
   final Map<String, String> daten = {};
@@ -387,7 +387,7 @@ void main() {
     await tester.runAsync(
         () => st.setzeEinstellungen(st.einstellungen.copyWith(sprache: 'de')));
     await warte(tester);
-    await tippe(tester, find.text('ICH HABE SCHON 12 WÖRTER'));
+    await tippe(tester, find.text('ICH HABE BITDM SCHON'));
     for (final (eingabe, satz) in [
       ('abandon', 'Das ist ein Wort, es braucht 12.'),
       ('abandon ability', 'Das sind 2 Wörter, es braucht 12.'),
@@ -448,7 +448,7 @@ void main() {
     testWidgets('auch beim Wiederherstellen', (tester) async {
       kern.simulateExistingIdentity = false;
       await starte(tester);
-      await tippe(tester, find.text('I ALREADY HAVE 12 WORDS'));
+      await tippe(tester, find.text('I ALREADY USE BITDM'));
       lerntNicht(tester, find.byType(EditableText));
     });
 
@@ -473,7 +473,7 @@ void main() {
         expect(tester.hitTestOnBinding(marke).path.map((e) => e.target), contains(feld),
             reason: 'sie liegt hinter Titel oder Knoepfen');
         final knopf = find.descendant(
-            of: find.byType(AlertDialog).last, matching: find.byType(TextButton));
+            of: find.byType(AlertDialog).last, matching: rueckfrageKnopf());
         expect(tester.getRect(knopf.last).bottom, lessThanOrEqualTo(160));
         await tester.pumpWidget(const SizedBox());
         await warte(tester);
@@ -508,7 +508,7 @@ void main() {
       await bis(tester, () => !st.hatIdentitaet);
       expect(st.hatIdentitaet, isFalse);
       expect(st.gesperrt, isFalse);
-      expect(find.text('CREATE IDENTITY'), findsOneWidget);
+      expect(find.text('GET STARTED'), findsOneWidget);
     });
 
     testWidgets('DER SATZ DANACH KOMMT IN DER GEWAEHLTEN SPRACHE', (tester) async {
@@ -869,56 +869,6 @@ void main() {
             }
           });
 
-          testWidgets('Schutzseite: Knoepfe erreichbar — $was', (tester) async {
-            debugDefaultTargetPlatformOverride = plattform;
-            try {
-              final frisch = AppState(FakeMessengerCore());
-              addTearDown(frisch.dispose);
-              // Gross anlegen, dann klein machen: geprueft wird die
-              // Schutzseite, nicht der Weg dorthin.
-              tester.view.devicePixelRatio = 1;
-              tester.view.physicalSize = const Size(900, 2400);
-              addTearDown(tester.view.reset);
-              addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-              await tester.runAsync(() => frisch.boot());
-              await tester.pumpWidget(BitApp(state: frisch));
-              await warte(tester);
-              await tester.tap(find.text('CREATE IDENTITY'));
-              await tester.pump(const Duration(milliseconds: 600));
-              await tester.runAsync(
-          () async => Future<void>.delayed(const Duration(milliseconds: 10)));
-              await tester.pump(const Duration(milliseconds: 600));
-              await woerterNotiert(tester);
-              await tester.pump(const Duration(milliseconds: 400));
-              await tester.runAsync(() => frisch.setzeEinstellungen(
-                  frisch.einstellungen.copyWith(sprache: sprache)));
-              tester.view.physicalSize = groesse;
-              tester.platformDispatcher.textScaleFactorTestValue = schrift;
-              await warte(tester);
-
-              final spaeter = find.text(textFuer(sprache, 'secureSkip').toUpperCase());
-              final weiter = find.text(textFuer(sprache, 'secureDone').toUpperCase());
-              if (plattform == TargetPlatform.android) {
-                // OHNE SCROLLEN zu sehen und zu treffen.
-                expect(spaeter.hitTestable(), findsOneWidget);
-                expect(weiter.hitTestable(), findsOneWidget);
-              } else {
-                await tester.ensureVisible(weiter);
-                await tester.pump();
-              }
-              // Und das Ende des Inhalts ist erreichbar.
-              await tester.ensureVisible(find.text(textFuer(sprache, 'secureFoot')));
-              await tester.pump();
-              await tester.ensureVisible(spaeter);
-              await tester.pump();
-              await tester.tap(spaeter);
-              await warte(tester);
-              expect(find.byKey(const ValueKey('ohne-schutz-weiter')).hitTestable(),
-                  findsOneWidget);
-            } finally {
-              debugDefaultTargetPlatformOverride = null;
-            }
-          });
         }
       }
     }

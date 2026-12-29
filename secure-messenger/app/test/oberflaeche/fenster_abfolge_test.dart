@@ -26,6 +26,7 @@
 // Uebersetzers und im Widget-Test nicht setzbar.
 
 import 'package:bitdm/app_state.dart';
+import 'package:bitdm/core/einladung_eingang.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/nah/funk.dart';
 import 'package:bitdm/main.dart';
@@ -34,6 +35,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../support/woerter_probe_hilfe.dart';
+import '../support/zeichen_finder.dart';
 
 class FunkAttrappe implements Nahfunk {
   @override
@@ -184,39 +186,41 @@ void main() {
   /// ihn bei `onTap == null` auf `enabled: false` — dann nimmt er keinen Fokus.
   /// Gezaehlt statt hingeschrieben, damit die Zahl mit dem Bildschirm wandert.
   int bedienelemente(WidgetTester tester) => find
-      .byWidgetPredicate((w) => w is FocusableActionDetector && w.enabled)
+      .byWidgetPredicate((w) =>
+          w is FocusableActionDetector && w.enabled ||
+          // Die Knoepfe von "Material".
+          inMaterial && w is InkWell && w.canRequestFocus && w.onTap != null)
       .evaluate()
       .length;
 
-  /// onboard → 'secure': Identitaet anlegen und die Woerter bestaetigen.
+  /// onboard → Schritt 3 des Einstiegs.
   ///
   /// `runAsync` mitten drin, weil `doCreate` echte Arbeit im Kern auslaesst und
   /// der Bildschirm 'creating' erst danach weiterspringt.
-  Future<void> bisSecure(WidgetTester tester) async {
-    await tester.tap(find.text('CREATE IDENTITY'));
+  Future<void> bisErstkontakt(WidgetTester tester) async {
+    await tester.tap(find.text('GET STARTED'));
     await tester.pump(const Duration(milliseconds: 600));
     await tester.runAsync(
           () async => Future<void>.delayed(const Duration(milliseconds: 10)));
     await tester.pump(const Duration(milliseconds: 600));
     await woerterNotiert(tester);
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 600));
   }
 
-  /// weiter bis 'id', ohne einen Zugriffsfaktor einzurichten.
+  /// weiter bis 'id'.
   Future<void> bisId(WidgetTester tester) async {
-    await bisSecure(tester);
-    await tester.tap(find.text('SKIP FOR NOW'));
-    await tester.pump(const Duration(milliseconds: 400));
-    // Seit 23.11.2026 fragt die App, bevor es ohne Schutz weitergeht (SEC-H1).
-    await tester.tap(find.byKey(const ValueKey('ohne-schutz-weiter')));
+    await bisErstkontakt(tester);
+    await tester.tap(find.text('SKIP'));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.tap(find.text('MY ID'));
     await tester.pump(const Duration(milliseconds: 600));
   }
 
   aufBeidenFenstern('EINGABE DRUECKT DEN FOKUSSIERTEN VERWEIS, nicht den '
       'Hauptknopf', (tester) async {
     await starte(tester);
-    final verweis = find.text('I ALREADY HAVE 12 WORDS');
-    expect(find.text('CREATE IDENTITY'), findsOneWidget,
+    final verweis = find.text('I ALREADY USE BITDM');
+    expect(find.text('GET STARTED'), findsOneWidget,
         reason: 'wir stehen nicht auf dem Anfangsbildschirm');
     expect(verweis, findsOneWidget);
 
@@ -247,7 +251,7 @@ void main() {
     expect(find.text('RESTORE IDENTITY'), findsOneWidget,
         reason: 'der fokussierte Verweis hat nicht zur Wiederherstellung '
             'gefuehrt');
-    expect(find.text('YOUR 12 WORDS'), findsNothing);
+    expect(find.text('YOUR TWELVE WORDS'), findsNothing);
   });
 
   aufBeidenFenstern('und die Leertaste tut dort dasselbe', (tester) async {
@@ -256,7 +260,7 @@ void main() {
     // tun, ist der Beweis, dass die Eingabetaste ueber denselben Weg laeuft
     // (ActivateIntent) statt daneben.
     await starte(tester);
-    final verweis = find.text('I ALREADY HAVE 12 WORDS');
+    final verweis = find.text('I ALREADY USE BITDM');
     await tabbeBisZu(tester, verweis);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.space);
@@ -273,7 +277,7 @@ void main() {
     // koennte man auch beheben, indem man die Eingabetaste ganz abschaltet.
     // Dann waere die Abfolge im Fenster wieder nur mit der Maus zu bedienen.
     await starte(tester);
-    expect(find.text('CREATE IDENTITY'), findsOneWidget);
+    expect(find.text('GET STARTED'), findsOneWidget);
 
     // Nichts angetabbt: der Fokus liegt auf dem Tastenfang, den
     // `_sorgeFuerFokus` beim Bildschirmwechsel dorthin gelegt hat.
@@ -288,7 +292,7 @@ void main() {
     // flutter_test als Fehler.
     await tester.pump(const Duration(milliseconds: 1000));
 
-    expect(find.text('CREATE IDENTITY'), findsNothing,
+    expect(find.text('GET STARTED'), findsNothing,
         reason: 'die Eingabetaste hat den Hauptknopf nicht gedrueckt — im '
             'Fenster waere die Abfolge damit nur noch mit der Maus bedienbar');
     expect(st.hatIdentitaet, isTrue);
@@ -308,7 +312,7 @@ void main() {
     (
       'PHRASENFELD',
       (WidgetTester tester) async {
-        await tester.tap(find.text('I ALREADY HAVE 12 WORDS'));
+        await tester.tap(find.text('I ALREADY USE BITDM'));
         await tester.pump(const Duration(milliseconds: 400));
       },
       'RESTORE IDENTITY',
@@ -318,7 +322,7 @@ void main() {
       'ADRESSFELD',
       (WidgetTester tester) async {
         await bisId(tester);
-        await tester.tap(find.text('+'));
+        await tester.tap(zeichen('+'));
         await tester.pump(const Duration(milliseconds: 600));
       },
       'ADD CONTACT',
@@ -359,7 +363,10 @@ void main() {
       // Ohne das Feld fuer den Namen: es erscheint unter dem Adressfeld,
       // sobald dort etwas steht.
       final feld = find.byWidgetPredicate((w) =>
-          w is TextField && w.key != const ValueKey('neuer-name'));
+          w is TextField &&
+          w.key != const ValueKey('neuer-name') &&
+          // In "Material" steht die Chatliste mit ihrer Suche daneben.
+          !(inMaterial && w.key == const ValueKey('suchfeld')));
       expect(feld, findsOneWidget,
           reason: 'auf diesem Bildschirm gibt es genau ein Textfeld');
       await tester.enterText(feld, 'alpha beta gamma');
@@ -413,29 +420,30 @@ void main() {
     // Teilbaum weg statt ihn zu aktualisieren. Jedes Element darunter ist
     // danach ein neues, samt State: Ueberfahr- und Fokusmarken fallen zurueck.
     //
-    // Auf 'secure' laesst sich das ohne Bildschirmwechsel ausloesen: der
-    // Hauptknopf ist dort `go('id')`, und sobald die Einrichtungs-Ueberlagerung
-    // aufgeht, gibt [_hauptKnopf] null zurueck.
-    await starte(tester);
-    await bisSecure(tester);
+    // In Schritt 3 des Einstiegs laesst sich das ohne Bildschirmwechsel
+    // ausloesen: ohne Einladung gibt es dort keinen Hauptknopf, und sobald ein
+    // Einladungslink hereinkommt, ist es "Anfrage senden".
+    final eingang = Einladungseingang();
+    fensterGroesse(tester);
+    await tester.runAsync(() async => st.boot());
+    await tester.pumpWidget(BitApp(state: st, einladungen: eingang));
+    await tester.pump(const Duration(milliseconds: 400));
+    await bisErstkontakt(tester);
 
-    final titel = find.text('SECURE THIS DEVICE');
-    expect(titel, findsOneWidget, reason: 'wir stehen nicht auf "Secure this '
-        'device"');
+    final titel = find.text('YOUR FIRST CONTACT');
+    expect(titel, findsOneWidget, reason: 'wir stehen nicht auf Schritt 3');
     final vorher = tester.element(titel);
 
-    // Die Zugriffszeile IST das Bedienelement; 'NOT SET UP' ist ihr rechter
-    // Text. Im Fenster ueberlebt auf 'secure' nur die Passwort-Zeile, es gibt
-    // also genau eine.
-    await tester.tap(find.text('NOT SET UP'));
+    eingang.nimmId('bitdmneuerfreund234567abcdefghijklmnop');
+    await tester.pump(const Duration(milliseconds: 100));
     await tester.pump(const Duration(milliseconds: 400));
-    // Die Passwort-Einrichtung bringt zwei Felder mit, 'secure' selbst keins.
-    expect(find.byType(TextField), findsNWidgets(2),
-        reason: 'die Ueberlagerung ist nicht aufgegangen, der Hauptknopf ist '
-            'also gar nicht weggefallen');
+    expect(find.text('SEND REQUEST'), findsOneWidget,
+        reason: 'die Einladung ist nicht angekommen, der Hauptknopf ist '
+            'also gar nicht dazugekommen');
     expect(tester.element(titel), same(vorher),
         reason: 'der Teilbaum wurde neu aufgebaut, statt aktualisiert zu '
             'werden — die Baumform in _mitTasten haengt wieder am Zustand');
+    await tester.pump(const Duration(seconds: 3));
   });
 
   imFenster('ESCAPE LEBT AUCH NACH EINEM FOKUSVERLUST', (tester) async {
@@ -449,7 +457,7 @@ void main() {
     // tot — bis zum naechsten Bildschirmwechsel. Genau den Fall stellt
     // `unfocus()` hier nach.
     await starte(tester);
-    await tester.tap(find.text('I ALREADY HAVE 12 WORDS'));
+    await tester.tap(find.text('I ALREADY USE BITDM'));
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('RESTORE IDENTITY'), findsOneWidget);
 
@@ -461,7 +469,7 @@ void main() {
 
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('CREATE IDENTITY'), findsOneWidget,
+    expect(find.text('GET STARTED'), findsOneWidget,
         reason: 'Escape hat nicht zurueckgefuehrt');
   });
 
@@ -471,6 +479,14 @@ void main() {
 
     expect(find.text('MY ID'), findsWidgets,
         reason: 'wir stehen nicht auf "Meine ID"');
+
+    // "Material" hat eine eigene Karte: drei Gruppen je Zeile unter dem Code (m3_kontakt.dart).
+    if (inMaterial) {
+      final gruppen = find.byWidgetPredicate((w) => w is Text && RegExp(r'^[A-Z0-9]{4}$').hasMatch(w.data ?? ''));
+      final oben = tester.getRect(gruppen.at(0)).top;
+      expect([for (var i = 0; i < 4; i++) tester.getRect(gruppen.at(i)).top == oben], [true, true, true, false]);
+      return;
+    }
 
     // Das Gitter der Vierergruppen steht in `_zweiSpaltenGitter` (rahmen.dart,
     // benutzt von 'phrase' und 'id'). Bis Dezember 2026 war es auf diesem

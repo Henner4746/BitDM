@@ -69,9 +69,9 @@ extension _AppleListe on _HomeState {
             child: Zeichen('magnifyingglass', groesse: 12, gewicht: Gewicht.mittel, farbe: f.seiteText2)),
         SizedBox(width: mass(6, 8)),
         Expanded(
-          child: _inLeiste(1.45, Semantics(
-            container: true,
-            child: TextField(
+          child: _inLeiste(1.45, Feldname(
+            t('search'),
+            TextField(
               autofillHints: ausfuellen,
               key: const ValueKey('suchfeld'),
               focusNode: _suchFokus,
@@ -148,6 +148,12 @@ extension _AppleListe on _HomeState {
     void Function(Offset? stelle)? menue,
     Key? key,
   }) {
+    if (_m3 != null) {
+      return _m3ChatZeile(
+          id: id, ansage: ansage, bild: bild, titel: titel, titelIstId: titelIstId,
+          vorschau: vorschau, zeit: zeit, zahl: zahl, angeheftet: angeheftet, stumm: stumm,
+          blass: blass, rechts: rechts, onTap: onTap, menue: menue, key: key);
+    }
     if (appleHand) {
       return _handChatZeile(
           id: id, ansage: ansage, bild: bild, titel: titel, titelIstId: titelIstId,
@@ -166,6 +172,7 @@ extension _AppleListe on _HomeState {
       container: true,
       button: true,
       selected: da ? true : null,
+      value: _gewaehltAmMac(da),
       label: ansage,
       child: OhneBrowserMenue(
         child: AppleDruck(
@@ -253,6 +260,7 @@ extension _AppleListe on _HomeState {
 
   /// Eine Zeile ohne Gegenueber: "Neue Gruppe", "Archiv", "Notizen".
   Widget _appleListenZeile(String zeichen, String text, VoidCallback onTap, {Key? key, int zahl = 0}) {
+    if (_m3 != null) return _m3ListenZeile(zeichen, text, onTap, key: key, zahl: zahl);
     final f = _apple!;
     return Semantics(
       container: true,
@@ -299,6 +307,7 @@ extension _AppleListe on _HomeState {
 
   /// Ein weisses Zeichen auf einem farbigen Kreis, wie bei Kontakten ohne Foto.
   Widget _appleZeichenbild(String zeichen, int farbzahl, double groesse) {
+    if (_m3 != null) return _m3Zeichenbild(zeichen, farbzahl, groesse);
     final (oben, unten) = AppleFarben.kennungsfarbe(farbzahl);
     return Container(
       width: groesse,

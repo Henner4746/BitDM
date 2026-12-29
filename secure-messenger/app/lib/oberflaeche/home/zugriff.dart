@@ -181,8 +181,8 @@ extension _Zugriff on _HomeState {
     if (!mounted) return;
     if (geklappt) {
       _hinweis(t(s.fertig));
-    } else if (lockFehler != null && screen != 'set-sperre' && screen != 'secure') {
-      // Der Fehlerkasten steht nur auf den beiden Seiten mit den Zeilen.
+    } else if (lockFehler != null && screen != 'set-sperre') {
+      // Der Fehlerkasten steht nur auf der Seite mit den Zeilen.
       _hinweis(lockFehler!);
     }
   }
@@ -249,7 +249,10 @@ extension _Zugriff on _HomeState {
       await tun();
     }
     // Die erste Sperre: fragen, wann sie zugeht (sperre_frage.dart).
-    if (ohneSperre && st.faktoren.isNotEmpty) unawaited(_frageNachFrist());
+    if (ohneSperre && st.faktoren.isNotEmpty) {
+      st.schutzAngebotWeg();
+      unawaited(_frageNachFrist());
+    }
     return true;
   }
 
@@ -448,7 +451,6 @@ extension _Zugriff on _HomeState {
     }
   }
 
-  // ---- SECURE ----
   /// Oeffnet den Faehigkeitstest fuer einen Sicherheitsschluessel.
   Future<void> _pruefeStick() async {
     await Navigator.of(context).push<void>(MaterialPageRoute(
@@ -463,24 +465,21 @@ extension _Zugriff on _HomeState {
     ));
   }
 
-  /// Weiter vom Absicherungs-Bildschirm — ohne Faktor erst nach Rueckfrage.
+  /// Weiter vom App-Passwort im Browser (browser_start.dart), ohne eins erst
+  /// nach Rueckfrage.
   ///
-  /// OHNE FAKTOR LIEGT DIE IDENTITAET IM SCHLUESSELBUND DES SYSTEMS, und die
-  /// App oeffnet ohne Frage (main.dart, DeviceSecretStore). Wer an das Geraet
-  /// oder an Profilordner und Schluesselbund kommt, liest alles und uebernimmt
-  /// die Identitaet. Bis 22.11.2026 fuehrten "Spaeter", "Weiter", die
-  /// Eingabetaste und Zurueck kommentarlos daran vorbei, waehrend der Text
-  /// darueber von "bevor die App entsperrt" sprach (Sicherheitsbewertung vom
-  /// 23.11.2026, SEC-H1). Jetzt sagt die App, was das heisst, und laesst es
-  /// ausdruecklich bestaetigen. Ein Zwang ist es nicht — ob ein Faktor Pflicht
-  /// wird, ist eine eigene Entscheidung.
+  /// Bis 27.12.2026 stand diese Rueckfrage auch in der App, nach einem Schritt
+  /// "Geraet absichern" (Sicherheitsbewertung vom 23.11.2026, SEC-H1). Was sie
+  /// dort sagte, steht jetzt kurz auf der Karte ueber den Chats
+  /// (woerter_sichern.dart) und unter Einstellungen › App-Sperre, das Ganze in
+  /// der Hilfe (hilfe.schloss).
   Future<void> _weiterNachSchutz() async {
     // WIRD DAS PASSWORT GERADE FESTGELEGT, gibt es nichts zu fragen: gleich geht es von
     // selbst weiter. "Zurück" des Browsers fragte bis 25.12.2026 trotzdem, und die Frage
     // stand dann ueber der fertigen App.
     if (_pwLaeuft) return;
     if (st.faktoren.isNotEmpty) {
-      go('id');
+      go('chats');
       return;
     }
     final ohne = await showDialog<bool>(
@@ -505,77 +504,10 @@ extension _Zugriff on _HomeState {
         ],
       ),
     );
-    if (ohne == true && mounted) go('id');
+    if (ohne == true && mounted) go('chats');
   }
 
-  Widget secureScreen() {
-    // Im Browser ist das App-Passwort kein Extra (home/browser_start.dart).
-    if (imBrowser) return _browserSchutz();
-    // DER SPACER WAR DER AUFFAELLIGSTE EINZELNE GRUND, warum die Abfolgen im
-    // Fenster nicht wie eine Desktop-App aussahen: auf dem Desktop bleibt von
-    // den vier Zugriffszeilen nur eine uebrig (siehe `_faktorGehtHier` — nur
-    // 'pw' hat dort eine Gegenseite), der Bildschirm hat also etwa 260 px
-    // Inhalt, und in einem 1040 px hohen Fenster klebten darunter nach ueber
-    // 600 px Leere zwei Knoepfe am Boden (30.07.2026).
-    //
-    // 24 px ist der Abstand zwischen zwei Gruppen (Masse.gruppe ist 22, hier
-    // eine Stufe mehr, weil darunter die Handlung folgt).
-    //
-    // ZWEI KNOEPFE NEBENEINANDER, ABER NICHT MEHR GEDEHNT: die beiden Expanded
-    // machten aus ihnen zwei 254 px breite Halbbanner. Im Fenster nehmen sie
-    // ihre Textbreite und stehen links, wie alles andere auf diesem Bildschirm.
-    // WRAP STATT ROW: bei grosser Schrift passen die beiden nicht mehr
-    // nebeneinander in die Spalte, dann stehen sie untereinander.
-    final Widget knoepfe = _imFenster
-        ? Wrap(spacing: 8, runSpacing: 8, children: [
-            outlineBtn(t('secureSkip'), _weiterNachSchutz,
-                accent: false,
-                padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 13),
-                weight: FontWeight.w400),
-            outlineBtn(t('secureDone'), _weiterNachSchutz,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 22, vertical: 13)),
-          ])
-        : _knopfPaar(
-            outlineBtn(t('secureSkip'), _weiterNachSchutz, accent: false, padding: const EdgeInsets.all(13), weight: FontWeight.w400),
-            outlineBtn(t('secureDone'), _weiterNachSchutz, padding: const EdgeInsets.all(13)));
-
-    final Widget inhalt = Padding(
-      padding: EdgeInsets.fromLTRB(22, 17, 22, _imFenster ? 22 : 8),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        h2(t('secureTitle')),
-        const SizedBox(height: 6),
-        Text(t('secureSub'), style: mono(size: 12.5, weight: FontWeight.w300, color: p.muted, height: 1.6)),
-        const SizedBox(height: 16),
-        ...zugriffsBlock(statusMode: true),
-        const SizedBox(height: 4),
-        Text(t('secureFoot'), style: mono(size: 11, color: p.dim, height: 1.5)),
-        if (_imFenster) ...[
-          const SizedBox(height: 24),
-          Align(alignment: Alignment.centerLeft, child: knoepfe),
-        ],
-      ]),
-    );
-
-    // Im Fenster laeuft alles zusammen — sonst ueberlaeuft der Bildschirm,
-    // wenn jemand es niedriger zieht als seinen Inhalt.
-    if (_imFenster) return SingleChildScrollView(child: inhalt);
-
-    // AM TELEFON SCROLLT NUR DER INHALT, die Knoepfe stehen fest darunter. Bis
-    // 22.12.2026 lief hier gar nichts: auf einem kleinen Telefon mit grosser
-    // Schrift lagen "Spaeter" und "Weiter" unterhalb des Randes, und die
-    // Einrichtung ging nicht weiter — eine Sackgasse, bevor die App ueberhaupt
-    // offen war.
-    return Column(children: [
-      Expanded(
-          child: SingleChildScrollView(
-              key: const ValueKey('schutz-inhalt'),
-              child: SizedBox(width: double.infinity, child: inhalt))),
-      Padding(padding: const EdgeInsets.fromLTRB(22, 8, 22, 22), child: knoepfe),
-    ]);
-  }
-
-  Widget methodRow(String key, {bool statusMode = true}) {
+  Widget methodRow(String key) {
     final art = zeilenArt[key];
     final on = art != null && st.hatFaktor(art);
     final laeuft = laeuftZeile == key;
@@ -591,10 +523,18 @@ extension _Zugriff on _HomeState {
         ? t('waiting')
         : ungueltig
             ? t('n_sperre.neu')
-        : statusMode
-            ? (on ? t('on2') : t('offMethod'))
-            : (on ? t(key == 'pw' ? 'n_notfall.aendern' : 'remove') : t('add'));
+        : on
+            ? t(key == 'pw' ? 'n_notfall.aendern' : 'remove')
+            : t('add');
 
+    if (_m3 != null) {
+      return _m3Methode(key,
+          an: on,
+          laeuft: laeuft,
+          blockiert: blockiert,
+          ungueltig: ungueltig,
+          rechts: right);
+    }
     if (_apple != null) {
       return _appleMethode(key,
           an: on, laeuft: laeuft, blockiert: blockiert, ungueltig: ungueltig, rechts: right);
@@ -614,8 +554,8 @@ extension _Zugriff on _HomeState {
     //
     // Aufgefallen am 29.07.2026: beim Durchgehen der Ablaeufe traf mein
     // eigener Tipp die Zeile nicht, weil sie kein eigener Knoten war.
-    // AM ZEIGER WAR VON ALLEM NICHTS ZU SEHEN. Auf 'secure' ist diese Zeile im
-    // Fenster die EINZIGE (nur 'pw' ueberlebt `_faktorGehtHier`), also der
+    // AM ZEIGER WAR VON ALLEM NICHTS ZU SEHEN. Am Rechner ist diese Zeile die
+    // EINZIGE (nur 'pw' ueberlebt `_faktorGehtHier`), also der
     // einzige Weg zu einem App-Passwort — und sie sah aus wie eine
     // Statuszeile. `blockiert` behaelt den Standardzeiger: eine Hand ueber
     // etwas, das gerade nicht geht, verspricht etwas, was nicht kommt.
@@ -632,7 +572,7 @@ extension _Zugriff on _HomeState {
         onTap: blockiert ? null : () => methodAct(key),
         child: Container(
           padding: const EdgeInsets.all(11),
-          decoration: _deko(
+          decoration: _retro != null ? null : _deko(
               color: ueber || fokus ? p.surf : p.surf2,
               borderRadius: BorderRadius.circular(8)),
           child: Builder(builder: (ctx) {
@@ -646,9 +586,10 @@ extension _Zugriff on _HomeState {
             final schild = Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: _deko(color: on ? p.tint : Colors.transparent, borderRadius: BorderRadius.circular(4), border: Border.all(color: on ? p.tintLine : p.line)),
-              child: Text(gross(right), style: mono(size: 10, weight: FontWeight.w500, color: on ? p.tintInk : p.dim, spacing: 1.2)),
+              child: Text(gross(right), style: mono(size: 10, weight: FontWeight.w500, color: on ? p.tintInk : _retro != null ? p.ink : p.dim, spacing: 1.2)),
             );
             return Row(children: [
+            if (_retro != null && !laeuft) RetroKaestchen(an: on) else
             Container(
               width: 26, height: 26, alignment: Alignment.center,
               decoration: _deko(color: on ? p.tint : p.surf, borderRadius: BorderRadius.circular(8), border: Border.all(color: on || laeuft ? p.accent : p.line)),
@@ -730,7 +671,10 @@ extension _Zugriff on _HomeState {
 
   /// Zwei Knoepfe nebeneinander in einem Fenster. In "Glas" fuellen sie ihre Haelfte: mit weniger
   /// Abstand waeren es kleine Kapseln, die links darin kleben ([_appleKnopfWie]).
-  EdgeInsets get _fensterKnopf => EdgeInsets.all(_apple != null && eigenesGlas ? 12 : 11);
+  ///
+  /// Auch in "Material": Googles grosse Knoepfe, jeder so breit wie seine Haelfte.
+  EdgeInsets get _fensterKnopf =>
+      EdgeInsets.all(_m3 != null || _apple != null && eigenesGlas ? 12 : 11);
 
   /// Das App-Passwort wird eingerichtet.
   ///
@@ -757,9 +701,9 @@ extension _Zugriff on _HomeState {
           kinder: [
             ..._passwortFelder(_passwortAnlegen),
             const SizedBox(height: 20),
-            Text(t('pwIntro'), style: mono(size: 11.5, color: p.muted, height: 1.6)),
-            const SizedBox(height: 10),
             Text(t('pwLostNote'), style: mono(size: 11.5, color: p.muted, height: 1.5)),
+            const SizedBox(height: 10),
+            _mehrDazuImFenster(context, 'schloss'),
           ],
         ),
       );
@@ -795,11 +739,9 @@ extension _Zugriff on _HomeState {
                   padding: _fensterKnopf)),
         ]),
         const SizedBox(height: 12),
-        // UNTER DEM FELD. Darueber schob die lange Erklaerung es bei offener
-        // Tastatur aus dem Bild (iPhone, 22.12.2026); was man VORHER wissen
-        // muss, steht in einem Satz davor ([_passwortFelder]).
-        Text(t('pwIntro'), style: mono(size: 11.5, color: p.muted, height: 1.6)),
-        const SizedBox(height: 10),
+        // UNTER DEM FELD. Darueber schob es bei offener Tastatur das Feld aus
+        // dem Bild (iPhone, 22.12.2026); was man VORHER wissen muss, steht in
+        // einem Satz davor ([_passwortFelder]).
         Text(t('pwLostNote'), style: mono(size: 11, color: p.dim, height: 1.5)),
         // DAS ERSTE FACH STELLT AM MAC FUENF MINUTEN EIN. Wer BitDM in der
         // Menueleiste laufen laesst, erfaehrt hier, was das fuer den Empfang heisst.
@@ -811,6 +753,8 @@ extension _Zugriff on _HomeState {
               key: const ValueKey('pw-leiste'),
               style: mono(size: 11, color: p.dim, height: 1.5)),
         ],
+        const SizedBox(height: 10),
+        _mehrDazuImFenster(context, 'schloss'),
       ]),
     );
   }
@@ -905,7 +849,16 @@ extension _Zugriff on _HomeState {
         const SizedBox(height: 14),
 
         // Der Weg zum Stick.
-        if (_apple != null)
+        if (_m3 != null)
+          IgnorePointer(
+            ignoring: laeuft,
+            child: segmented(
+                [for (final w in const [StickWeg.usb, StickWeg.nfc]) w.name],
+                [t('stickUsb'), t('stickNfc')],
+                stickWeg.name,
+                (k) => setState(() => stickWeg = StickWeg.values.byName(k))),
+          )
+        else if (_apple != null)
           _appleStickWeg()
         else
           Row(children: [
@@ -924,6 +877,7 @@ extension _Zugriff on _HomeState {
         const SizedBox(height: 14),
 
         if (lockFehler != null) ...[
+          if (_m3 != null) _hinweisKasten(lockFehler!) else
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(11),
@@ -948,13 +902,13 @@ extension _Zugriff on _HomeState {
               child: outlineBtn(t('cancel'),
                   laeuft ? () {} : _schliesseBlatt,
                   accent: false,
-                  padding: const EdgeInsets.all(11),
+                  padding: EdgeInsets.all(_m3 != null ? 12 : 11),
                   weight: FontWeight.w400)),
           const SizedBox(width: 8),
           Expanded(
               child: outlineBtn(laeuft ? t('waiting') : t('add'),
                   laeuft ? () {} : _stickAnlegen,
-                  padding: const EdgeInsets.all(11))),
+                  padding: EdgeInsets.all(_m3 != null ? 12 : 11))),
         ]),
         const SizedBox(height: 10),
         Text(t('stickLostNote'), style: mono(size: 11, color: p.dim, height: 1.5)),
@@ -962,6 +916,10 @@ extension _Zugriff on _HomeState {
         // Ob ein Stick hmac-secret ueberhaupt kann, steht in keiner
         // Produktbeschreibung — die Erweiterung ist optional, und Hersteller
         // werben nicht damit. Deshalb der Weg, ihn vorher selbst zu fragen.
+        if (_m3 != null)
+          M3Knopf(gross(t('fidoProbe')), laeuft ? null : _pruefeStick,
+              ansage: t('fidoProbe'), art: M3Art.text)
+        else
         _knopfAnsage(t('fidoProbe'), !laeuft, GestureDetector(
           onTap: laeuft ? null : _pruefeStick,
           child: ExcludeSemantics(child: Text(gross(t('fidoProbe')),
@@ -996,13 +954,16 @@ extension _Zugriff on _HomeState {
       const SizedBox(height: 6),
       // In "Liquid Glass" eine Fussnote UNTER der Gruppe: darin stand sie ohne Rand und an
       // der runden Ecke abgeschnitten.
-      _ausserhalb(Padding(
-        padding: _apple == null || !_appleImInneren
-            ? EdgeInsets.zero
-            : EdgeInsets.fromLTRB(mass(12, 16), 7, 12, 0),
-        child: Text(t('n_sperre.jedeAllein'),
-            style: mono(size: 11, color: p.dim, height: 1.5)),
-      )),
+      if (_m3 != null && _m3ImInneren)
+        _ausserhalb(_m3Fussnote(t('n_sperre.jedeAllein')))
+      else
+        _ausserhalb(Padding(
+          padding: _apple == null || !_appleImInneren
+              ? EdgeInsets.zero
+              : EdgeInsets.fromLTRB(mass(12, 16), 7, 12, 0),
+          child: Text(t('n_sperre.jedeAllein'),
+              style: mono(size: 11, color: p.dim, height: 1.5)),
+        )),
       if (allein != null) ...[
         const SizedBox(height: 8),
         _ausserhalb(KeyedSubtree(
@@ -1017,9 +978,9 @@ extension _Zugriff on _HomeState {
   /// DER KASTEN IST DER PUNKT: bis zum 25.07.2026 wurden Fehler beim
   /// Einrichten zwar gesetzt, aber auf diesem Bildschirm nie angezeigt. Wer
   /// tippte, sah nichts — weder Dialog noch Grund.
-  List<Widget> zugriffsBlock({required bool statusMode}) => [
+  List<Widget> zugriffsBlock() => [
         for (final k in zugriffsZeilen.where(_faktorGehtHier)) ...[
-          methodRow(k, statusMode: statusMode),
+          methodRow(k),
           const SizedBox(height: 3),
         ],
         ..._methodenHinweis(),

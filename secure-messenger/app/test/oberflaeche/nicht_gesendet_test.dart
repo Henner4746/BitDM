@@ -83,17 +83,10 @@ void main() {
   /// Vom Onboarding bis zur Chatliste — ohne boot und pumpWidget, damit es
   /// nach einem Loeschen ein zweites Mal geht.
   Future<void> legeAn(WidgetTester tester) async {
-    await tester.tap(find.text('CREATE IDENTITY'));
+    await tester.tap(find.text('GET STARTED'));
     await tester.pump(const Duration(milliseconds: 600));
     await warte(tester, 600);
-    await woerterNotiert(tester);
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('SKIP FOR NOW'));
-    await tester.pump(const Duration(milliseconds: 400));
-    // Seit 23.11.2026 fragt die App, bevor es ohne Schutz weitergeht (SEC-H1).
-    await tester.tap(find.byKey(const ValueKey('ohne-schutz-weiter')));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('CHATS'));
+    await bisInDieChats(tester);
     await tester.pump(const Duration(milliseconds: 400));
   }
 

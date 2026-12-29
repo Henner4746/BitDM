@@ -67,13 +67,14 @@ extension _EinstUebersicht on _HomeState {
         // Ein einziges langes Wort: bei grosser Schrift lieber kleiner als
         // "EINSTELLUNG / EN".
         _ausserhalb(FittedBox(fit: BoxFit.scaleDown, child: h2(t('settings')))),
-        const SizedBox(height: 11),
-        _ausserhalb(_einstSuchfeld()),
+        if (_m3 == null && _retro == null) const SizedBox(height: 11),
+        _ausserhalb(_suchfeldMit(einstSuchCtl, t('n_einst.suche'), 'einst-suche')),
         const SizedBox(height: 15),
         if (frage.isNotEmpty)
           ..._einstTreffer(frage)
         else ...[
           // OBEN, WEIL SONST NIEMAND MERKT, warum nichts gemeldet wird.
+          if (_m3Anbieten) ...[_ausserhalb(_m3Angebot()), const SizedBox(height: 15)],
           if (_hinweiseAn == false) ...[
             _hinweiseAus(wegklickbar: false),
             const SizedBox(height: 15),
@@ -108,7 +109,7 @@ extension _EinstUebersicht on _HomeState {
               titel: t('wallet'), tun: oeffneWallet, key: const ValueKey('wallet-zeile')),
           const SizedBox(height: 3),
           _einstZeile('hilfe', 'info.circle',
-              t(textAufTelefon ? 'n_rest.hilfeAmHandy' : 'hilfe.zeileSub'),
+              t('hilfe.zeileSub'),
               titel: t('hilfe.zeile'),
               tun: () => go('hilfe'),
               key: const ValueKey('hilfe-zeile')),
@@ -136,15 +137,17 @@ extension _EinstUebersicht on _HomeState {
               },
           child: Row(children: [
             einstKachel(zeichen),
-            SizedBox(width: _apple == null ? 12 : 10),
+            SizedBox(width: _m3 != null ? 16 : _apple == null ? 12 : 10),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(titel ?? t(einstGruppen[gruppe]!), style: _zeilenTitel),
-                const SizedBox(height: 2),
-                Text(stand,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: mono(size: 11, color: p.dim, height: 1.35)),
+                if (stand.isNotEmpty) ...[
+                  if (_m3 == null) const SizedBox(height: 2),
+                  Text(stand,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: _m3 != null ? _zeilenText : mono(size: 11, color: p.dim, height: 1.35)),
+                ],
               ]),
             ),
             const SizedBox(width: 8),
@@ -154,7 +157,11 @@ extension _EinstUebersicht on _HomeState {
       );
 
   /// Das Zeichen einer Gruppe auf seiner Kachel. In jedem Thema dasselbe Zeichen.
-  Widget einstKachel(String zeichen) => ExcludeSemantics(
+  Widget einstKachel(String zeichen) => _retro != null
+      ? _retroEinstBild(zeichen)
+      : _m3 != null
+      ? _m3EinstKachel(zeichen)
+      : ExcludeSemantics(
         child: Container(
           width: _apple == null ? 32 : mass(26, 30),
           height: _apple == null ? 32 : mass(26, 30),
@@ -193,20 +200,21 @@ extension _EinstUebersicht on _HomeState {
       <= 60 => t('n_einst.sperrtNach').replaceFirst('{frist}', t('delay1m')),
       _ => t('n_einst.sperrtNach').replaceFirst('{frist}', t('delay5m')),
     };
-    return '${arten.join(', ')} · $frist';
+    return '${arten.join(', ')}, $frist';
   }
 
+  // MIT KOMMA UND NICHT MIT PUNKT IN DER MITTE: brach die Zeile um, blieb der Punkt am Ende haengen.
   String _anAus(bool an) => t(an ? 'n_einst.an' : 'n_einst.aus');
 
   String get _privatStand => [
         '${t('n_einst.selbstKurz')} ${{'1h': t('h1'), '24h': t('h24'), '7d': t('d7')}[_fristSchluessel] ?? _anAus(false)}',
         '${t('n_einst.leseKurz')} ${_anAus(st.einstellungen.readReceipts)}',
-      ].join(' · ');
+      ].join(', ');
 
   String get _notfallStand => [
         '${t('panicPw')} ${_anAus(st.hatPanikPasswort)}',
         '${t('n_einst.fernloeschung')} ${_anAus(st.fernloeschung.an)}',
-      ].join(' · ');
+      ].join(', ');
 
   String get _meldungenStand => [
         if (_hinweiseAn == false) t('n_einst.hinweiseAus'),
@@ -225,13 +233,13 @@ extension _EinstUebersicht on _HomeState {
           st.einstellungen.ruheAn
               ? '${t('n_einst.ruhe')} ${_uhr(st.einstellungen.ruheVon)}–${_uhr(st.einstellungen.ruheBis)}'
               : '${t('quietHours')} ${_anAus(false)}',
-      ].join(' · ');
+      ].join(', ');
 
   String get _verbindungStand => [
         if (!kIsWeb) 'Tor ${_anAus(st.einstellungen.tor)}',
         if (_nurAufAndroid) 'Bluetooth ${_anAus(st.einstellungen.naheAn)}',
         if (!_nurAufAndroid) '${t('coverTitle')} ${_anAus(st.einstellungen.tarnverkehr)}',
-      ].join(' · ');
+      ].join(', ');
 
   String get _aussehenStand => [
         _gewaehltesThema.nameIn(lang),
@@ -241,7 +249,7 @@ extension _EinstUebersicht on _HomeState {
           'sehrgross' => 'barrierefreiheit_darstellung.schrift_sehrgross',
           _ => 'barrierefreiheit_darstellung.schrift_normal',
         }).toLowerCase()}',
-      ].join(' · ');
+      ].join(', ');
 
   // ---- Eine Gruppe ----
 
@@ -258,7 +266,8 @@ extension _EinstUebersicht on _HomeState {
         _ausserhalb(Row(children: [
           iconBtn('‹', _gehZurueck),
           if (_apple == null) const SizedBox(width: 11),
-          Expanded(child: h2(t(einstTitel(schirm)), size: 20, neben: 41)),
+          Expanded(child: h2(t(einstTitel(schirm)), size: 20, neben: mehrDazuSeiten[gruppe] == null ? 41 : 41 + Masse.antippMass)),
+          if (mehrDazuSeiten[gruppe] case final n?) _mehrDazu(n),
         ])),
         const SizedBox(height: 14),
         for (final (i, punkt) in punkte.indexed) ...[
@@ -285,7 +294,7 @@ extension _EinstUebersicht on _HomeState {
       _EinstZiel(
           key: ValueKey('einst-ziel-${punkt.id}'),
           farbe: p.accent,
-          rund: _apple == null ? 8 : 0,
+          rund: _m3 != null ? M3Ecke.sehrKlein : _apple == null ? 8 : 0,
           fertig: () => _einstZiel = null,
           child: zeilen[i]),
       ...zeilen.skip(i + 1),
@@ -294,22 +303,31 @@ extension _EinstUebersicht on _HomeState {
 
   // ---- Suche ----
 
-  Widget _einstSuchfeld() {
-    void leeren() => setState(einstSuchCtl.clear);
+  /// Das Feld der Einstellungen und das der Hilfe ([_hilfeSucht]).
+  Widget _suchfeldMit(TextEditingController ctl, String name, String key,
+      {FocusNode? fokusKnoten, VoidCallback? zu}) {
+    // DASSELBE KREUZ leert das Feld und schliesst, wenn es leer ist ([zu], in der Hilfe).
+    final schliesst = zu != null && ctl.text.isEmpty;
+    void leeren() => schliesst ? zu() : setState(ctl.clear);
+    if (_m3 != null) {
+      return _m3EinstSuche(ctl, name, key,
+          fokusKnoten: fokusKnoten, leerbar: ctl.text.isNotEmpty || schliesst, schliesst: schliesst, leeren: leeren);
+    }
     final f = _apple;
     final feld = Feldname(
-        t('n_einst.suche'),
+        name,
         TextField(
           autofillHints: ausfuellen,
-          key: const ValueKey('einst-suche'),
-          controller: einstSuchCtl,
+          key: ValueKey(key),
+          controller: ctl,
+          focusNode: fokusKnoten,
           enableIMEPersonalizedLearning: false,
           textInputAction: TextInputAction.search,
           onChanged: (_) => setState(() {}),
           style: f == null ? mono(size: 13, color: p.ink) : systemschrift(13, farbe: p.ink),
           cursorColor: p.accent,
           decoration: InputDecoration.collapsed(
-              hintText: t('n_einst.suche'),
+              hintText: name,
               hintMaxLines: 1,
               hintStyle: f == null
                   ? mono(size: 13, color: p.dim)
@@ -326,24 +344,26 @@ extension _EinstUebersicht on _HomeState {
           : ShapeDecoration(color: f.fuellZart, shape: const StadiumBorder()),
       child: Row(children: [
         ExcludeSemantics(
-            child: Zeichen('magnifyingglass',
+            child: _retro != null ? const RetroZeichen('magnifyingglass') : Zeichen('magnifyingglass',
                 groesse: f == null ? 14 : 12,
                 gewicht: Gewicht.mittel,
                 farbe: f == null ? p.dim : f.text2)),
         SizedBox(width: f == null ? 9 : mass(6, 8)),
         Expanded(child: Padding(padding: const EdgeInsets.symmetric(vertical: 7), child: feld)),
-        if (einstSuchCtl.text.isNotEmpty)
-          _knopfAnsage(t('n_liste.sucheLeeren'), true, _Bedienbar(
+        if (ctl.text.isNotEmpty || schliesst)
+          _knopfAnsage(t(schliesst ? 'hilfe.sucheZu' : 'n_liste.sucheLeeren'), true, _Bedienbar(
             imFenster: _imFenster,
             onTap: leeren,
             bau: (ueber, fokus) => GestureDetector(
-              key: const ValueKey('einst-suche-leeren'),
+              key: ValueKey('$key-leeren'),
               onTap: leeren,
               behavior: HitTestBehavior.opaque,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                 child: ExcludeSemantics(
-                    child: Zeichen('xmark', groesse: 12, farbe: ueber || fokus ? p.accLight : p.muted)),
+                    child: _retro != null
+                        ? const RetroZeichen('xmark')
+                        : Zeichen('xmark', groesse: 12, farbe: ueber || fokus ? p.accLight : p.muted)),
               ),
             ),
           )),
@@ -356,7 +376,8 @@ extension _EinstUebersicht on _HomeState {
   /// Gesucht wird im Namen, in anderen Woertern dafuer und im Namen der Gruppe. Jedes Wort der
   /// Frage muss vorkommen, die Reihenfolge ist gleich.
   List<Widget> _einstTreffer(String frage) {
-    final woerter = einstSuchform(frage).split(' ').where((w) => w.isNotEmpty).toList();
+    if (_stattTreffer(frage) case final statt?) return statt;
+    final woerter = suchwoerter(frage);
     bool passt(String text) {
       final form = einstSuchform(text);
       return woerter.every(form.contains);
@@ -375,8 +396,8 @@ extension _EinstUebersicht on _HomeState {
         _einstTrefferZeile('wallet', t('wallet'), t('settings'), oeffneWallet),
     ];
     final hilfe = [
-      for (final n in [...hilfeFragen, ...hilfeVersteckt])
-        if (passt(t('hilfe.$n.frage')))
+      // Neben Einstellungen nur die drei besten, sonst ginge unter, was man sucht.
+      for (final n in hilfeSuche(frage, lang, hoechstens: 3))
           _einstTrefferZeile('hilfe-$n', t('hilfe.$n.frage'), t('hilfe.zeile'), () {
             _hilfeOffen = n;
             go('hilfe');
@@ -387,7 +408,7 @@ extension _EinstUebersicht on _HomeState {
         _ausserhalb(Padding(
           key: const ValueKey('einst-nichts'),
           padding: const EdgeInsets.symmetric(vertical: 22),
-          child: Text(t('n_einst.nichts'), style: mono(size: 12, color: p.muted, height: 1.5)),
+          child: Text(_ei(frage) ?? t('n_einst.nichts'), style: mono(size: 12, color: p.muted, height: 1.5)),
         )),
       ];
     }
@@ -416,16 +437,6 @@ extension _EinstUebersicht on _HomeState {
         ),
       );
 }
-
-/// So vergleicht die Suche: klein, Umlaute wie getippt oder ausgeschrieben, ohne Satzzeichen.
-String einstSuchform(String s) => s
-    .toLowerCase()
-    .replaceAll('ä', 'ae')
-    .replaceAll('ö', 'oe')
-    .replaceAll('ü', 'ue')
-    .replaceAll('ß', 'ss')
-    .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
-    .trim();
 
 /// Rollt [child] einmal ins Bild und laesst es kurz aufleuchten.
 class _EinstZiel extends StatefulWidget {

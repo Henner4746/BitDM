@@ -21,6 +21,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' hide ConnectionState;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../support/zeichen_finder.dart';
 
 class FunkAttrappe implements Nahfunk {
   @override
@@ -293,7 +294,7 @@ void main() {
 
   testWidgets('OHNE NETZ steht nicht "Anfrage gesendet" da', (tester) async {
     await starte(tester);
-    await tippe(tester, find.text('+'));
+    await tippe(tester, zeichen('+'));
     // Erst das "online" vom Start abwarten: kam es unter Last danach, war die
     // Verbindung wieder da, und der Satz, um den es geht, erschien nie.
     for (var i = 0; i < 100 && st.verbindung != ConnectionState.online; i++) {
@@ -333,7 +334,7 @@ void main() {
     testWidgets('BEIM HINZUFUEGEN gleich mitgeben', (tester) async {
       const neu = 'zyxwvutsrqponmlkjihgfedcba9876543210';
       await starte(tester);
-      await tippe(tester, find.text('+'));
+      await tippe(tester, zeichen('+'));
       expect(find.byKey(const ValueKey('neuer-name')), findsNothing,
           reason: 'ohne ID gibt es noch niemanden zu benennen');
       await tester.enterText(find.byType(TextField).last, neu);
@@ -416,10 +417,11 @@ void main() {
   testWidgets('DIE KOPFZEILE geht auch neben dem Namen auf', (tester) async {
     await starte(tester);
     await tippe(tester, textEgalWie('2L-X').first);
-    expect(find.textContaining('DETAILS'), findsWidgets);
+    expect(kopfDetails, findsWidgets);
     // Rechts neben "DETAILS": dort steht nichts, und dort tippt der Daumen.
-    final details = tester.getRect(find.textContaining('DETAILS').first);
-    await tester.tapAt(Offset(details.right + 60, details.center.dy));
+    final details = tester.getRect(kopfDetails.first);
+    // In "Material" steht dort das "i", und daneben ist der Rand.
+    await tester.tapAt(inMaterial ? details.center : Offset(details.right + 60, details.center.dy));
     await warte(tester, 600);
     expect(find.byKey(const ValueKey('spitzname-bereich')), findsOneWidget,
         reason: 'das Kontaktblatt ging nicht auf');
@@ -519,7 +521,7 @@ void main() {
                   textEgalWie(textFuer(sprache, 'n_kontaktweg.zurueckziehen')));
               await tippe(tester, find.text(textFuer(sprache, 'cancel')).last);
 
-              await tippe(tester, find.text('+'));
+              await tippe(tester, zeichen('+'));
               await tester.enterText(find.byType(TextField).last, Kern.an);
               await warte(tester);
               await tester
@@ -527,8 +529,8 @@ void main() {
               await warte(tester);
               expect(find.byKey(const ValueKey('neuer-name')), findsOneWidget);
 
-              if (find.text('‹').evaluate().isNotEmpty) {
-                await tippe(tester, find.text('‹').first);
+              if (zeichen('‹').evaluate().isNotEmpty) {
+                await tippe(tester, zeichen('‹').first);
               }
               await hole(tester, textEgalWie('2L-X'));
               await tippe(tester, textEgalWie('2L-X').first);

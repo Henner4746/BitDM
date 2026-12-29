@@ -43,18 +43,10 @@ void main() {
     await tester.runAsync(() async => st.boot());
     await tester.pumpWidget(BitApp(state: st));
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('CREATE IDENTITY'));
+    await tester.tap(find.text('GET STARTED'));
     await tester.pump(const Duration(milliseconds: 600));
     await warte(tester, 600);
-    await woerterNotiert(tester);
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('SKIP FOR NOW'));
-    await tester.pump(const Duration(milliseconds: 400));
-    // Auf main gibt es die Rueckfrage noch nicht (fix/ohne-nachweis-ehrlich).
-    final ohne = find.byKey(const ValueKey('ohne-schutz-weiter'));
-    if (ohne.evaluate().isNotEmpty) await tester.tap(ohne);
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('CHATS').first);
+    await bisInDieChats(tester);
     // Der Entwurfskern meldet die Anfrage gut eine Sekunde nach dem Verbinden.
     for (var i = 0; i < 4; i++) {
       await tester.runAsync(

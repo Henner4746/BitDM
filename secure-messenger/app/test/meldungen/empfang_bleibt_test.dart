@@ -474,12 +474,16 @@ void main() {
     });
 
     test('schweigt die Push-App, steht es nach einer Weile da', () async {
-      a.st.pushGeduld = const Duration(milliseconds: 300);
+      // Laenger als das Umstellen selbst auf einem lahmen Rechner braucht: mit
+      // 300 ms war die Geduld bei GitHub manchmal schon um (26.12.2026).
+      a.st.pushGeduld = const Duration(seconds: 3);
       await a.st.boot();
       a.st.push = _Push();
       await a.st.setzeEmpfangsTakt(EmpfangsTakt.push);
       expect(a.st.pushGestoert, isFalse, reason: 'noch kann sie antworten');
-      await ruhig(500);
+      for (var i = 0; i < 40 && !a.st.pushGestoert; i++) {
+        await ruhig(250);
+      }
       expect(a.st.pushGestoert, isTrue);
       expect(a.wecker.plan.minuten, 15);
       // Antwortet sie doch noch, ist alles gut.

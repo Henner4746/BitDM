@@ -12,6 +12,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../support/einst.dart';
 import '../support/woerter_probe_hilfe.dart';
+import '../support/zeichen_finder.dart';
 
 class FunkAttrappe implements Nahfunk {
   @override
@@ -87,17 +88,10 @@ void main() {
       await tester.runAsync(() async => st.boot());
       await tester.pumpWidget(BitApp(state: st));
       await tester.pump(const Duration(milliseconds: 400));
-      await tester.tap(find.text('CREATE IDENTITY'));
+      await tester.tap(find.text('GET STARTED'));
       await tester.pump(const Duration(milliseconds: 600));
       await warte(tester, 600);
-      await woerterNotiert(tester);
-      await tester.pump(const Duration(milliseconds: 400));
-      await tester.tap(find.text('SKIP FOR NOW'));
-      await tester.pump(const Duration(milliseconds: 400));
-      // Seit 23.11.2026 fragt die App, bevor es ohne Schutz weitergeht (SEC-H1).
-      await tester.tap(find.byKey(const ValueKey('ohne-schutz-weiter')));
-      await tester.pump(const Duration(milliseconds: 400));
-      await tester.tap(find.text('CHATS'));
+      await bisInDieChats(tester);
       await warte(tester);
     }
 
@@ -174,7 +168,8 @@ void main() {
       await tester.testTextInput.receiveAction(TextInputAction.send);
       // Der Entwurfskern antwortet nach 1,1 s (Testzeit) mit "Understood.".
       await warte(tester, 700);
-      expect(find.text('Understood.'), findsNothing,
+      // In "Material" stehen hier Liste und Chat nebeneinander, und die Liste zeigt sie als Vorschau.
+      expect(find.text('Understood.'), inMaterial ? anything : findsNothing,
           reason: 'die Antwort stand sofort im Klartext da');
       expect(find.byType(EntschluesselnderText), findsOneWidget);
 
@@ -183,7 +178,7 @@ void main() {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 1500)));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 60));
-      expect(find.text('Understood.'), findsOneWidget,
+      expect(find.text('Understood.'), inMaterial ? findsAtLeast(1) : findsOneWidget,
           reason: 'nach dem Effekt steht der Klartext nicht da');
     });
   });

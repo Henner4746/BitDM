@@ -11,6 +11,7 @@ import 'package:flutter/material.dart' hide ConnectionState;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/zeichen_finder.dart';
 import '../support/echte_schriften.dart';
 import '../support/verlauf_hilfe.dart';
 import '../support/zeit_kern.dart';
@@ -202,17 +203,17 @@ void main() {
       await auf(tester);
       await oeffnePartner(tester);
       await sende(tester, '/poll');
-      await tester.tapAt(const Offset(5, 5));
+      await tippeDaneben(tester);
       await warte(tester, 600);
       expect(dialog, findsNothing, reason: 'leer: einfach zu');
 
       await sende(tester, '/poll');
       await tester.enterText(felder().first, 'Wann?');
       await tester.pump();
-      await tester.tapAt(const Offset(5, 5));
+      await tippeDaneben(tester);
       await warte(tester, 600);
       expect(find.text('Wann?'), findsOneWidget, reason: 'der Text war weg');
-      await tester.tap(find.byType(TextButton).hitTestable().first);
+      await tester.tap(rueckfrageKnopf().hitTestable().first);
       await warte(tester, 600);
       expect(dialog, findsOneWidget);
       // Escape und Zurueck fragen genauso.
@@ -275,7 +276,7 @@ void main() {
       await tester.enterText(felder().at(1), 'Heute');
       await tester.enterText(felder().at(2), 'Morgen');
       await tester.pump();
-      final druck = tester.widget<TextButton>(tun).onPressed!;
+      final druck = knopfTun(tester, tun)!;
       druck();
       await tester.idle();
       expect(kern.umfragen, ['Wann?']);
@@ -297,7 +298,7 @@ void main() {
       kern.halt = Completer();
       await tester.tap(tun);
       await tester.pump();
-      await tester.tap(find.descendant(of: dialog, matching: find.text('Abbrechen')));
+      await tester.tap(schliesser(find.descendant(of: dialog, matching: find.text('Abbrechen'))));
       await tester.pump(const Duration(milliseconds: 20));
       // Es ging hinaus, bevor das Fenster ausgeblendet war.
       kern.halt!.complete();
@@ -526,6 +527,9 @@ void main() {
         await tester.enterText(text, 'x' * (kMaxTextBytes + 1));
         await warte(tester);
         expect(tester.takeException(), isNull);
+        // Der Griff der Schreibmarke haengt unter dem Feld, quer genau ueber dem Knopf.
+        FocusManager.instance.primaryFocus?.unfocus();
+        await warte(tester);
         await tippe(tester, sprache == 'de' ? 'Liste ändern' : 'Edit list');
         expect(tester.takeException(), isNull);
         expect(dialog, findsOneWidget);

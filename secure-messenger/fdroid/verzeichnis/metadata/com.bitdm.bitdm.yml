@@ -9,11 +9,11 @@
 AntiFeatures:
   TetheredNet:
     en-US: Messages go through the developer's relay (relay.bitdm.net). The relay
-      is free software and can be self-hosted, but its address can only be changed
-      at build time, not in the app.
+      is free software and can be self-hosted. You can set your own server in the
+      app, but then you only reach people on that same server.
     de-DE: Nachrichten laufen über den Relay des Entwicklers (relay.bitdm.net). Der
-      Relay ist freie Software und selbst betreibbar, seine Adresse lässt sich aber
-      nur beim Bauen ändern, nicht in der App.
+      Relay ist freie Software und selbst betreibbar. Einen eigenen Server stellst
+      du in der App ein, erreichst dann aber nur Leute am selben Server.
 Categories:
   - Connectivity
   - Messaging

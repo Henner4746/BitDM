@@ -142,12 +142,10 @@ void main() {
     await st.boot();
     await tester.pumpWidget(BitApp(state: st));
     await warte(tester);
-    await tippe(tester, find.text('CREATE IDENTITY'));
+    await tippe(tester, find.text('GET STARTED'));
     await warte(tester, 1200);
-    // Seit 20.12.2026 mit der Kontrolle der zwoelf Woerter dazwischen.
-    await woerterNotiert(tester);
+    await bisInDieChats(tester);
     await warte(tester);
-    await tippe(tester, find.text('SKIP FOR NOW'));
 
     // Auf Deutsch, wie Henrik die App benutzt.
     await tippe(tester, find.text('SETTINGS'));

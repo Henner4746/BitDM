@@ -50,7 +50,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:path_provider/path_provider.dart';
 
-import '../test/support/woerter_probe_hilfe.dart';
 
 final _umgebung = Platform.environment;
 final _rolle = _umgebung['BITDM_ROLLE'] ?? 'anna';
@@ -204,15 +203,10 @@ Future<void> _einrichten(WidgetTester tester) async {
   await tester.tippe(_text(_t('create')));
   // Die zwoelf Woerter kommen NICHT ins Bild, auch nicht die einer Probe.
   await tester.da(_text(_t('phraseDone')));
-  final woerter = List<String>.of(tester.zustand.frischePhrase!);
-  await tester.tippe(_text(_t('phraseDone')));
-  await beantworteProbe(tester, woerter);
-  await tester.tippe(find.byKey(const ValueKey('probe-pruefen')));
-  await tester.tippe(find.byKey(const ValueKey('probe-weiter')));
-  await tester.da(_text(_t('secureSkip')));
-  await tester.bild('02-absichern');
-  await tester.tippe(_text(_t('secureSkip')));
-  await tester.tippe(find.byKey(const ValueKey('ohne-schutz-weiter')));
+  await tester.tippe(find.byKey(const ValueKey('woerter-aufgeschrieben')));
+  await tester.da(find.byKey(const ValueKey('erstkontakt-weiter')));
+  await tester.bild('02-erster-kontakt');
+  await tester.tippe(find.byKey(const ValueKey('erstkontakt-weiter')));
   await tester.warte('verbunden',
       () => tester.zustand.verbindung == ConnectionState.online);
   // DIE SPERRE WIRKLICH SETZEN UND LOESEN. Danach bleibt sie aus, sonst waeren

@@ -14,8 +14,11 @@
 // dazwischen muss etwas stehen. So bleibt "2*3*4" eine Rechnung und
 // "datei_name_neu" ein Dateiname.
 
+import 'dart:math' as math;
+
 import 'package:flutter/gestures.dart' show TapGestureRecognizer;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show BoxHitTestResult, RenderParagraph, RenderProxyBox;
 
 import 'core/links.dart';
 import 'emoji_schrift.dart';
@@ -261,7 +264,7 @@ class _FormatierterTextState extends State<FormatierterText> {
       return EmojiText(widget.text, style: widget.stil);
     }
     final hatSpoiler = teile.any((a) => a.spoiler);
-    final text = Text.rich(
+    final gesetzt = Text.rich(
         // Die Vorleseschrift liest sonst den verdeckten Text einfach vor.
         semanticsLabel: hatSpoiler && !_aufgedeckt
             ? Formatierung.schlicht(widget.text, spoiler: ' ▒▒▒ ')
@@ -269,6 +272,9 @@ class _FormatierterTextState extends State<FormatierterText> {
         TextSpan(children: [
       for (final a in teile) _stueck(a),
     ]));
+    final text = widget.onLink != null && teile.any((a) => a.link)
+        ? LinkZeilen(child: gesetzt)
+        : gesetzt;
     if (!hatSpoiler || _aufgedeckt) return text;
     return GestureDetector(
       onTap: () => setState(() => _aufgedeckt = true),
@@ -301,5 +307,60 @@ class _FormatierterTextState extends State<FormatierterText> {
       recognizer: link ? _tipperFuer(a.text) : null,
       style: stil,
     );
+  }
+}
+
+/// Laesst einen Link auch zwischen seinen Zeilen antippen.
+///
+/// Flutter prueft nur die Zeichen selbst: von 19 Punkt Zeilenhoehe reagierten 14, und wer mitten
+/// auf einen vierzeiligen Einladungslink tippte, traf gern die Luecke (Funktionstest, AP-037).
+class LinkZeilen extends SingleChildRenderObjectWidget {
+  const LinkZeilen({super.key, super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderLinkZeilen();
+}
+
+class _RenderLinkZeilen extends RenderProxyBox {
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      super.hitTestChildren(result, position: _aufsZeichen(position));
+
+  /// [wo], oder die naechste Stelle auf der Zeile eines Links, wenn es dicht darueber oder
+  /// darunter liegt.
+  Offset _aufsZeichen(Offset wo) {
+    RenderParagraph? absatz;
+    void suche(RenderObject o) {
+      if (o is RenderParagraph) absatz ??= o;
+      if (absatz == null) o.visitChildren(suche);
+    }
+
+    suche(this);
+    final a = absatz;
+    if (a == null) return wo;
+    final hier = MatrixUtils.transformPoint(a.getTransformTo(this)..invert(), wo);
+    var stelle = 0;
+    ({double weg, Rect zeile})? beste;
+    a.text.visitChildren((s) {
+      final laenge = s is TextSpan ? (s.text?.length ?? 0) : 1;
+      if (s is TextSpan && s.recognizer != null && laenge > 0) {
+        for (final k in a.getBoxesForSelection(
+            TextSelection(baseOffset: stelle, extentOffset: stelle + laenge))) {
+          final r = k.toRect();
+          if (hier.dx < r.left || hier.dx > r.right) continue;
+          final weg = math.max(r.top - hier.dy, hier.dy - r.bottom);
+          // Hoechstens der halbe Durchschuss, sonst griffe der Link nach dem Text darueber.
+          final zeile = a.getFullHeightForCaret(TextPosition(offset: stelle));
+          if (weg > math.max(0, zeile - r.height) / 2 + 1) continue;
+          if (beste == null || weg < beste!.weg) beste = (weg: weg, zeile: r);
+        }
+      }
+      stelle += laenge;
+      return true;
+    });
+    final b = beste;
+    if (b == null || b.weg <= 0) return wo;
+    return MatrixUtils.transformPoint(
+        a.getTransformTo(this), Offset(hier.dx, b.zeile.center.dy));
   }
 }

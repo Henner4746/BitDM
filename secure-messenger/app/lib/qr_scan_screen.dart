@@ -14,6 +14,8 @@ import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 
 import 'core/qr_leser.dart';
 import 'oberflaeche/apple_bogen.dart';
+import 'oberflaeche/m3_schwarz.dart';
+import 'oberflaeche/m3_stil.dart';
 import 'oberflaeche/systemschrift.dart';
 
 class QrScanScreen extends StatefulWidget {
@@ -290,9 +292,30 @@ class _QrScanScreenState extends State<QrScanScreen> {
     );
   }
 
+  /// In "Material" (m3_schwarz.dart).
+  Widget _m3(BuildContext context) {
+    final kamera = _kamera;
+    final ohne = kamera == null && (_fehler != null || _dauert);
+    final fremd = _fremd && widget.fremderCode != null;
+    return M3Schwarz(
+      schliessen: widget.abbrechen,
+      zuKey: const ValueKey('qr-abbrechen'),
+      titel: widget.titel,
+      unten: ohne
+          ? null
+          : Semantics(
+              liveRegion: _fremd,
+              child: M3BildSatz(fremd ? widget.fremderCode! : widget.hinweis, warnend: fremd)),
+      child: kamera == null
+          ? M3OhneBild(text: ohne ? _fehler ?? _mitAusweg(widget.keineKamera) : null)
+          : Stack(fit: StackFit.expand, children: [VollesKamerabild(kamera), const M3Suchrahmen()]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (glasHand(context)) return _hand(context);
+    if (M3Stil.von(context) != null) return _m3(context);
     // WEISSE UHR AUF SCHWARZ, in jedem Thema: in einem hellen stand sie schwarz darauf.
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,

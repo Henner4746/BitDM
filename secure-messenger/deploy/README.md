@@ -156,6 +156,7 @@ Alle mit Vorgabe; ueberschreiben per `Environment=` in der Unit
 | `BITDM_NIE_VERBUNDEN_TTL` | 48 h | eine Adresse, die sich nach dem Registrieren nie per `/ws` angemeldet hat, wird danach geraeumt (sonst `BITDM_GERAET_TTL`, 30 Tage) |
 | `BITDM_GERAETELISTE_TTL` | 1 Jahr | so lange bleibt die Geraeteliste einer Adresse, die kein Geraet mehr hat; hat sich nie eines angemeldet, gilt `BITDM_NIE_VERBUNDEN_TTL` |
 | `BITDM_PUSH_PARALLEL` | 200 | Geraete, die gleichzeitig angestossen werden; je Geraet hoechstens ein Anstoss unterwegs plus einer fuer alles, was waehrenddessen kam (Audit SV-7). Darueber entfaellt der Anstoss, die Nachricht bleibt in der Warteschlange |
+| `BITDM_PUSH_HOSTS` | leer | Eigener UnifiedPush-Server (ntfy), durch Kommas getrennt. Der Relay nimmt dann nur Endpunkte dort an und sagt es der App, die ihn als Server einstellen will. Leer: `push.bitdm.net` wird angenommen, aber nicht angesagt. Damit der Anstoss hinausgeht, gehoert `BITDM_PUSH_TARGET` dazu |
 | `BITDM_WEBPUSH_TARGET` / `BITDM_WEBPUSH_KEY` | leer | Browser-Push: wo `push_bote.py` lauscht, und der oeffentliche Schluessel. Nur mit beiden an, siehe `docs/WEB-PUSH.md` |
 | `BITDM_WEBPUSH_QUITTUNG` | 20 | so viele Sekunden darf ein verbundener Browser eine Nachricht unquittiert lassen, bevor er als eingefroren gilt und angestossen wird |
 | `BITDM_WEBPUSH_PAUSE` / `BITDM_WEBPUSH_UNBEANTWORTET` | 300 / 21600 | Sekunden zwischen zwei Anstoessen an einen Browser; das zweite, solange der letzte unbeantwortet ist |
@@ -270,7 +271,8 @@ will, legt sie z. B. nach `/etc/bitdm/sperrliste.txt` und setzt per
 Anhaenge laufen nicht ueber den Relay. Bilder, Dateien und Sprachnachrichten
 liegen verschluesselt in einem zweiten Dienst, dem Zwischenlager. `install.sh`
 und `install-relay.sh` richten ihn **nicht** ein. Fehlt er, kommen Textnachrichten
-an, aber jeder Anhang scheitert mit einer Meldung, die nach Netzfehler aussieht.
+an, aber kein Anhang. „Prüfen“ in der App (Einstellungen, Verbindung, Server) sagt
+es vorher.
 
 Diese Anleitung gilt fuer einen eigenen Server. Sie legt das Lager auf dieselbe
 Maschine wie den Relay und nimmt dessen Python und dessen Quelltext, dann reicht
@@ -278,7 +280,9 @@ spaeter ein `git pull` fuer beide. Bei `bitdm.net` steht das Lager auf einem
 eigenen Rechner; Grenzen und Begruendungen: `../docs/ZWISCHENLAGER.md`.
 
 **Der Name.** Die App leitet ihn vom Relay ab: aus `relay.example.org` wird
-`dateien.example.org`. Wer anders heissen will, baut die App zusaetzlich mit
+`dateien.example.org`. Heisst der Relay nicht `relay.…`, sucht sie das Lager unter
+demselben Namen; dann gehoeren die drei Pfade unten in dessen `server`-Block. Wer
+ganz anders heissen will, baut die App mit
 `--dart-define=BITDM_LAGER=https://<name>`. Auch hier gilt die graue Wolke:
 der Name zeigt direkt auf die Maschine.
 

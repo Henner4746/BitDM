@@ -55,7 +55,7 @@ extension _Kontaktweg on _HomeState {
   Widget _anfragenSammelzeile(int n) {
     final text = t('n_bedienung.offeneAnfragen').replaceFirst('{n}', '$n');
     void um() => setState(() => _eigeneAnfragenOffen = !_eigeneAnfragenOffen);
-    if (_apple != null) {
+    if (_eigeneForm) {
       return _appleListenZeile(
           _eigeneAnfragenOffen ? 'chevron.down' : 'chevron.right', text, um,
           key: const ValueKey('eigene-anfragen'));
@@ -102,7 +102,7 @@ extension _Kontaktweg on _HomeState {
   /// Nachricht, nicht das Datum: vertippt sich jemand, wartete er sonst fuer
   /// immer (t06, Fund 3).
   String _wartetWarum(Contact k) => st.serverKenntNicht(k.id)
-      ? t('n_leitung.idUnbekannt')
+      ? _unbekanntText
       : st.anfrageWartetAufPlatz(k)
           ? t('n_kontaktweg.nochNichtGesendet')
           : _wartetSeit(k);
@@ -116,7 +116,7 @@ extension _Kontaktweg on _HomeState {
   /// oeffnet sie ein kleines Blatt ([_anfrageBlatt]).
   Widget wartendeAnfrage(Contact k) {
     void auf() => unawaited(_anfrageBlatt(k.id));
-    if (_apple != null) {
+    if (_eigeneForm) {
       return _appleChatZeile(
         key: ValueKey('eigene-anfrage-${k.id}'),
         id: k.id,
@@ -203,6 +203,7 @@ extension _Kontaktweg on _HomeState {
                     style: mono(size: 12.5, color: p.ink, height: 1.5)),
               );
             }
+            if (_m3 != null) return _m3AnfrageInhalt(k, (tun) => Navigator.of(ctx).pop(tun));
             return SingleChildScrollView(
               key: const ValueKey('anfrage-blatt'),
               padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
@@ -233,7 +234,7 @@ extension _Kontaktweg on _HomeState {
                       style: mono(size: 12.5, color: p.ink, height: 1.5)),
                   const SizedBox(height: 6),
                   if (st.serverKenntNicht(id))
-                    Text(t('n_leitung.idUnbekannt'),
+                    Text(_unbekanntText,
                         style: mono(size: 11.5, color: p.ink, height: 1.5))
                   else
                   // Mit "nur in der Naehe" ging sie noch gar nicht hinaus.
@@ -315,6 +316,17 @@ extension _Kontaktweg on _HomeState {
 
   // ---- NAME BEIM HINZUFUEGEN ----
 
+  Widget _namensKasten(Widget feld) => _m3 != null
+      ? Padding(padding: const EdgeInsets.only(top: 12), child: _m3Feldkasten(feld))
+      : Container(
+          margin: const EdgeInsets.only(top: 10),
+          decoration: _deko(
+              color: p.surf2,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: p.line)),
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+          child: feld);
+
   /// "Name (freiwillig, siehst nur du)" unter dem Feld fuer die ID.
   ///
   /// ERST, WENN EINE ID DASTEHT. Vorher gibt es niemanden, der einen Namen
@@ -330,15 +342,8 @@ extension _Kontaktweg on _HomeState {
             ? const SizedBox.shrink()
             : _mitStrgEingabe(
                 sendReq,
-                Container(
-                  margin: const EdgeInsets.only(top: 10),
-                  decoration: _deko(
-                      color: p.surf2,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: p.line)),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
-                  child: Semantics(
+                _namensKasten(
+                  Semantics(
                     label: t('n_kontaktweg.nameFeld'),
                     child: TextField(
                       autofillHints: ausfuellen,
@@ -355,7 +360,7 @@ extension _Kontaktweg on _HomeState {
                       decoration: InputDecoration.collapsed(
                               hintText: t('n_kontaktweg.nameFeld'),
                               hintStyle: mono(size: 13, color: p.dim))
-                          .copyWith(counterText: ''),
+                          .copyWith(counterText: '', hintMaxLines: _m3 != null && _grosseSchrift ? 2 : null),
                     ),
                   ),
                 ),

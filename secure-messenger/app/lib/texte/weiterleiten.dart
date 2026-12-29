@@ -10,9 +10,7 @@ const Map<String, Map<String, String>> texteWeiterleiten = {
         'There is no chat to forward to yet. Add a contact first.',
     'weiterleiten.gruppe': 'Group',
     'weiterleiten.frage': 'Forward to {name}?',
-    'weiterleiten.erklaerung':
-        'It goes out as a new message from you, marked “Forwarded”. '
-            'Who wrote it originally is not sent along.',
+    'weiterleiten.erklaerung': 'It goes out as "Forwarded", without the original sender.',
     'weiterleiten.erklaerungDatei':
         'The file is encrypted and uploaded again for this.',
     'weiterleiten.laeuft': 'Forwarding …',
@@ -20,9 +18,7 @@ const Map<String, Map<String, String>> texteWeiterleiten = {
     'weiterleiten.vermerk': 'Forwarded',
     'weiterleiten.erstHolen':
         'Download the file first. Then you can forward it.',
-    'weiterleiten.wartet':
-        'Not forwarded to {name} yet. The file is waiting in that chat, you '
-            'can send it from there.',
+    'weiterleiten.wartet': 'Not forwarded to {name} yet. The file is waiting in that chat.',
     'weiterleiten.fehlgeschlagen': 'Forwarding didn’t work. Please try again.',
   },
   'de': <String, String>{
@@ -34,9 +30,7 @@ const Map<String, Map<String, String>> texteWeiterleiten = {
     'weiterleiten.gruppe': 'Gruppe',
     'weiterleiten.frage': 'An {name} weiterleiten?',
     'weiterleiten.erklaerung':
-        'Sie geht als neue Nachricht von dir raus, mit dem Vermerk '
-            '„Weitergeleitet“. Wer sie ursprünglich geschrieben hat, wird '
-            'nicht mitgeschickt.',
+        'Sie geht als „Weitergeleitet“ hinaus, ohne den ursprünglichen Absender.',
     'weiterleiten.erklaerungDatei':
         'Die Datei wird dafür noch einmal verschlüsselt hochgeladen.',
     'weiterleiten.laeuft': 'Wird weitergeleitet …',
@@ -44,9 +38,7 @@ const Map<String, Map<String, String>> texteWeiterleiten = {
     'weiterleiten.vermerk': 'Weitergeleitet',
     'weiterleiten.erstHolen':
         'Lade die Datei zuerst herunter. Dann kannst du sie weiterleiten.',
-    'weiterleiten.wartet':
-        'Noch nicht an {name} weitergeleitet. Die Datei wartet dort im Chat, '
-            'von da aus kannst du sie senden.',
+    'weiterleiten.wartet': 'Noch nicht an {name} weitergeleitet. Die Datei wartet dort im Chat.',
     'weiterleiten.fehlgeschlagen':
         'Weiterleiten hat nicht geklappt. Versuch es noch einmal.',
   },

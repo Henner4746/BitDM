@@ -14,14 +14,19 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart' hide showDialog;
 import 'package:flutter/material.dart' as material show showDialog;
 import 'package:flutter/rendering.dart' show RenderProxyBox;
-import 'package:flutter/services.dart' show HapticFeedback;
 
 import '../bewegung.dart';
 import '../core/glas.dart';
+import 'apple_haptik.dart';
 import 'apple_stil.dart';
 import 'apple_zeichen.dart';
 import 'glas_bewegung.dart';
 import 'glas_ebene.dart';
+import 'm3_fenster.dart';
+import 'm3_stil.dart';
+import 'm3_teile.dart';
+import 'retro_stil.dart';
+import 'retro_teile.dart';
 import 'systemschrift.dart';
 
 /// Druecken, Ueberfahren und Tastaturfokus fuer etwas, das man anklickt.
@@ -94,7 +99,7 @@ class _AppleDruckState extends State<AppleDruck> {
             ? null
             : (d) {
                 _setze(druck: false);
-                unawaited(HapticFeedback.mediumImpact());
+                AppleHaptik.gehalten();
                 widget.onHalten!(d.globalPosition);
               },
         onSecondaryTapUp: widget.onSecondaryTapUp,
@@ -170,7 +175,13 @@ class AppleKapsel extends StatelessWidget {
       enabled: an,
       label: text,
       child: AppleDruck(
-        onTap: onTap,
+        // DER ROTE HAUPTKNOPF IST DIE BESTAETIGUNG: danach ist etwas weg, und das spuert man.
+        onTap: an && haupt && warnend
+            ? () {
+                AppleHaptik.warnung();
+                onTap!();
+              }
+            : onTap,
         autofokus: autofokus,
         bau: (ueber, druck, fokus) => ExcludeSemantics(
           child: AppleRing(
@@ -417,18 +428,42 @@ class Rueckfrage extends StatelessWidget {
     this.insetPadding,
     this.shape,
     this.warnend = false,
+    this.vollbild = false,
   });
 
   final Widget? title, content;
   final List<Widget>? actions;
   final Color? backgroundColor;
   final bool scrollable, warnend;
+
+  /// Viel Inhalt: in "Material" auf dem Handy eine ganze Seite ([M3Fenster]).
+  final bool vollbild;
   final EdgeInsets? insetPadding;
   final ShapeBorder? shape;
 
   @override
   Widget build(BuildContext context) {
     final f = AppleStil.von(context);
+    if (f == null && M3Stil.von(context) != null) {
+      if ((vollbild, title) case (true, Text(data: final titel?))) {
+        return M3Fenster(
+            titel: titel,
+            knoepfe: [...?actions].cast<TextButton>(),
+            kind: switch (content!) {
+              // Die Breite gibt das Fenster vor.
+              SizedBox(width: _?, height: null, child: final c?) => c,
+              final c => c,
+            });
+      }
+      return M3Rueckfrage(
+          title: title, content: content, actions: actions, scrollable: scrollable,
+          insetPadding: insetPadding, warnend: warnend);
+    }
+    if (f == null && RetroStil.von(context) != null) {
+      return RetroRueckfrage(
+          title: title, content: content, actions: actions, scrollable: scrollable,
+          insetPadding: insetPadding, warnend: warnend);
+    }
     if (f == null) {
       return AlertDialog(
         title: title,
@@ -540,7 +575,10 @@ class Tafel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AppleStil.von(context) == null
-      ? Dialog(backgroundColor: backgroundColor, insetPadding: insetPadding, child: child)
+      ? Dialog(
+          backgroundColor: M3Stil.von(context) != null || RetroStil.von(context) != null ? null : backgroundColor,
+          insetPadding: insetPadding,
+          child: child)
       : Semantics(
           scopesRoute: true,
           explicitChildNodes: true,
@@ -559,7 +597,10 @@ class Auswahl extends StatelessWidget {
   Widget build(BuildContext context) {
     final f = AppleStil.von(context);
     if (f == null) {
-      return SimpleDialog(title: title, backgroundColor: backgroundColor, children: children);
+      return SimpleDialog(
+          title: title,
+          backgroundColor: M3Stil.von(context) != null || RetroStil.von(context) != null ? null : backgroundColor,
+          children: children);
     }
     return Semantics(
       scopesRoute: true,
@@ -612,6 +653,7 @@ Future<T?> showDialog<T>({
   required WidgetBuilder builder,
   bool barrierDismissible = true,
   Color? barrierColor,
+  bool useSafeArea = true,
 }) {
   if (_gehtSchonAuf(context)) return Future.value();
   if (!appleHand && !eigenesGlas || AppleStil.von(context) == null) {
@@ -619,6 +661,7 @@ Future<T?> showDialog<T>({
         context: context,
         builder: builder,
         barrierDismissible: barrierDismissible,
+        useSafeArea: useSafeArea,
         barrierColor: barrierColor);
   }
   final navigator = Navigator.of(context, rootNavigator: true);
@@ -945,15 +988,19 @@ Future<T?> zeigeBlatt<T>({
 }) {
   if (AppleStil.von(context) == null) {
     if (_gehtSchonAuf(context)) return Future.value();
+    // MATERIAL HAT SEINE EIGENE FLAECHE UND FORM fuer ein Blatt (m3_stil.dart).
+    // "RETRO" EBENSO (retro_stil.dart).
+    final m3 = M3Stil.von(context) != null || RetroStil.von(context) != null;
     return showModalBottomSheet<T>(
         context: context,
-        backgroundColor: backgroundColor,
+        backgroundColor: m3 ? null : backgroundColor,
         isScrollControlled: isScrollControlled,
         useSafeArea: useSafeArea || isScrollControlled,
-        shape: shape,
+        shape: m3 ? null : shape,
         // Flutters Vorgabe liest die Flaeche daneben als "Gitter" vor.
         barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-        builder: builder);
+        showDragHandle: RetroStil.von(context) != null ? false : null,
+        builder: RetroStil.von(context) != null ? (_) => RetroBlatt(builder: builder) : builder);
   }
   return showDialog<T>(
     context: context,
@@ -969,10 +1016,14 @@ Future<T?> zeigeBlatt<T>({
 
 /// Ein Kontextmenue auf Glas. [platz] legt es an den Zeiger.
 class GlasMenue extends StatelessWidget {
-  const GlasMenue({super.key, required this.platz, required this.breite, required this.child});
+  const GlasMenue(
+      {super.key, required this.platz, required this.breite, this.aus, required this.child});
 
   final SingleChildLayoutDelegate platz;
   final double breite;
+
+  /// Der Knopf oder der Finger, im Fenster gezaehlt: von dort waechst es.
+  final Offset? aus;
   final Widget child;
 
   @override
@@ -988,8 +1039,9 @@ class GlasMenue extends StatelessWidget {
     final auf = ModalRoute.of(context)?.animation;
     Widget tafel = GlasTafel(rundung: 28, menue: true, child: SizedBox(width: breite, child: child));
     if (auf != null && !Bewegung.aus(context)) {
-      tafel = ScaleTransition(
-          scale: Tween(begin: 0.8, end: 1.0)
+      tafel = WaechstAus(
+          punkt: aus,
+          weite: Tween(begin: aus == null ? 0.8 : 0.5, end: 1.0)
               .animate(CurvedAnimation(parent: auf, curve: const Cubic(.2, .9, .3, 1.15))),
           child: tafel);
     }

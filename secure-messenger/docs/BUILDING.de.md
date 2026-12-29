@@ -108,9 +108,19 @@ curl -fsSL https://raw.githubusercontent.com/Henner4746/BitDM/main/secure-messen
 > zwischen Instanzen. Zwei Leute an verschiedenen Relays können sich nicht
 > schreiben.
 
+In der App stellst du ihn unter **Einstellungen → Verbindung → Server** ein, oder
+schon im ersten Schritt des Einstiegs. BitDM prüft die Adresse, bevor es
+umschaltet. Was dabei mit Kontakten, Gruppen und wartenden Nachrichten passiert
+und wie man zurückkommt: [`docs/EIGENER-SERVER.md`](EIGENER-SERVER.md).
+
+Selbst bauen brauchst du die App nur, wenn sie von vornherein deinen Server
+mitbringen soll, etwa für die Web-App:
+`--dart-define=BITDM_RELAY=https://relay.beispiel.de`, dazu bei Bedarf
+`BITDM_LAGER` und `BITDM_RELAY_ONION`.
+
 Anhänge brauchen ein zweites, getrenntes Zwischenlager. Richte den Relay ein
-und vergiss das Lager, dann scheitern Anhänge mit einem Fehler, der wie ein
-Netzproblem aussieht. Siehe
+und vergiss das Lager, dann scheitern Anhänge. „Prüfen“ in der App sagt es dir
+vorher. Siehe
 [`docs/ZWISCHENLAGER.md`](ZWISCHENLAGER.md).
 
 ## Aufbau

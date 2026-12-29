@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../support/echte_schriften.dart';
 import '../support/verlauf_hilfe.dart';
+import '../support/zeichen_finder.dart';
 
 class _Kern extends FakeMessengerCore {
   final List<Contact> offen = [];
@@ -80,7 +81,7 @@ void main() {
     expect(oben(tester, eigene(0)), greaterThan(oben(tester, chat)),
         reason: 'die eigenen Anfragen draengen die Chats nach unten');
     expect(eigene(1), findsOneWidget);
-    expect(oben(tester, zeileMit('+ Notiz an mich')), greaterThan(oben(tester, eigene(1))));
+    expect(oben(tester, zeileMit(inMaterial ? 'Notiz an mich' : '+ Notiz an mich')), greaterThan(oben(tester, eigene(1))));
     expect(oben(tester, zeileMit('ANNEHMEN')), lessThan(oben(tester, chat)),
         reason: 'hier ist etwas zu tun');
   });

@@ -61,23 +61,12 @@ void main() {
     await tester.runAsync(() async => st.boot());
     await tester.pumpWidget(BitApp(state: st));
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('CREATE IDENTITY'));
+    await tester.tap(find.text('GET STARTED'));
     await tester.pump(const Duration(milliseconds: 600));
     await tester.runAsync(
           () async => Future<void>.delayed(const Duration(milliseconds: 10)));
     await tester.pump(const Duration(milliseconds: 600));
-    await woerterNotiert(tester);
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('SKIP FOR NOW'));
-    await tester.pump(const Duration(milliseconds: 400));
-    // Seit 23.11.2026 fragt die App, bevor es ohne Schutz weitergeht (SEC-H1).
-    await tester.tap(find.byKey(const ValueKey('ohne-schutz-weiter')));
-    await tester.pump(const Duration(milliseconds: 400));
-    // DAS ONBOARDING ENDET AUF "MEINE ID", NICHT AUF DER LISTE (main.dart,
-    // secureScreen: beide Knoepfe rufen go('id')). Ohne diesen Schritt
-    // pruefte der Test von dort aus und sagte etwas anderes, als er
-    // behauptet.
-    await tester.tap(find.text('CHATS'));
+    await bisInDieChats(tester);
     await tester.pump(const Duration(milliseconds: 400));
   }
 

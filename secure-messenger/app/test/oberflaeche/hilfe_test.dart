@@ -25,6 +25,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/woerter_probe_hilfe.dart';
+import '../support/zeichen_finder.dart';
 
 void main() {
   late AppState st;
@@ -210,17 +211,12 @@ void main() {
 
   /// Identitaet anlegen, ohne Schutz weiter, in die Einstellungen.
   Future<void> inDieEinstellungen(WidgetTester tester) async {
-    await tester.tap(find.text('CREATE IDENTITY'));
+    await tester.tap(find.text('GET STARTED'));
     await tester.pump(const Duration(milliseconds: 600));
     await tester.runAsync(
           () async => Future<void>.delayed(const Duration(milliseconds: 10)));
     await tester.pump(const Duration(milliseconds: 600));
-    await woerterNotiert(tester);
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('SKIP FOR NOW'));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.byKey(const ValueKey('ohne-schutz-weiter')));
+    await bisInDieChats(tester);
     await tester.pump(const Duration(milliseconds: 600));
     await tester.tap(find.text('SETTINGS'));
     await tester.pump(const Duration(milliseconds: 400));
@@ -310,8 +306,9 @@ void main() {
     await inDieEinstellungen(tester);
     await indieHilfe(tester);
 
-    await tester.tap(find.text('‹'));
+    await tester.tap(zeichen('‹'));
     await tester.pump(const Duration(milliseconds: 400));
+    await bisSieSteht(tester);
     expect(find.text('HELP'), findsNothing);
     expect(find.byKey(const ValueKey('hilfe-zeile')), findsOneWidget,
         reason: 'wir sind nicht in den Einstellungen gelandet');
@@ -379,9 +376,44 @@ void main() {
     expect(uebersicht, findsNothing);
   });
 
+  testWidgets('AM MAC NENNT DIE UEBERSICHT DIE TASTEN, DIE ES DORT GIBT (AP-028)', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    try {
+      await starte(tester, fenster: true);
+      await tester.sendKeyEvent(LogicalKeyboardKey.f1);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(uebersicht, findsOneWidget);
+      final texte = [
+        for (final e in find.descendant(of: uebersicht, matching: find.byType(Text)).evaluate())
+          (e.widget as Text).data ?? ''
+      ];
+      expect(texte, containsAll(['Keyboard shortcuts on the Mac', 'Command + Enter', 'Command + F',
+          'Command + N', 'Option + arrow key', 'Command + ,']));
+      expect(texte.where((s) => s.contains(RegExp(r'Ctrl|Alt|\bPC\b'))), isEmpty);
+      // Und "Befehl + Eingabe" tut, was dasteht.
+      await tester.tap(find.text('Close'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.text('I ALREADY USE BITDM'));
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.enterText(find.byType(TextField).first, 'eins zwei drei');
+      await tester.pump();
+      Set<String> da() => {
+            for (final e in find.byType(Text).evaluate()) (e.widget as Text).data ?? ''
+          };
+      final vorher = da();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(da().difference(vorher), isNotEmpty, reason: 'es geschah nichts');
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
   amPc('F1 ÖFFNET DIE ÜBERSICHT, auch beim ersten Bildschirm', (tester) async {
     await starte(tester, fenster: true);
-    expect(find.text('CREATE IDENTITY'), findsOneWidget);
+    expect(find.text('GET STARTED'), findsOneWidget);
     expect(uebersicht, findsNothing);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.f1);
@@ -404,7 +436,7 @@ void main() {
 
   amPc('DAS ? BLEIBT BEIM TEXT, wenn man in ein Feld schreibt', (tester) async {
     await starte(tester, fenster: true);
-    await tester.tap(find.text('I ALREADY HAVE 12 WORDS'));
+    await tester.tap(find.text('I ALREADY USE BITDM'));
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('RESTORE IDENTITY'), findsOneWidget);
 
@@ -435,6 +467,7 @@ void main() {
 
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump(const Duration(milliseconds: 400));
+    await bisSieSteht(tester);
     expect(find.text('HELP'), findsNothing);
     expect(find.byKey(const ValueKey('hilfe-zeile')), findsOneWidget);
   });

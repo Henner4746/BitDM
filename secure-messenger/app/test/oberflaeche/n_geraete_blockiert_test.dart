@@ -14,6 +14,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/woerter_probe_hilfe.dart';
+import '../support/zeichen_finder.dart';
 
 /// Ein Entwurfskern, in dem [nebenan] blockiert ist, ohne dass der Kontakt
 /// hier verschwindet — so kommt es vom anderen Geraet an.
@@ -79,17 +80,10 @@ void main() {
     await tester.runAsync(() async => st.boot());
     await tester.pumpWidget(BitApp(state: st));
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('CREATE IDENTITY'));
+    await tester.tap(find.text('GET STARTED'));
     await tester.pump(const Duration(milliseconds: 600));
     await warte(tester);
-    await woerterNotiert(tester);
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('SKIP FOR NOW'));
-    await tester.pump(const Duration(milliseconds: 400));
-    final ohne = find.byKey(const ValueKey('ohne-schutz-weiter'));
-    if (ohne.evaluate().isNotEmpty) await tester.tap(ohne);
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('CHATS').first);
+    await bisInDieChats(tester);
     await warte(tester);
   }
 
@@ -161,7 +155,7 @@ void main() {
     await tester.tap(find.byKey(ValueKey('chat-$id')).first);
     await warte(tester);
     expect(find.byKey(const ValueKey('chat-blockiert')), findsOneWidget);
-    await tester.tap(find.textContaining('DETAILS').first, warnIfMissed: false);
+    await tester.tap(kopfDetails.first, warnIfMissed: false);
     await warte(tester);
     Finder knopf(String k) => find.byWidgetPredicate((w) =>
         w is Text &&

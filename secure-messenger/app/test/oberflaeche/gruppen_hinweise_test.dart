@@ -67,17 +67,13 @@ void main() {
     await tester.runAsync(() async => st.boot());
     await tester.pumpWidget(BitApp(state: st));
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('CREATE IDENTITY'));
+    await tester.tap(find.text('GET STARTED'));
     for (var i = 0; i < 6; i++) {
       await tester.runAsync(
           () async => Future<void>.delayed(const Duration(milliseconds: 10)));
       await tester.pump(const Duration(milliseconds: 200));
     }
-    await woerterNotiert(tester);
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('SKIP FOR NOW'));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.byKey(const ValueKey('ohne-schutz-weiter')));
+    await bisInDieChats(tester);
     await tester.pump(const Duration(milliseconds: 400));
 
     final [k1, k2, ...] = st.aktiveKontakte.map((k) => k.id).toList();
@@ -88,7 +84,6 @@ void main() {
       await st.entferneAusGruppe(gid, k1);
       return gid;
     }))!;
-    await tester.tap(find.text('CHATS'));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('Grillen'));
     for (var i = 0; i < 4; i++) {

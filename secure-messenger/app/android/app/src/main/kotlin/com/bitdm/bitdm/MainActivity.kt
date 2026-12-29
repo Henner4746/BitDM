@@ -42,6 +42,7 @@ class MainActivity : FlutterFragmentActivity() {
 
     private var sprache: SprachKanal? = null
     private var schluesselfach: SchluesselfachKanal? = null
+    private var passwortmanager: PasswortmanagerKanal? = null
     /**
      * Was andere Apps an BitDM teilen. Siehe TeilenKanal.kt und TeilenEmpfang.kt.
      *
@@ -122,6 +123,11 @@ class MainActivity : FlutterFragmentActivity() {
             dienstVorweg = false
             EmpfangsDienst.stoppe()
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        passwortmanager?.sichtbar()
     }
 
     override fun onStop() {
@@ -213,6 +219,11 @@ class MainActivity : FlutterFragmentActivity() {
             flutterEngine.dartExecutor.binaryMessenger, SchluesselfachKanal.KANAL)
             .setMethodCallHandler(SchluesselfachKanal(this).also { schluesselfach = it })
 
+        // Ebenso der Passwortmanager: seine Auswahl legt sich ueber die Activity.
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger, PasswortmanagerKanal.KANAL)
+            .setMethodCallHandler(PasswortmanagerKanal(this).also { passwortmanager = it })
+
         // Einladungslinks. Dart holt den Link vom Start selbst ab ("holeLink"),
         // auch wenn er schon in onCreate kam, bevor es diesen Kanal gab.
         einladung.verbinde(flutterEngine.dartExecutor.binaryMessenger)
@@ -253,18 +264,6 @@ class MainActivity : FlutterFragmentActivity() {
                     // geht um einen einzigen Intent, und die Adresse ist
                     // ohnehin oeffentlich. Eine Abhaengigkeit dafuer waere
                     // mehr Angriffsflaeche als Nutzen.
-                    // Die Akzentfarbe des Systems — fuer das Thema "Material".
-                    // Ab Android 12 leitet das System sie aus dem Hintergrund-
-                    // bild ab (Material You). Darunter gibt es keine, und die
-                    // App nimmt ihre eigene Grundfarbe. Kein Paket dafuer: es
-                    // ist eine Zeile, und jede Abhaengigkeit ist Angriffsflaeche.
-                    "systemAkzent" -> {
-                        if (android.os.Build.VERSION.SDK_INT >= 31) {
-                            ergebnis.success(getColor(android.R.color.system_accent1_500))
-                        } else {
-                            ergebnis.success(null)
-                        }
-                    }
                     "teile" -> {
                         val text = aufruf.argument<String>("text")
                         if (text.isNullOrEmpty()) {
@@ -368,12 +367,14 @@ class MainActivity : FlutterFragmentActivity() {
         BitdmMaschine.loese(this)
         schluesselfach?.loese()
         schluesselfach = null
+        passwortmanager?.loese()
+        passwortmanager = null
         // Eine laufende Aufnahme darf das Schliessen nicht ueberleben.
         sprache?.raeumeAuf(dartBleibt = bleibt)
         sprache = null
         einladung.loese()
         val bote = flutterEngine.dartExecutor.binaryMessenger
-        for (name in listOf(SchluesselfachKanal.KANAL, SprachKanal.KANAL,
+        for (name in listOf(SchluesselfachKanal.KANAL, PasswortmanagerKanal.KANAL, SprachKanal.KANAL,
                 EinladungsKanal.KANAL, TeilenKanal.KANAL, kanal)) {
             bote.setMessageHandler(name, null)
         }

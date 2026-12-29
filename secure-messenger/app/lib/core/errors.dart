@@ -132,6 +132,12 @@ class NurNahbereichException extends MessengerException {
       : super('nur in der Naehe: dafuer braeuchte es einen Server');
 }
 
+/// Die Datei liegt auf dem Server, der vor dem Umstellen galt
+/// (serverwechsel.dart). Dort zurueck, laesst sie sich wieder laden.
+class AnhangAmAnderenServer extends MessengerException {
+  const AnhangAmAnderenServer() : super('die Datei liegt auf dem anderen Server');
+}
+
 /// Bearbeiten oder "fuer alle loeschen" ist fuer diese Nachricht nicht (mehr)
 /// erlaubt — fremde Nachricht, zu alt, zu oft bearbeitet, schon geloescht.
 ///

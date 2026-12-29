@@ -87,9 +87,20 @@ extension AnzeigeWennZu on AppState {
       : einstellungen.sprache ?? _anzeigeMerker?.sprache;
 
   /// Das gewaehlte Thema.
+  ///
+  /// OHNE IDENTITAET GILT DAS EINER NEUEN INSTALLATION ([AppState.neuesThema]). Nach dem
+  /// Panik-Wort also genau dasselbe wie auf einem Geraet, auf dem BitDM nie war
+  /// (test/oberflaeche/m3_panik_test.dart). Nicht, wenn hier noch alte Daten liegen: dann war
+  /// schon jemand da, und dem wechselt die App ihr Aussehen nicht.
   String get anzeigeThemaId => _einstellungenBekannt
       ? einstellungen.thema
-      : _anzeigeMerker?.thema ?? einstellungen.thema;
+      : _anzeigeMerker?.thema ??
+          (bereit &&
+                  !hatIdentitaet &&
+                  !alteDaten &&
+                  einstellungen.thema == const AppPreferences().thema
+              ? AppState.neuesThema
+              : einstellungen.thema);
 
   /// Die Schriftgroesse der App, als Stufe ([schriftFaktorVon]).
   String get anzeigeSchrift => _einstellungenBekannt

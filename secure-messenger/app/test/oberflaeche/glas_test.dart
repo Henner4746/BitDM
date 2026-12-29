@@ -378,7 +378,7 @@ void main() {
       kern.simulateExistingIdentity = false;
       await auf(tester, TargetPlatform.macOS, groesse: groesse, thema: 'liquidGlass', () async {
         expect(farben(tester), isNotNull);
-        final los = find.text('Identität erstellen');
+        final los = find.text('Los geht’s');
         await tester.ensureVisible(los);
         await tippe(tester, los);
         await warte(tester);

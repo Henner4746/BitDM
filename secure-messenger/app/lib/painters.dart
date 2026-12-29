@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import 'core/bit_hash.dart';
 import 'oberflaeche/apple_stil.dart';
+import 'oberflaeche/m3_stil.dart';
+import 'oberflaeche/retro_stil.dart';
 
 // 3x3 deterministic identicon
 class Identicon extends StatelessWidget {
@@ -14,8 +16,8 @@ class Identicon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final h = bitHash(id);
-    // Im Thema "Liquid Glass" rund, aus derselben Zahl.
-    if (AppleStil.von(context) != null) {
+    // In "Liquid Glass" und "Material" rund, aus derselben Zahl.
+    if (AppleStil.von(context) != null || M3Stil.von(context) != null) {
       return CustomPaint(size: Size.square(size), painter: _RundesBild(h));
     }
     final cells = <Widget>[];
@@ -23,8 +25,9 @@ class Identicon extends StatelessWidget {
       final v = (h >> (i * 3)) % pal.length;
       cells.add(Container(color: pal[(v + i) % pal.length]));
     }
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(radius),
+    final retro = RetroStil.von(context);
+    final bild = ClipRRect(
+      borderRadius: BorderRadius.circular(retro != null ? 0 : radius),
       child: SizedBox(
         width: size,
         height: size,
@@ -36,6 +39,12 @@ class Identicon extends StatelessWidget {
         ),
       ),
     );
+    return retro == null
+        ? bild
+        : DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: RetroKasten(retro, RetroArt.zettel),
+            child: bild);
   }
 }
 

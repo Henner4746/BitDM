@@ -13,18 +13,22 @@ import 'dart:io';
 
 import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/app_lock.dart';
+import 'package:bitdm/core/einladung_eingang.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/lock/vault_store.dart';
+import 'package:bitdm/core/net/eigener_server.dart';
 import 'package:bitdm/core/secret_store.dart';
 import 'package:bitdm/data.dart' show textFuer;
 import 'package:bitdm/main.dart';
 import 'package:bitdm/themen.dart';
 import 'package:flutter/material.dart' hide ConnectionState;
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/einst.dart';
 import '../support/n_dialoge_hilfe.dart' show aufPlattform;
+import '../support/zeichen_finder.dart';
 
 class FakeBasis implements SecretStore {
   Uint8List? inhalt = Uint8List.fromList(List.generate(16, (i) => i + 7));
@@ -111,7 +115,7 @@ void main() {
   /// Der erste Bildschirm, und nichts, das verraet, dass eben etwas geschah.
   void wieNeu(String wo) {
     expect(st.hatIdentitaet, isFalse, reason: '$wo: nicht geloescht');
-    expect(find.text('CREATE IDENTITY'), findsOneWidget, reason: '$wo: nicht am Anfang');
+    expect(find.text('GET STARTED'), findsOneWidget, reason: '$wo: nicht am Anfang');
     expect(find.byType(SnackBar), findsNothing, reason: '$wo: eine Meldung');
     expect(find.byType(AlertDialog), findsNothing, reason: '$wo: ein Dialog blieb offen');
     expect(find.byType(SimpleDialog), findsNothing, reason: '$wo: ein Dialog blieb offen');
@@ -230,9 +234,134 @@ void main() {
     await tester.tap(find.text('ENTSPERREN'));
     await bisWeg(tester);
     wieNeu('Kaltstart');
-    expect(anzeigeThema.value.id, grundthema);
+    // Wie auf einem Geraet, auf dem BitDM nie war.
+    expect(anzeigeThema.value.id, inMaterial || inRetro ? AppState.neuesThema : grundthema);
     expect(st.anzeigeAblage!.existiert(), isFalse);
     await warte(tester, 12);
+  });
+
+  // SCHRITT 1 DES EINSTIEGS IST DAS BILD DANACH. Verglichen wird gezeichnet, Punkt fuer Punkt:
+  // eine Liste von Dingen, die fehlen sollen, vergisst das naechste, das dazukommt.
+  group('PUNKT FUER PUNKT WIE EINE FRISCHE INSTALLATION', () {
+    final rahmen = GlobalKey();
+
+    Future<Uint8List> bild(WidgetTester tester) async {
+      // Alle Uebergaenge zu Ende, aber keine 40 Sekunden: dann verschiebt der Einbrennschutz
+      // das Bild (einbrennschutz.dart).
+      await warte(tester, 6);
+      return (await tester.runAsync(() async {
+        final i = await (rahmen.currentContext!.findRenderObject()! as RenderRepaintBoundary)
+            .toImage();
+        return (await i.toByteData())!.buffer.asUint8List();
+      }))!;
+    }
+
+    Future<void> zeige(WidgetTester tester, {Einladungseingang? einladungen}) async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(RepaintBoundary(
+          key: rahmen, child: BitApp(state: st, einladungen: einladungen)));
+      await warte(tester);
+    }
+
+    Future<Uint8List> frisch(WidgetTester tester) async {
+      await tester.binding.setSurfaceSize(const Size(420, 860));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final eigener = st;
+      st = AppState(FakeMessengerCore());
+      await tester.runAsync(() => st.boot());
+      await zeige(tester);
+      expect(find.byKey(const ValueKey('schritt-1')), findsOneWidget);
+      final aus = await bild(tester);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 2));
+      st.dispose();
+      st = eigener;
+      return aus;
+    }
+
+    void gleich(Uint8List a, Uint8List b, String wo) {
+      expect(a.length, b.length, reason: wo);
+      var anders = 0;
+      for (var i = 0; i < a.length; i++) {
+        if (a[i] != b[i]) anders++;
+      }
+      expect(anders, 0, reason: '$wo: $anders Werte weichen von einer frischen Installation ab');
+    }
+
+    /// Alles eingestellt, was ein Rest sein koennte: Karten, Thema, Sprache, Tor, Schrift.
+    Future<void> eingerichtet(WidgetTester tester) async {
+      await tester.runAsync(() => st.setzeEinstellungen(st.einstellungen.copyWith(
+          thema: 'papier',
+          sprache: 'de',
+          schriftGroesse: 'gross',
+          hoherKontrast: true,
+          tor: true,
+          woerterPruefen: true,
+          woerterGefragt: true,
+          schutzAnbieten: true)));
+      await warte(tester);
+    }
+
+    testWidgets('NACH DEM PANIK-WORT, mit Karte, Thema, Sprache, Schrift und Tor davor',
+        (tester) async {
+      final neu = await frisch(tester);
+      await tester.runAsync(() async {
+        await st.boot();
+        await st.fuegePasswortHinzu(_echtes);
+        expect(await st.bestaetigeMitPasswort(_echtes), isTrue);
+        await st.setzePanikPasswort(_panik);
+      });
+      await zeige(tester);
+      await eingerichtet(tester);
+      expect(find.byKey(const ValueKey('woerter-karte')), findsOneWidget, reason: 'Voraussetzung');
+      expect(anzeigeThema.value.id, 'papier', reason: 'Voraussetzung');
+      await tester.tap(find.byKey(const ValueKey('karte-zu')));
+      await warte(tester);
+
+      // Als waere er vom Einstieg uebrig.
+      st.serverBeimStart = EigenerServer(Uri.parse('https://relay.beispiel.de'));
+      await tester.runAsync(() => st.sperreWieder());
+      await warte(tester);
+      await tester.enterText(find.byKey(const ValueKey('sperre-passwort')), _panik);
+      await tester.tap(find.text('ENTSPERREN'));
+      await bisWeg(tester);
+      wieNeu('Panik-Wort');
+      gleich(await bild(tester), neu, 'Panik-Wort');
+      expect(st.torBeimStart, isFalse);
+      expect(st.eigenerServer, isNull);
+      expect(st.einstellungen.woerterPruefen, isFalse);
+      expect(st.einstellungen.schutzAnbieten, isFalse);
+    });
+
+    for (final (wo, schritte) in [
+      ('mitten in Schritt 2', <String>['mehr-dazu-woerter']),
+      ('mitten in Schritt 3', <String>['woerter-spaeter']),
+      ('im Chat danach', <String>['woerter-spaeter', 'erstkontakt-weiter']),
+    ]) {
+      testWidgets('GELOESCHT $wo, mit einer Einladung, Tor und eigenem Server vom Start', (tester) async {
+        final neu = await frisch(tester);
+        st.dispose();
+        st = AppState(FakeMessengerCore());
+        await tester.runAsync(() => st.boot());
+        final eingang = Einladungseingang()..nimmId('bitdmneuerfreund234567abcdefghijklmnop');
+        await zeige(tester, einladungen: eingang);
+        await tester.tap(find.byKey(const ValueKey('tor-beim-start')));
+        await tester.runAsync(
+            () => st.stelleServerUm(EigenerServer(Uri.parse('https://relay.beispiel.de'))));
+        await warte(tester);
+        expect(find.textContaining('relay.beispiel.de'), findsOneWidget, reason: 'Voraussetzung');
+        for (final k in ['einstieg-los', ...schritte]) {
+          await tester.ensureVisible(find.byKey(ValueKey(k)));
+          await tester.pump(const Duration(milliseconds: 350));
+          await tester.tap(find.byKey(ValueKey(k)));
+          await warte(tester);
+        }
+        await tester.runAsync(() => st.allesLoeschen());
+        await warte(tester);
+        gleich(await bild(tester), neu, wo);
+        await tester.pump(const Duration(seconds: 2));
+      });
+    }
   });
 
   testWidgets('WER SELBST IN RUHE LOESCHT, LIEST WEITER, DASS ALLES WEG IST', (tester) async {
@@ -244,7 +373,7 @@ void main() {
     await warte(tester);
     await tester.tap(find.text('DELETE').last);
     await bisWeg(tester);
-    expect(find.text('CREATE IDENTITY'), findsOneWidget);
+    expect(find.text('GET STARTED'), findsOneWidget);
     expect(find.textContaining('All BitDM data on this device was deleted'), findsOneWidget);
   });
 }

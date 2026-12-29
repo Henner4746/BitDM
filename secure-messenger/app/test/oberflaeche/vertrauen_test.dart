@@ -44,7 +44,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     // Genau der Knopf: seit Dezember 2026 nennt auch der Satz darueber
     // ('b3', "... with your 12 words.") die 12 Woerter.
-    await tester.tap(find.text('I ALREADY HAVE 12 WORDS'));
+    await tester.tap(find.text('I ALREADY USE BITDM'));
     await warte(tester);
   }
 

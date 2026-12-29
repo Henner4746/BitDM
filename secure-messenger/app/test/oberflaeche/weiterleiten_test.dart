@@ -254,16 +254,10 @@ void main() {
       await tester.runAsync(() async => st.boot());
       await tester.pumpWidget(BitApp(state: st));
       await tester.pump(const Duration(milliseconds: 400));
-      await tester.tap(find.text('CREATE IDENTITY'));
+      await tester.tap(find.text('GET STARTED'));
       await tester.pump(const Duration(milliseconds: 600));
       await warte(tester, 600);
-      await woerterNotiert(tester);
-      await tester.pump(const Duration(milliseconds: 400));
-      await tester.tap(find.text('SKIP FOR NOW'));
-      await tester.pump(const Duration(milliseconds: 400));
-      await tester.tap(find.byKey(const ValueKey('ohne-schutz-weiter')));
-      await tester.pump(const Duration(milliseconds: 400));
-      await tester.tap(find.text('CHATS'));
+      await bisInDieChats(tester);
       await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(
           find.byWidgetPredicate(
@@ -293,7 +287,7 @@ void main() {
 
       await tester.tap(find.byKey(ValueKey('weiterleiten-ziel-$ziel')));
       await warte(tester);
-      expect(textEgalWie('is not sent along'), findsOneWidget,
+      expect(textEgalWie('without the original sender'), findsOneWidget,
           reason: 'die Rueckfrage sagt nicht, was mitgeht');
       expect(st.verlaufVon(ziel).where((m) => m.weitergeleitet), isEmpty,
           reason: 'vor dem Bestaetigen darf nichts hinausgehen');

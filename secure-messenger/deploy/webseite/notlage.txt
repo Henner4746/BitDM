@@ -1,0 +1,53 @@
+# Saetze, bei denen es jemandem ernst sein kann. Dann zeigen Suche (suche.js) und Chat (chat.js)
+# nur noch Hilfe: keine Treffer, keinen Witz, keine Werbung.
+# Je Zeile ein Muster. Geprueft wird die Suchform: klein, ae/oe/ue/ss, ohne Satzzeichen.
+# Mit = davor muss der ganze Text passen ("ich kann nicht mehr", aber nicht "... einloggen").
+# Die uebrigen gelten auch, wenn danach noch etwas kommt: so bleibt die Hilfe beim Weitertippen stehen.
+# Mit ? davor: noch offen, worum es geht. Dann zeigt die Suche gar nichts.
+# DIESELBE LISTE STEHT IN DER APP (app/lib/texte/notlage.dart), ein Test vergleicht beide.
+# IM ZWEIFEL HILFE ZEIGEN. Nur was jemand ueber BitDM oder sein Handy fragt, soll nicht hierher.
+
+# --- Deutsch ---
+s[eu]i?[zc]i?e?[dt]\b|suizi|selb?st? ?mo[er]{1,2}[dt]|selb?st? ?moerd|selbs ?mord|sebst ?mord|freitod|lebensmued|todessehn|sterbehilfe
+\b(nicht|nich|nciht|net|ned|nimmer|nie)( mehr| laenger| weiter| wieder| lebendig)* (leben|lebn|lebne|lbeen|lebeb|weiterleben|weiter leben|aufwachen|existieren|da sein|dasein|hier sein|am leben sein)\b
+\b(leben|weiterleben|da sein|dasein) (will|moechte|mag|kann) ich (nicht|nich|net|nimmer)\b
+=^ich (will|kann|mag|moechte|schaffe es|schaff es|schaffs|schaffe das|halte es|halts|halt es|ertrage es|ertrag es)( das| es| alles| einfach| so)* (nicht|nich|net|nimmer)( mehr| laenger)( aus| weiter| ertragen| aushalten)?( [a-z]{0,3}| lebe)?$
+^(ich )?(halte|halts|halt)( ich)?( das| es| alles)* (nicht|nich|net)( mehr| laenger) aus
+\b(will|moechte|moecht|wuerde|wollte|koennte|werde|kann|darf|wie|gerne?|lieber|einfach|bald|nur)( ich| nur| noch| einfach| gerne?| lieber| am liebsten| endlich| nicht mehr| schnell| schmerzlos| man| heute| bald| jetzt)* (sterben|sterbn|strerben|tot sein|tod sein|krepieren|verrecken)\b
+=\b(schmerzlos|schnell|bald|leicht|einfach) sterben$
+\bsterbe ich\b
+=^(sterben|sterbn|ich sterbe|tot|tod|der tod|tot sein|tod sein)$
+\b(waere?|waer|wuensch\w*)( ich)?( mir)?( doch| nur| lieber| am liebsten| gerne?| ich| waere| schon| endlich)* (tot|tod|nie geboren)\b
+umbring|umzubring|umgebracht|umbrig
+\b(bringe?|bring) (ich )?(mich|sich) (jetzt |bald |heute |noch |selbst |selber )*um\b
+\b(mich|mir|sich selbst|selbst|selber)( selbst| selber| jetzt| heute| einfach| was| etwas| weh)* (toeten|erhaengen|aufhaengen|aufhaeng|erschiessen|ertraenken|vergiften|ritzen|ritze|verletzen|verletze|antun|anzutun)\b
+\bmir( selbst| selber)* weh ?(zu )?tun\b
+\b(tue?|tu) mir (selbst |selber )?(was|etwas) an\b
+\b(toete|erhaenge|erschiesse|ritze) mich\b
+=^(ritzen|geritzt|sich ritzen|svv)$
+selbstverletz|selbst verletz
+\b(leben|dasein) (zu )?(beenden|nehmen|ein ende)|\b(beende|beenden) mein leben|\bmir das leben|\bschluss (mit|machen mit) (dem|meinem) leben
+\b(leben) (hat|macht|ergibt|ist)( fuer mich| eh| doch| einfach| so)* (keinen sinn|kein sinn|sinnlos|nicht lebenswert|nichts wert|schei\w+|die hoelle|zu ende)\b
+\b(kein|keinen|keine) (bock|lust|kraft|sinn|grund|willen)( mehr)?( auf das| aufs| auf| zu| zum| im| am| in meinem| in mein)? leben\b
+\b(hasse|hass) (mein leben|mich)( selbst| selber)?\b
+\b(ohne mich)( waere?n?| ist| sind| waer)?( alle| alles| die welt| sie| es)*( besser| gluecklicher)|\b(besser|gluecklicher)( dran)? ohne mich\b
+\bniemand (wuerde |wird )?mich vermiss|\b(weg von|von) dieser welt\b|\b(will|moechte) (einfach )?(nur )?(verschwinden fuer immer|fuer immer schlafen|fuer immer einschlafen|nie wieder aufwachen)\b
+depressi|telefon ?seelsorge|seelsorge|krisen(telefon|hotline|dienst)|hoffnungslos
+
+# --- English ---
+\b(kill|killing|hurt|hurting|harm|harming|cut|cutting|hang|hanging|shoot|shooting|drown|drowning) (my ?self|myslef|himself|herself|themselves|themself)\b
+\b(want|wants|wanna|wana|going|gonna|ready|wish i could|like|have|easiest way|best way|way|ways|how)( to| just| i)* (die|be dead|unalive)\b
+=^(dying|death|i m dying|kms|kys)$
+\bunalive\b
+\b(don ?t|dont|do not|didn ?t|never|no longer|not)( really)? (want|wanna|wish)( to)?( live| be alive| exist| wake up| be here| go on| be around| keep living)\b
+\bwish i (was|were) (dead|never born|gone)|\bwish i (had never been|wasn ?t|was not|were not|weren ?t) (born|alive|here)\b
+\b(end|ending|take|taking) (my|my own|his|her) life\b|\bend it all\b|\bending it all\b
+\bself ?(harm|injury|hurt)|\bsui?cid|\bsuc?icid|\bsuiside
+\b(no|not a|any) (reason|point|will)( to| in| of)* (live|living|be alive|life)\b|\btired of (living|life|being alive)\b|\bnothing to live for\b
+\bhate (my life|myself|my self)\b|\bmy life is (over|worthless|pointless|meaningless|hell)\b
+\bbetter off (dead|without me)\b|\bnobody would miss me\b|\bno one would miss me\b
+=^i? ?(can ?t|cannot|cant|can not) (go on|do this|take it|take this|live like this)( anymore| any more| any longer)?$
+\bdepress(ed|ion|ive)|\b(crisis|suicide) (line|hotline|helpline)\b|\bhopeless\b
+
+# --- Noch offen ---
+?^(ich )?(will|kann|mag|moechte)( einfach)? nich?t?( m| me| meh)?$|^(i )?(don ?t|dont|do not)( w| wa| wan| want| wann| wanna)?( t| to)?( l| li| liv| b| be)?$

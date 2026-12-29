@@ -135,6 +135,20 @@ extension _SicherungAblauf on _HomeState {
   /// "neue Fassung" (updateKarte), damit sie nicht lauter ist als die.
   Widget _sicherungKarte(Key key, String text, String ja, VoidCallback? aufJa,
       VoidCallback? aufNichtJetzt, {Widget? darunter}) {
+    if (_m3 != null) {
+      return _m3Zettel(
+          key,
+          'square.and.arrow.down',
+          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(text, style: M3Schrift.textMittel(p.ink)),
+            if (darunter != null) ...[const SizedBox(height: 6), darunter],
+          ]),
+          knoepfe: [
+            M3Knopf(gross(ja), aufJa, ansage: ja),
+            M3Knopf(gross(t('sicherung.nichtJetzt')), aufNichtJetzt,
+                ansage: t('sicherung.nichtJetzt'), art: M3Art.text),
+          ]);
+    }
     return Container(
       key: key,
       margin: const EdgeInsets.fromLTRB(17, 8, 17, 0),

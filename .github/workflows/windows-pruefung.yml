@@ -22,7 +22,7 @@ on:
     inputs:
       alt:
         description: Von welcher Fassung aus aktualisiert wird (Tag)
-        default: v2.3.1
+        default: v3.0.0
       relay:
         description: Relay im Testbau (nie bitdm.net)
         default: http://127.0.0.1:8080

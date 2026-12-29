@@ -10,14 +10,8 @@
 const Map<String, Map<String, String>> texteSpitznamen = {
   'en': <String, String>{
     // Ersetzt 'noNames' unter der Chatliste.
-    'spitznamen.liste':
-        'Contacts appear as an ID and a pattern. You can give each one a name '
-            'that only you see: open the chat and tap the contact at the top.',
     'spitznamen.titel': 'Name for you',
-    'spitznamen.hinweis':
-        'Only you see it, on this device and on your other devices. The '
-            'other person never learns it. A backup or a chat export you make '
-            'yourself includes it.',
+    'spitznamen.hinweis': 'Only you see it, on your other devices too. A chat export includes it.',
     'spitznamen.keiner': 'No name yet',
     'spitznamen.geben': 'Add name',
     'spitznamen.aendern': 'Change name',
@@ -25,15 +19,10 @@ const Map<String, Map<String, String>> texteSpitznamen = {
     'spitznamen.loeschen': 'Remove name',
   },
   'de': <String, String>{
-    'spitznamen.liste':
-        'Kontakte erscheinen als ID und Muster. Du kannst jedem einen Namen '
-            'geben, den nur du siehst: Öffne den Chat und tippe oben auf den '
-            'Kontakt.',
     'spitznamen.titel': 'Name für dich',
     'spitznamen.hinweis':
-        'Nur du siehst ihn, auf diesem und auf deinen anderen Geräten. Die '
-            'andere Person erfährt ihn nie. Eine Sicherung oder ein '
-            'Chat-Export, den du selbst machst, nimmt ihn mit.',
+        'Nur du siehst ihn, auch auf deinen anderen Geräten. Ein Chat-Export nimmt ihn '
+            'mit.',
     'spitznamen.keiner': 'Noch kein Name',
     'spitznamen.geben': 'Name geben',
     'spitznamen.aendern': 'Name ändern',

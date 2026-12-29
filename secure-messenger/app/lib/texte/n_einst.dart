@@ -8,7 +8,7 @@
 const Map<String, Map<String, String>> texteNEinst = {
   'en': <String, String>{
     'n_einst.suche': 'Search settings',
-    'n_einst.nichts': 'Nothing found. Try another word, such as “password” or “photos”.',
+    'n_einst.nichts': 'Nothing found. Try another word.',
     // Gruppen
     'n_einst.schutz': 'Protection',
     'n_einst.nachrichten': 'Messages',
@@ -26,7 +26,7 @@ const Map<String, Map<String, String>> texteNEinst = {
     // Was gerade gilt
     'n_einst.an': 'on',
     'n_einst.aus': 'off',
-    'n_einst.sperreAus': 'Off. Anyone holding this device can read along.',
+    'n_einst.sperreAus': 'Off. Anyone with this device can read along',
     'n_einst.sperrtSofort': 'locks at once',
     'n_einst.sperrtNach': 'locks after {frist}',
     'n_einst.sperrtNie': 'never locks by itself',
@@ -46,19 +46,17 @@ const Map<String, Map<String, String>> texteNEinst = {
     'n_einst.lesbar': 'Easier to read',
     'n_einst.jetzt': 'Right now',
     'n_einst.vorher': 'Set up beforehand',
-    'n_einst.panikBraucht':
-        'Entered on the lock screen, it deletes everything. It needs an app lock first: set one up here.',
+    'n_einst.panikBraucht': 'Deletes everything. Needs an app lock first',
     'n_einst.aufteilen': 'Split your 12 words',
-    'n_einst.leseSub': 'Your contacts see that you have read their message.',
-    'n_einst.tippSub': 'Shows that you are typing. Only visible if both sides have it on.',
-    'n_einst.selbstSub':
-        'What you send disappears after this time. You can choose something else in each chat.',
+    'n_einst.leseSub': 'Your contacts see what you have read',
+    'n_einst.tippSub': 'Only if both of you have it on',
+    'n_einst.selbstSub': 'Applies to everything you send from now on',
     'n_einst.spaeterErst': 'Write your message first',
-    'n_einst.holenSub':
-        'Photos and voice messages up to 10 MB from your contacts, in the chat you have open. Never over Tor.',
+    'n_einst.holenSub': 'Up to 10 MB, only in the open chat, never over Tor',
     // Nur fuer die Suche
     'n_einst.w_id': 'id qr code address share invite',
     'n_einst.w_woerter': 'recovery phrase seed words backup restore',
+    'n_einst.w_pruefen': 'verify test recovery phrase note correct',
     'n_einst.w_aufteilen': 'trusted contacts friends shamir parts recovery phrase',
     'n_einst.w_geraete': 'device computer laptop tablet second phone link pair sign out',
     'n_einst.w_bild': 'key picture art fingerprint identicon pattern',
@@ -83,6 +81,7 @@ const Map<String, Map<String, String>> texteNEinst = {
     'n_einst.w_folgen': 'scroll jump newest',
     'n_einst.w_effekt': 'animation decrypt effect cipher',
     'n_einst.w_test': 'connection test server problem offline error internet',
+    'n_einst.w_server': 'server own self host relay address bitdm.net',
     'n_einst.w_tor': 'tor onion orbot proxy ip address anonymous vpn',
     'n_einst.w_tarn': 'cover traffic hide',
     'n_einst.w_naehe': 'bluetooth nearby radio without internet pass on relay',
@@ -96,7 +95,7 @@ const Map<String, Map<String, String>> texteNEinst = {
   },
   'de': <String, String>{
     'n_einst.suche': 'Einstellung suchen',
-    'n_einst.nichts': 'Nichts gefunden. Versuch ein anderes Wort, etwa „Passwort“ oder „Fotos“.',
+    'n_einst.nichts': 'Nichts gefunden. Versuch ein anderes Wort.',
     // Gruppen
     'n_einst.schutz': 'Schutz',
     'n_einst.nachrichten': 'Nachrichten',
@@ -114,7 +113,7 @@ const Map<String, Map<String, String>> texteNEinst = {
     // Was gerade gilt
     'n_einst.an': 'an',
     'n_einst.aus': 'aus',
-    'n_einst.sperreAus': 'Aus. Wer dieses Gerät in der Hand hat, kann mitlesen.',
+    'n_einst.sperreAus': 'Aus. Jeder mit diesem Gerät kann mitlesen',
     'n_einst.sperrtSofort': 'sperrt sofort',
     'n_einst.sperrtNach': 'sperrt nach {frist}',
     'n_einst.sperrtNie': 'sperrt nie von selbst',
@@ -134,19 +133,17 @@ const Map<String, Map<String, String>> texteNEinst = {
     'n_einst.lesbar': 'Besser lesbar',
     'n_einst.jetzt': 'Sofort',
     'n_einst.vorher': 'Vorher einrichten',
-    'n_einst.panikBraucht':
-        'Am Sperrbildschirm eingegeben, löscht es alles. Dafür braucht es erst eine App-Sperre: hier einrichten.',
+    'n_einst.panikBraucht': 'Löscht alles. Braucht erst eine App-Sperre',
     'n_einst.aufteilen': '12 Wörter aufteilen',
-    'n_einst.leseSub': 'Deine Kontakte sehen, dass du ihre Nachricht gelesen hast.',
-    'n_einst.tippSub': 'Zeigt, dass du gerade schreibst. Nur sichtbar, wenn beide Seiten sie anhaben.',
-    'n_einst.selbstSub':
-        'Was du schickst, verschwindet nach dieser Zeit. In jedem Chat kannst du etwas anderes wählen.',
+    'n_einst.leseSub': 'Deine Kontakte sehen, was du gelesen hast',
+    'n_einst.tippSub': 'Nur, wenn ihr es beide anhabt',
+    'n_einst.selbstSub': 'Gilt für alles, was du ab jetzt schickst',
     'n_einst.spaeterErst': 'Schreib erst deine Nachricht',
-    'n_einst.holenSub':
-        'Fotos und Sprachnachrichten bis 10 MB von deinen Kontakten, in der Unterhaltung, die du offen hast. Nie über Tor.',
+    'n_einst.holenSub': 'Bis 10 MB, nur im offenen Chat, nie über Tor',
     // Nur fuer die Suche
     'n_einst.w_id': 'id qr code adresse teilen einladen',
     'n_einst.w_woerter': 'wiederherstellung phrase seed zwölf 12 wörter passphrase',
+    'n_einst.w_pruefen': 'kontrolle abfrage testen notiz richtig zwölf 12 wörter',
     'n_einst.w_aufteilen': 'vertrauenskontakte freunde teile stücke wiederherstellung zwölf 12 wörter',
     'n_einst.w_geraete': 'gerät computer rechner laptop tablet zweites handy koppeln abmelden',
     'n_einst.w_bild': 'schlüsselbild muster fingerabdruck punkte',
@@ -171,6 +168,7 @@ const Map<String, Map<String, String>> texteNEinst = {
     'n_einst.w_folgen': 'scrollen springen neueste',
     'n_einst.w_effekt': 'animation entschlüsseln effekt chiffre',
     'n_einst.w_test': 'verbindungstest server problem offline fehler internet',
+    'n_einst.w_server': 'server eigener selbst betreiben relay adresse bitdm.net',
     'n_einst.w_tor': 'tor onion orbot proxy ip adresse anonym vpn',
     'n_einst.w_tarn': 'verbergen beobachten',
     'n_einst.w_naehe': 'bluetooth nah funk ohne internet weiterreichen',

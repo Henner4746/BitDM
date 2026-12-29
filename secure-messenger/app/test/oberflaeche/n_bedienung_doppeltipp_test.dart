@@ -12,6 +12,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/verlauf_hilfe.dart';
+import '../support/zeichen_finder.dart';
 
 void main() {
   /// Tippt, und 120 ms spaeter noch einmal genau dort — so schnell, wie es ein
@@ -55,7 +56,7 @@ void main() {
     testWidgets('AUF DAS PLUS: das Menue bleibt offen und waehlt nichts', (tester) async {
       await inDenChat(tester);
       final menue = zeileMit('Zahlung anfordern');
-      await doppelt(tester, tester.getCenter(find.text('+').last));
+      await doppelt(tester, tester.getCenter(zeichen('+').last));
       expect(menue, findsOneWidget, reason: 'der zweite Tipp schloss es oder waehlte etwas');
       // Danach ist es ein gewoehnliches Menue.
       await tester.tap(menue);
@@ -66,7 +67,7 @@ void main() {
 
     testWidgets('AUF DEN KOPF DES CHATS: das Blatt bleibt offen', (tester) async {
       await inDenChat(tester);
-      final kopf = tester.getCenter(find.textContaining('DETAILS').first);
+      final kopf = tester.getCenter(kopfDetails.first);
       await doppelt(tester, kopf);
       expect(find.byKey(const ValueKey('spitzname-bereich')), findsOneWidget);
       // Und ein Tipp daneben schliesst es wie immer.
@@ -207,7 +208,7 @@ void main() {
         await tester.tap(find.text('Auf'));
         await tester.pumpAndSettle();
         final druck = tester
-            .widget<TextButton>(find.widgetWithText(TextButton, 'Zu'))
+            .widget<TextButton>(rueckfrageKnopf('Zu'))
             .onPressed!;
         druck();
         druck();

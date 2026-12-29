@@ -213,6 +213,7 @@ extension _AppleZeit on _HomeState {
                       maximumDate: bis,
                       use24hFormat: lang == 'de' || MediaQuery.alwaysUse24HourFormatOf(ctx),
                       onDateTimeChanged: (d) {
+                        if (d != rad.wahl) AppleHaptik.walze();
                         rad.wahl = d;
                         if (rad.vorbei) neu(() => rad.vorbei = false);
                       },

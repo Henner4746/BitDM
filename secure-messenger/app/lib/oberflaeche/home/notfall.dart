@@ -86,6 +86,7 @@ extension _Notfall on _HomeState {
         ]),
       );
     }
+    if (_m3 != null) return _m3FernBalken(text, stoppe, knapp: knapp);
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: knapp ? 1.2 : 2,
       child: Container(
@@ -128,11 +129,27 @@ extension _Notfall on _HomeState {
     String? fehler;
     final ok = await showDialog<bool>(
       context: context,
+      useSafeArea: _m3 == null,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, neu) => Rueckfrage(
           key: const ValueKey('fern-einrichten'),
+          vollbild: true,
           title: Text(t('wipeTitle')),
-          content: SizedBox(
+          content: _m3 != null
+              ? _m3FernWahl(
+                  an: an,
+                  schwelle: k,
+                  gewaehlt: gewaehlt,
+                  kandidaten: kandidaten,
+                  fehler: fehler,
+                  beiAn: (v) => neu(() { an = v; fehler = null; }),
+                  beiSchwelle: (v) => neu(() { k = v; fehler = null; }),
+                  beiWahl: (id) => neu(() {
+                        if (!gewaehlt.remove(id)) gewaehlt.add(id);
+                        fehler = null;
+                      }),
+                  mehr: _mehrDazuImFenster(ctx, 'fern'))
+              : SizedBox(
             width: 320,
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Flexible(child: SingleChildScrollView(
@@ -162,7 +179,7 @@ extension _Notfall on _HomeState {
                     subtitle: kurzIdUntertitel(kontakt.id),
                   ),
                 const SizedBox(height: 10),
-                Text(t('wipeExplain'), style: mono(size: 11, color: p.dim, height: 1.5)),
+                _mehrDazuImFenster(ctx, 'fern'),
               ]))),
               // UNTER DER LISTE UND NICHT IN IHR: dort stand die Meldung am
               // Ende des Rollbereichs, und "Speichern" tat scheinbar nichts.
@@ -215,25 +232,6 @@ extension _Notfall on _HomeState {
     if (!vorher.an && !an) _hinweisLang(t('n_notfall.fernBleibtAus'));
   }
 
-  /// Wie die Fernloeschung funktioniert — derselbe Text wie im Dialog zum
-  /// Einrichten, hier ohne ihn oeffnen zu muessen.
-  Future<void> _zeigeFernErklaerung() => showDialog<void>(
-        context: context,
-        builder: (ctx) => Rueckfrage(
-          key: const ValueKey('fern-erklaerung'),
-          title: Text(t('wipeTitle')),
-          content: SingleChildScrollView(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            _hinweisKasten(t('n_notfall.fernGrenze')),
-            const SizedBox(height: 10),
-            Text(t('wipeExplain'), style: mono(size: 12, color: p.muted, height: 1.5)),
-          ])),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('close'))),
-          ],
-        ),
-      );
-
   /// Setzt oder aendert das Fernloesch-Codewort.
   ///
   /// ERST DAS WORT, DANN DIE ANMELDUNG: der Beleg der frischen Anmeldung
@@ -283,7 +281,7 @@ extension _Notfall on _HomeState {
                   weiter: TextInputAction.next,
                   beiFertig: fokusZwei.requestFocus,
                   beiAenderung: vergissFehler),
-              if (_apple != null && eigenesGlas) const SizedBox(height: 8),
+              if (_eigeneForm) const SizedBox(height: 8),
               Builder(
                 builder: (ctx) => _nacktesGeheimFeld(zwei, t('wipeCodeAgain'),
                     feldKey: const ValueKey('codewort-zwei'),
@@ -293,6 +291,8 @@ extension _Notfall on _HomeState {
                     beiAenderung: vergissFehler),
               ),
               if (fehler != null) _eingabeFehler(fehler!),
+              const SizedBox(height: 10),
+              _mehrDazuImFenster(context, 'fern'),
         ];
       },
     );
@@ -400,9 +400,11 @@ extension _Notfall on _HomeState {
     _loeschenGescheitert = false;
     // Das Panik-Wort haengt vielleicht noch am Schluesselbund.
     _oeffnetGerade = false;
-    _probeFalsch = const [];
-    _probeGeschafft = false;
-    _schutzNachUmzug = false;
+    _pmErgebnis = null;
+    _woerterKarteZu = false;
+    _ebenEingerichtet = false;
+    _erstGeteilt = false;
+    _addVonErstkontakt = false;
     draftCtl.clear();
     // Auch die Sprache ist wieder die des Geraets, wie nach dem Einrichten.
     // Das Thema folgt den Einstellungen und ist damit schon zurueck. NICHT
@@ -540,7 +542,7 @@ extension _Notfall on _HomeState {
                   weiter: TextInputAction.next,
                   beiFertig: fokusZwei.requestFocus,
                   beiAenderung: vergissFehler),
-              if (_apple != null && eigenesGlas) const SizedBox(height: 8),
+              if (_eigeneForm) const SizedBox(height: 8),
               Builder(
                 builder: (ctx) => _nacktesGeheimFeld(zwei, t('panicPwAgain'),
                     feldKey: const ValueKey('panik-zwei'),
@@ -550,6 +552,8 @@ extension _Notfall on _HomeState {
                     beiAenderung: vergissFehler),
               ),
               if (fehler != null) _eingabeFehler(fehler!),
+              const SizedBox(height: 10),
+              _mehrDazuImFenster(context, 'panik'),
         ];
       },
     );
@@ -559,15 +563,30 @@ extension _Notfall on _HomeState {
     _entsorgeNachDemSchliessen([eins, zwei, fokusZwei]);
   }
 
+  /// Was vor dem Loeschen noch zu wissen ist, und warum es eben nicht ging.
+  List<Widget> _panikWarnungen() => [
+        // DIE WALLET HAT EIGENE WOERTER. Die zwoelf der Identitaet holen
+        // das Geld nicht zurueck, und bis 22.12.2026 stand hier nichts
+        // davon, dass sie mitgeht. Auch eine, die sich nicht lesen laesst.
+        if (st.wallet != null || st.walletUnlesbar) _hinweisKasten(t('n_notfall.walletGehtMit')),
+        if (_loeschenGescheitert)
+          _angesagt(_hinweisKasten(t(st.nurSchluesselbundOffen
+              ? 'n_notfall.bundZu'
+              : st.dateienNochDa
+                  ? 'n_browser.dateienNochDa'
+                  : 'wipeFailed'))),
+      ];
+
   Widget panicModal() {
     return scrim(
       titel: t('panicTitle'),
       align: Alignment.center,
-      Container(
-        margin: _apple != null && appleHand ? EdgeInsets.zero : const EdgeInsets.all(22),
+      _m3 != null ? _m3PanikFenster(_panikWarnungen()) : Container(
+        margin: _apple != null && appleHand || _retro != null ? EdgeInsets.zero : const EdgeInsets.all(22),
         padding: const EdgeInsets.all(22),
         // Auf dem iPhone steht es schon auf Glas ([scrim]).
-        decoration: _apple != null && appleHand
+        // In "Retro" im Fenster, das auch die Frage traegt ([_retroUeberlager]).
+        decoration: _apple != null && appleHand || _retro != null
             ? null
             : _deko(color: p.surf, borderRadius: BorderRadius.circular(14), border: Border.all(color: p.line)),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -575,24 +594,9 @@ extension _Notfall on _HomeState {
           // ist er laenger als ein kleines Telefon.
           Flexible(child: SingleChildScrollView(child: Column(
               crossAxisAlignment: CrossAxisAlignment.start, children: [
-            h2(t('panicTitle'), size: 20),
-            const SizedBox(height: 11),
+            if (_retro == null) ...[h2(t('panicTitle'), size: 20), const SizedBox(height: 11)],
             Text(t('panicBody'), style: mono(size: 12.5, color: p.muted, height: 1.5)),
-            // DIE WALLET HAT EIGENE WOERTER. Die zwoelf der Identitaet holen
-            // das Geld nicht zurueck, und bis 22.12.2026 stand hier nichts
-            // davon, dass sie mitgeht. Auch eine, die sich nicht lesen laesst.
-            if (st.wallet != null || st.walletUnlesbar) ...[
-              const SizedBox(height: 11),
-              _hinweisKasten(t('n_notfall.walletGehtMit')),
-            ],
-            if (_loeschenGescheitert) ...[
-              const SizedBox(height: 11),
-              _angesagt(_hinweisKasten(t(st.nurSchluesselbundOffen
-                  ? 'n_notfall.bundZu'
-                  : st.dateienNochDa
-                      ? 'n_browser.dateienNochDa'
-                      : 'wipeFailed'))),
-            ],
+            for (final w in _panikWarnungen()) ...[const SizedBox(height: 11), w],
           ]))),
           const SizedBox(height: 16),
           // Rot und ueber die ganze Breite, wie jede Rueckfrage nach etwas, das weg ist.

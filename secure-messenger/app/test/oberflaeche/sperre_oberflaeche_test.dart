@@ -24,6 +24,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../fido/fake_stick.dart';
 import '../support/einst.dart';
 import '../support/woerter_probe_hilfe.dart';
+import '../support/zeichen_finder.dart';
 
 class FakeBasis implements SecretStore {
   Uint8List? inhalt = Uint8List.fromList(List.generate(16, (i) => i + 7));
@@ -151,7 +152,7 @@ void main() {
     await warte(tester);
     await tester.tap(find.text('CHATS').first);
     await warte(tester);
-    await tester.tap(find.text('+'));
+    await tester.tap(zeichen('+'));
     await warte(tester);
     const adresse = 'bitdmSEKRETdiesesFeldsollnachdemSperrenleersein000000';
     await tester.enterText(find.byType(TextField).last, adresse);
@@ -162,7 +163,7 @@ void main() {
     await warte(tester);
     expect(st.gesperrt, isTrue);
     await tester.runAsync(() => st.entsperreMitPasswort(echtes));
-    await bisDa(tester, find.text('+'));
+    await bisDa(tester, zeichen('+'));
     await warte(tester);
     expect(find.text(adresse), findsNothing,
         reason: 'die Eingabe ueberlebte das Sperren im Feld und im Speicher');
@@ -185,7 +186,7 @@ void main() {
     expect(schutz.last, isTrue, reason: 'die Woerter standen ohne Screenshot-Schutz da');
 
     await tester.tap(find.descendant(
-        of: find.byKey(const ValueKey('woerter-dialog')), matching: find.byType(TextButton)));
+        of: find.byKey(const ValueKey('woerter-dialog')), matching: rueckfrageKnopf()));
     await warte(tester);
     expect(find.byKey(const ValueKey('woerter-dialog')), findsNothing);
     expect(schutz.last, isFalse, reason: 'der Schutz blieb nach dem Schliessen erzwungen');
@@ -215,7 +216,7 @@ void main() {
     await versuche(echtes);
     expect(find.byKey(const ValueKey('woerter-dialog')), findsOneWidget);
     await tester.tap(find.descendant(
-        of: find.byKey(const ValueKey('woerter-dialog')), matching: find.byType(TextButton)));
+        of: find.byKey(const ValueKey('woerter-dialog')), matching: rueckfrageKnopf()));
     await warte(tester, 2400);
   });
 
@@ -297,7 +298,7 @@ void main() {
     kern.simulateExistingIdentity = false;
     await kern.setPreferences(const AppPreferences(blockScreenshots: false));
     await starte(tester);
-    await tester.tap(find.text('CREATE IDENTITY'));
+    await tester.tap(find.text('GET STARTED'));
     await bisDa(tester, find.text('I WROTE THEM DOWN'));
     await warte(tester);
     expect(schutz.last, isTrue, reason: 'die frischen Woerter standen ohne Schutz da');
@@ -337,6 +338,8 @@ void main() {
   });
 
   testWidgets('DAS GESPEICHERTE THEMA ERNEUT WAEHLEN HOLT DIE ANZEIGE ZURUECK', (tester) async {
+    // Ein Fall davor kann ein anderes hinterlassen haben.
+    anzeigeThema.value = bauThemen().first;
     await starte(tester);
     // Die Werkseinstellung, dunkel, also im Wanderkreis.
     const gespeichert = 'nocturne';
@@ -391,9 +394,9 @@ void main() {
     await warte(tester);
     await tester.enterText(find.byType(TextField).last, satz);
     await tester.tap(find.text('Unlock'));
-    await bisDa(tester, find.text('CREATE IDENTITY'));
+    await bisDa(tester, find.text('GET STARTED'));
     expect(st.hatIdentitaet, isFalse, reason: 'der Satz mit Leerzeichen loeschte nicht');
-    expect(find.text('CREATE IDENTITY'), findsOneWidget);
+    expect(find.text('GET STARTED'), findsOneWidget);
   });
 
   testWidgets('DAS PANIK-WORT OHNE APP-PASSWORT: DER DIALOG SAGT, WO MAN ES EINTIPPT',
@@ -432,7 +435,7 @@ void main() {
     await tester.runAsync(() => st.fuegePasswortHinzu(echtes));
     await zuDenEinstellungen(tester);
     await oeffneGruppe(tester, 'notfall');
-    expect(find.text('No code word set. Trusted contacts can only use /wipe.'), findsOneWidget);
+    expect(find.text('No code word set'), findsOneWidget);
 
     Future<void> gibEin() async {
       await tester.ensureVisible(find.text('SET CODE WORD'));
@@ -462,6 +465,6 @@ void main() {
     }
     expect(await tester.runAsync(() => kern.hatFernCodewort()), isTrue);
     await warte(tester, 2400);
-    expect(find.textContaining('Code word set.'), findsOneWidget);
+    expect(find.text('Code word set'), findsOneWidget);
   });
 }

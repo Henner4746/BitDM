@@ -5,10 +5,13 @@ import 'package:bitdm/app_state.dart';
 import 'package:bitdm/core/fake_messenger_core.dart';
 import 'package:bitdm/core/nah/funk.dart';
 import 'package:bitdm/main.dart';
+import 'package:bitdm/oberflaeche/m3_teile.dart' show M3Zeichen;
+import 'package:bitdm/oberflaeche/retro_zeichen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../support/woerter_probe_hilfe.dart';
+import '../support/zeichen_finder.dart';
 
 class FunkAttrappe implements Nahfunk {
   @override
@@ -58,17 +61,10 @@ void main() {
     await tester.runAsync(() async => st.boot());
     await tester.pumpWidget(BitApp(state: st));
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('CREATE IDENTITY'));
+    await tester.tap(find.text('GET STARTED'));
     await tester.pump(const Duration(milliseconds: 600));
     await warte(tester, 600);
-    await woerterNotiert(tester);
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('SKIP FOR NOW'));
-    await tester.pump(const Duration(milliseconds: 400));
-    // Seit 23.11.2026 fragt die App, bevor es ohne Schutz weitergeht (SEC-H1).
-    await tester.tap(find.byKey(const ValueKey('ohne-schutz-weiter')));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('CHATS'));
+    await bisInDieChats(tester);
     await warte(tester);
   }
 
@@ -82,12 +78,23 @@ void main() {
   testWidgets('ANHEFTEN UND STUMMSCHALTEN ZEIGEN SICH AN DER ZEILE', (tester) async {
     await zurListe(tester);
     await menuePunkt(tester, 'Pin');
-    expect(find.text('PINNED'), findsOneWidget);
+    final fest = inMaterial
+        ? find.byWidgetPredicate((w) => w is M3Zeichen && w.name == 'pin.fill')
+        : inRetro
+        ? find.byWidgetPredicate((w) => w is RetroZeichen && w.name == 'pin')
+        : find.text('PINNED');
+    expect(fest, findsOneWidget);
     await menuePunkt(tester, 'Mute');
-    expect(find.text('MUTED'), findsOneWidget);
+    expect(
+        inMaterial
+            ? find.byWidgetPredicate((w) => w is M3Zeichen && w.name == 'bell.slash.fill')
+            : inRetro
+            ? find.byWidgetPredicate((w) => w is RetroZeichen && w.name == 'bell.slash')
+            : find.text('MUTED'),
+        findsOneWidget);
     // Und zurueck.
     await menuePunkt(tester, 'Unpin');
-    expect(find.text('PINNED'), findsNothing);
+    expect(fest, findsNothing);
     // Keine Farb-Emojis als Bedienzeichen — sie fallen aus dem Design.
     expect(find.textContaining('📌'), findsNothing);
     expect(find.textContaining('🔕'), findsNothing);
@@ -99,6 +106,7 @@ void main() {
     expect(zeile(), findsWidgets);
     await menuePunkt(tester, 'Archive');
     expect(zeile(), findsNothing, reason: 'die archivierte Zeile steht noch da');
+    if (inMaterial || inRetro) await rolleListeBis(tester, textEgalWie('ARCHIVED (1)'));
     expect(textEgalWie('ARCHIVED (1)'), findsOneWidget);
     // Der Demo-Kontakt hat etwas Ungelesenes geschickt. Das muss auch dann
     // auffallen, wenn sein Chat im Archiv liegt.
@@ -128,7 +136,7 @@ void main() {
     await tester.enterText(find.byType(TextField).last, 'Hallo');
     await tester.testTextInput.receiveAction(TextInputAction.send);
     await warte(tester, 1400);
-    await tester.tap(find.text('‹').first, warnIfMissed: false);
+    await tester.tap(zeichen('‹').first, warnIfMissed: false);
     await warte(tester);
     expect(zahl, findsNothing,
         reason: 'gelesen ist gelesen — auch die Antwort, die in die offene Unterhaltung kam');
@@ -188,9 +196,9 @@ void main() {
     await warte(tester);
     await tester.tap(textEgalWie('Star').last);
     await warte(tester);
-    expect(find.text('★'), findsOneWidget, reason: 'kein Stern an der Blase');
+    expect(zeichen('★'), findsOneWidget, reason: 'kein Stern an der Blase');
 
-    await tester.tap(find.text('‹').first, warnIfMissed: false);
+    await tester.tap(zeichen('‹').first, warnIfMissed: false);
     await warte(tester);
     await tester.tap(find.byKey(const ValueKey('filter-stern')));
     await warte(tester);
@@ -226,14 +234,17 @@ void main() {
 
   testWidgets('EINE GRUPPE ANLEGEN, SCHREIBEN, AUSTRETEN', (tester) async {
     await zurListe(tester);
-    await tester.tap(textEgalWie('+ New group'));
+    if (inRetro) await rolleListeBis(tester, textEgalWie('New group'));
+    await tester.ensureVisible(textEgalWie('New group').last);
+    await tester.pump();
+    await tester.tap(textEgalWie('New group').last);
     await warte(tester);
     final dialog = find.byKey(const ValueKey('eingabe-dialog'));
     await tester.enterText(
         find.descendant(of: dialog, matching: find.byType(TextField)), 'Wanderung');
     await tester.tap(find.descendant(of: dialog, matching: find.byType(Checkbox)).first);
     await warte(tester);
-    await tester.tap(find.descendant(of: dialog, matching: find.byType(TextButton)).last);
+    await tester.tap(find.descendant(of: dialog, matching: rueckfrageKnopf()).last);
     await warte(tester, 600);
 
     expect(find.text('Wanderung'), findsWidgets, reason: 'der Gruppenchat ist nicht offen');
@@ -249,6 +260,8 @@ void main() {
     await tester.tap(find.text('Wanderung').first, warnIfMissed: false);
     await warte(tester);
     expect(textEgalWie('ADMIN'), findsOneWidget, reason: 'kein Gruppenblatt');
+    if (inMaterial || inRetro) await tester.ensureVisible(textEgalWie('Leave group'));
+    await tester.pump();
     await tester.tap(textEgalWie('Leave group'));
     await warte(tester);
     // SEIT 22.11.2026 MIT RUECKFRAGE: ein Fehlgriff im Blatt tritt nicht
@@ -258,7 +271,7 @@ void main() {
     expect(st.gruppen.single.aktiv, isTrue,
         reason: 'ausgetreten, bevor jemand bestaetigt hat');
     await tester.tap(find.descendant(
-        of: find.byType(AlertDialog), matching: find.byType(TextButton)).last);
+        of: find.byType(AlertDialog), matching: rueckfrageKnopf()).last);
     await warte(tester);
     expect(textEgalWie('no longer a member'), findsOneWidget,
         reason: 'nach dem Austritt steht noch die Eingabezeile da');

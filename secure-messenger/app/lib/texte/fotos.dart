@@ -19,14 +19,12 @@ const Map<String, Map<String, String>> texteFotos = {
     'fotos.groesseMehrere': '{groesse} in total. Up to {grenze} per file.',
     'fotos.zuGross': 'Larger than {grenze}, left out: {n}.',
     'fotos.zuGrossMarke': 'too large',
-    'fotos.ohneOrt':
-        'BitDM removes location, camera and capture time before sending. If that fails for a photo, BitDM asks you first.',
+    'fotos.ohneOrt': 'BitDM removes place, camera and time. If that fails, it asks you first.',
     'fotos.unterschrift': 'Caption (optional)',
     'fotos.unterschriftEins': 'Sent as its own message right after the photo.',
     'fotos.unterschriftMehrere': 'Sent as its own message right after the photos.',
     'fotos.entfernen': 'Leave out',
-    'fotos.ausgelassen':
-        'Could not be opened and are left out: {n}. If a photo is only in the cloud, download it first.',
+    'fotos.ausgelassen': 'Could not be opened: {n}. If a photo is in the cloud, download it first.',
     'fotos.zuViele': 'At most {max} photos at once. Left out: {n}.',
     // Waehrend des Sendens (Karte "Wird geschickt")
     'fotos.stapel': 'Photo {n} of {m}',
@@ -50,13 +48,15 @@ const Map<String, Map<String, String>> texteFotos = {
     'fotos.zuGross': 'Größer als {grenze} und bleibt weg: {n}.',
     'fotos.zuGrossMarke': 'zu groß',
     'fotos.ohneOrt':
-        'Ort, Kamera und Aufnahmezeit nimmt BitDM vor dem Senden heraus. Klappt das bei einem Foto nicht, fragt BitDM dich vorher.',
+        'Ort, Kamera und Zeit nimmt BitDM heraus. Klappt das nicht, fragt es dich '
+            'vorher.',
     'fotos.unterschrift': 'Bildunterschrift (freiwillig)',
     'fotos.unterschriftEins': 'Geht als eigene Nachricht direkt nach dem Foto.',
     'fotos.unterschriftMehrere': 'Geht als eigene Nachricht direkt nach den Fotos.',
     'fotos.entfernen': 'Weglassen',
     'fotos.ausgelassen':
-        'Ließen sich nicht öffnen und bleiben weg: {n}. Liegt ein Foto nur in der Cloud, lad es erst herunter.',
+        'Ließen sich nicht öffnen: {n}. Liegt ein Foto in der Cloud, lad es erst '
+            'herunter.',
     'fotos.zuViele': 'Höchstens {max} Fotos auf einmal. Weggelassen: {n}.',
     // Waehrend des Sendens (Karte "Wird geschickt")
     'fotos.stapel': 'Foto {n} von {m}',

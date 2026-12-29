@@ -15,6 +15,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/woerter_probe_hilfe.dart';
+import '../support/zeichen_finder.dart';
 
 class _FunkAttrappe implements Nahfunk {
   @override
@@ -70,16 +71,10 @@ void main() {
     await tester.runAsync(() async => st.boot());
     await tester.pumpWidget(BitApp(state: st));
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('CREATE IDENTITY'));
+    await tester.tap(find.text('GET STARTED'));
     await tester.pump(const Duration(milliseconds: 600));
     await warte(tester, 600);
-    await woerterNotiert(tester);
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('SKIP FOR NOW'));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.byKey(const ValueKey('ohne-schutz-weiter')));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('CHATS'));
+    await bisInDieChats(tester);
     await warte(tester);
   }
 
@@ -95,7 +90,7 @@ void main() {
     await warte(tester);
     await tester.tap(find.text(name).first);
     await warte(tester, 600);
-    await tester.tap(find.text('i').last);
+    await tester.tap(zeichen('i').last);
     await warte(tester);
     return gid;
   }
@@ -248,7 +243,8 @@ void main() {
 
   testWidgets('NEUE GRUPPE: DER DIALOG NENNT DIE VERTEILERLISTE', (tester) async {
     await zurListe(tester);
-    await tippe(tester, find.text('+ New group'));
+    if (inRetro) await rolleListeBis(tester, neueGruppeZeile('New group'));
+    await tippe(tester, neueGruppeZeile('New group'));
     expect(find.byKey(const ValueKey('gruppe-neu-verteiler-hinweis')), findsOneWidget);
     expect(find.textContaining('distribution list (up to 50)'), findsOneWidget);
   });

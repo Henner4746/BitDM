@@ -198,11 +198,16 @@ void main() {
       }
 
       final (a, kernA) = await neu('angelegt');
-      await a.identitaetAnlegen(kontrolleOffen: true);
+      await a.identitaetAnlegen(ungesichert: true);
       expect(a.einstellungen.woerterPruefen, isTrue);
       expect(a.sicherungAnbieten, isFalse);
       expect((await kernA.getPreferences()).woerterPruefen, isTrue);
-      await a.merkeWoerterPruefen(false);
+      expect((await kernA.getPreferences()).schutzAnbieten, isTrue);
+      a.merkeWoerterGesichert(true);
+      expect(a.einstellungen.woerterPruefen, isFalse, reason: 'die Karte geht sofort weg');
+      for (var i = 0; i < 50 && (await kernA.getPreferences()).woerterPruefen; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
       expect((await kernA.getPreferences()).woerterPruefen, isFalse);
 
       final (b, kernB) = await neu('zurueck');
@@ -210,6 +215,7 @@ void main() {
       expect(b.sicherungAnbieten, isTrue);
       expect(b.einstellungen.woerterPruefen, isFalse);
       expect((await kernB.getPreferences()).sicherungAngebot, isTrue);
+      expect((await kernB.getPreferences()).schutzAnbieten, isTrue);
     });
 
     test('eine NEU angelegte Identitaet bekommt kein Angebot', () async {

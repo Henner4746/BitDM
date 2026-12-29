@@ -20,6 +20,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../support/woerter_probe_hilfe.dart';
+import '../support/zeichen_finder.dart';
 
 class FunkAttrappe implements Nahfunk {
   @override
@@ -63,25 +64,19 @@ void main() {
     await tester.runAsync(() async => st.boot());
     await tester.pumpWidget(BitApp(state: st));
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('CREATE IDENTITY'));
+    await tester.tap(find.text('GET STARTED'));
     await tester.pump(const Duration(milliseconds: 600));
     await tester.runAsync(
           () async => Future<void>.delayed(const Duration(milliseconds: 10)));
     await tester.pump(const Duration(milliseconds: 600));
-    await woerterNotiert(tester);
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('SKIP FOR NOW'));
-    await tester.pump(const Duration(milliseconds: 400));
-    // Seit 23.11.2026 fragt die App, bevor es ohne Schutz weitergeht (SEC-H1).
-    await tester.tap(find.byKey(const ValueKey('ohne-schutz-weiter')));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('CHATS'));
+    await bisInDieChats(tester);
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(
         find.byWidgetPredicate(
             (w) => w is Text && (w.data ?? '').contains('2L-X')).first,
         warnIfMissed: false);
     await tester.pump(const Duration(milliseconds: 600));
+    await bisSieSteht(tester);
   }
 
   /// Holt "Remove contact" ins Bild, dann erst tippen.
@@ -103,7 +98,7 @@ void main() {
     // Unterhaltung 'bitd...q2lx' — andere Gruppierung, andere Schreibweise.
     // Auf eine der beiden zu wetten hiesse, den Test an eine
     // Darstellungsentscheidung zu binden, die sich jederzeit aendern darf.
-    final kopf = find.textContaining('DETAILS');
+    final kopf = kopfDetails;
     expect(kopf, findsWidgets, reason: 'die Kopfzeile ist nicht zu finden');
     await tester.tap(kopf.first, warnIfMissed: false);
     // Das Blatt faehrt ein.

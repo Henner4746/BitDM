@@ -57,18 +57,18 @@ void main() {
         r'(files|attachments)[^.]*(app-only|not included|do not work)',
         caseSensitive: false);
     for (final sprache in ['de', 'en']) {
-      for (final k in {'webOnboard', 'attachWeb', 'sicherung.untertitel',
+      for (final k in {'attachWeb', 'sicherung.untertitel',
           ...browserFassung[sprache]!.keys}) {
         expect(textFuer(sprache, k, browser: true), isNot(matches(nein)),
             reason: '$sprache/$k');
       }
     }
-    expect(textFuer('de', 'webOnboard', browser: true), contains('Sprachnachrichten'));
-    expect(textFuer('de', 'sicherung.untertitel', browser: true), contains('Mit Dateien'));
+    expect(textFuer('de', 'hilfe.hintergrund.antwort', browser: true), contains('Sprachnachrichten'));
+    expect(textFuer('de', 'hilfe.sicherung.antwort', browser: true), contains('Mit Dateien'));
   });
 
   test('ohne App-Passwort: im Browser kein Schluesselbund, kein "ohne Rueckfrage"', () {
-    for (final k in ['secureSub', 'secureSkipBody', 'minOne']) {
+    for (final k in ['secureSkipBody', 'minOne', 'n_einstieg.s2Passwort']) {
       final de = textFuer('de', k, browser: true);
       expect(de, isNot(contains('Schlüsselbund')), reason: k);
       expect(de, isNot(contains('ohne Rückfrage')), reason: k);
@@ -81,8 +81,8 @@ void main() {
   });
 
   test('die zwoelf Woerter: die eine Webseite, auf der man sie braucht, steht dabei', () {
-    expect(textFuer('de', 'phraseWarn'), contains('bitdm.net/app'));
-    expect(textFuer('en', 'phraseWarn'), contains('bitdm.net/app'));
+    expect(textFuer('de', 'hilfe.woerter.antwort'), contains('bitdm.net/app'));
+    expect(textFuer('en', 'hilfe.woerter.antwort'), contains('bitdm.net/app'));
   });
 
   test('die Hilfe schickt im Browser niemanden nach "Empfang" oder zu Obtainium', () {

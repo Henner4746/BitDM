@@ -108,6 +108,28 @@ them where you are. Messages to that contact then always take the relay.
   synchronised between devices
   ([specification](MEHRGERAETE.md), §9; signing out:
   [`docs/GERAETEABMELDUNG.md`](GERAETEABMELDUNG.md)).
+- **A signed-out device can come back for a while if the server loses
+  everything.** If it has no data left at all, your devices restore their list by
+  themselves. If the first one to connect is a device you had signed out and that
+  doesn't know it yet, it is back in the list until one of your devices or a
+  contact with a newer state connects. So after such an outage, open a device you
+  kept ([rules](GERAETEABMELDUNG.md), §13, German).
+- **An entry in your password manager stays when you delete BitDM.** That also goes
+  for the panic word and the remote wipe. It is called "BitDM" with the first and
+  last characters of your ID, and whoever opens it has your whole identity. There
+  are two windows BitDM cannot close when it deletes: the browser's own "Save
+  password?" question if it is open at that moment, and on Android a window of the
+  password manager itself if you have left BitDM in the meantime. Both then still
+  show that BitDM was here. Saving has been tried with KeePassDX on virtual Android
+  devices, in Firefox and in Chromium, not on real phones and not with Safari,
+  Google, Bitwarden or 1Password.
+- **With your own server you only reach people on the same server.** Servers do not
+  forward to each other, and each identity is tied to exactly one. Messages to
+  others wait. BitDM still downloads new versions from bitdm.net but only learns
+  about them from its server: if yours does not announce them, check bitdm.net
+  yourself. Switching has been tried between two servers on one machine, not yet
+  with a public server, your own push server or real Tor
+  ([more](EIGENER-SERVER.md), German).
 - **The web build runs at <https://bitdm.net/app/>, but limited.** Identity,
   app password, unlock after reload, restore from the 12 words, and text
   messages, photos and files between two browsers work (tested headless against a local relay).

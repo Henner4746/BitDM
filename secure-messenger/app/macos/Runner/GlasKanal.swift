@@ -6,6 +6,7 @@
 //   setze     Thema an oder aus: baut das Fenster um und zurueck
 //   formen    wo Glas liegen soll
 //   zeichen   Zeichen aus SF Symbols, vom System gezeichnet
+//   haptik    beim Ziehen rastet etwas ein: das Trackpad tickt, wenn der Finger darauf liegt
 //
 // AUS HEISST AUS. Solange das Thema nicht gewaehlt ist, ist jede Eigenschaft des
 // Fensters wie beim Start, es gibt keine Glasansicht, und auf Farben und Aussehen
@@ -52,6 +53,9 @@ final class GlasKanal {
       case "zeichen":
         let wunsch = felder["zeichen"] as? [[String: Any]] ?? []
         antwort(wunsch.map { Self.zeichen($0) as Any? ?? NSNull() })
+      case "haptik":
+        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .default)
+        antwort(nil)
       default:
         antwort(FlutterMethodNotImplemented)
       }

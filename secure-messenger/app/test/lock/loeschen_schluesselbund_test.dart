@@ -397,7 +397,9 @@ void main() {
     addTearDown(neu.dispose);
     expect(await neu.initialize(), isFalse);
     expect(bund.inhalt, isNull);
-    expect(reste(), unorderedEquals([db.path, '${db.path}-abgemeldet']));
+    // Die Namen und nicht die Wege: unter Windows schreibt listSync sie anders.
+    expect(reste().map((p) => File(p).uri.pathSegments.last),
+        unorderedEquals(['t.db', 't.db-abgemeldet']));
     expect(neu.warAbgemeldet, isTrue);
     // Wer BitDM erst jetzt oeffnet, erfaehrt es auf der Startseite.
     final app = AppState(neu);

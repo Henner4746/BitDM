@@ -1,7 +1,6 @@
 // hilfe_worte.dart: wie Leute es nennen, die BitDM nicht kennen. Nie zu sehen, nur fuer die Suche.
 //
-// Henrik, 27.12.2026: "ganz viele begriffe in die suche ... von leuten die nicht so viel ahnung
-// haben". Also Alltag statt Fachwort, auch schief gesagt und falsch geschrieben. FEHLT EIN WORT,
+// Woerter von Leuten, die sich nicht auskennen. Also Alltag statt Fachwort, auch schief gesagt und falsch geschrieben. FEHLT EIN WORT,
 // HIER EINTRAGEN. Einzelne Tippfehler findet hilfe_suche.dart von selbst.
 
 /// Zu den Fragen der Hilfe (`hilfe.<name>.frage`).
@@ -46,8 +45,12 @@ const Map<String, Map<String, String>> hilfeWorte = {
         'größe grösse gb mb zu groß maximal wie viel urlaubsvideo zip lädt nicht hoch hochladen qualität',
     'server': 'mitlesen liest mit lesen ausspionieren spionieren spion überwachen überwachung abhören sieht jemand wer kann sehen staat polizei nsa '
         'chef datenschutz privat privatsphäre anonym daten metadaten verkaufen ip adresse standort ort google facebook meta',
+    'eigenserver': 'eigener server eigenen server selbst hosten homeserver heimserver raspberry nas zuhause daheim betreiben aufsetzen server wechseln '
+        'umstellen anderer server unabhängig relay adresse eintragen firma verein schule selber machen',
     'aufnahme': 'screenshot screenshots screenschot screen bildschirmfoto bildschirm teilen übertragen streamen stream twitch discord obs '
         'teams zoom aufnehmen filmen aufzeichnung schwarz schwarzer bildschirm geht nicht knipsen',
+    'passwortmanager': 'bitwarden keepass keepassdx 1password lastpass dashlane protonpass nordpass schlüsselbund keychain icloud kennwörter '
+        'passwörter app google passwörter tresor safe browser merken speichern ausfüllen automatisch eintrag',
     'schloss': 'sperren abschließen abschliessen verschließen zuschließen schloss passwort kennwort pin code muster fingerabdruck finger '
         'gesicht faceid face id touch id entsperren freundin guckt kinder geschwister neugierig in mein handy geheim halten yubikey stick',
     'mehrere': 'auf iphone geht das auch am ipad macbook zweites gerät zwei handys zweithandy pc computer rechner laptop notebook tablet ipad windows mac linux browser internet '
@@ -58,6 +61,7 @@ const Map<String, Map<String, String>> hilfeWorte = {
         'snapchat einmal ansehen frist stunde tag woche alte nachrichten',
     'kosten': 'gemacht entwickler programmiert erfunden entwickelt kostenlos umsonst gratis preis geld bezahlen zahlen abo premium werbung haken an der sache abofalle verdienen wer steckt '
         'dahinter hersteller firma deutsch deutschland quelloffen',
+    'geraeteliste': 'server hat daten verloren ausgefallen abgestürzt welches gerät behalten geräteliste entscheiden beide geräte',
     'alles': 'deinstallieren löschen entfernen konto löschen account löschen profil löschen abmelden austragen alles weg neu anfangen von vorne '
         'zurücksetzen handy verkaufen verschenken weitergeben',
     'haken': 'sieht der andere dass ich gelesen habe lesebestätigung häkchen haken zwei haken doppelte haken blaue haken ein haken uhr ausrufezeichen zeichen symbol angekommen zugestellt '
@@ -66,6 +70,18 @@ const Map<String, Map<String, String>> hilfeWorte = {
         'nicht mehr schreiben ruhe vor kontakt löschen entfernen',
     'zurueck': 'falsch geschickt falscher chat aus versehen verschrieben tippfehler peinlich rückgängig zurückholen zurückrufen '
         'zurücknehmen ändern bearbeiten korrigieren nachricht löschen für alle',
+    'push': 'ntfy unifiedpush anstoß google dienst abo up standardserver aufwecken wecken sofort bescheid',
+    'verbindung': 'tor orbot ip verstecken verbergen darknet tarnen tarnung leere pakete nur in der nähe schalter proxy anbieter',
+    'privat': 'tippt schreibt gerade drei punkte einstellen schalter privatsphäre screenshotschutz',
+    'sicherung': 'sicherungskopie backup datei was ist drin einspielen wiederherstellen zurückspielen',
+    'export': 'exportieren ausdrucken drucken chat speichern beweis beweismittel textdatei html auszug',
+    'notfall': 'gefahr hilfe schnell weg bedroht notruf',
+    'fern': 'wipe codewort fernsteuern löschanfrage countdown',
+    'wallet': 'bitcoin btc krypto geld bezahlen senden empfangen guthaben esplora lightning testnetz mainnet',
+    'pruefnummer': 'sicherheitsnummer verifizieren verschlüsselung verschlüsselt echt fingerabdruck schlüssel signal protokoll ziffern mittelsmann ende zu ende e2e quantencomputer',
+    'melden': 'anzeigen anzeige strafbar illegal polizei missbrauch meldung schicken beschweren support',
+    'gruppe': 'gruppenchat admin mitglied verlassen austreten rauswerfen entfernen einladen bestätigt klasse',
+    'namen': 'spitzname umbenennen nickname benennen anzeigename heißt nur nummer',
   },
   'en': {
     'verloren':
@@ -93,16 +109,33 @@ const Map<String, Map<String, String>> hilfeWorte = {
         'too large maximum upload quality zip',
     'server': 'read reading spy spying watch surveillance tap who can see government police nsa boss privacy private anonymous data metadata '
         'sell ip address location google facebook meta',
+    'eigenserver': 'own server self host selfhost homeserver raspberry nas at home run set up change server switch different server '
+        'independent relay address company club school',
     'aufnahme': 'screenshot screenshots screen shot share screen sharing cast stream streaming twitch discord obs teams zoom record recording black screen',
+    'passwortmanager': 'bitwarden keepass keepassdx 1password lastpass dashlane protonpass nordpass keychain icloud passwords app google '
+        'passwords vault safe browser remember save fill autofill automatically entry',
     'schloss': 'lock locking password passcode pin code pattern fingerprint finger face faceid face id touch id unlock kids siblings nosy hide secret yubikey stick',
     'mehrere': 'on iphone too macbook second device two phones pc computer laptop notebook tablet ipad windows mac linux browser web same time connect link pair sync whatsapp web log out sign out',
     'anrufe': 'call calls calling phone video call facetime talk speak ring group groups group chat class club members people how many maximum',
     'weg': 'disappear disappearing vanish self destruct auto delete automatically timer expire no trace snapchat view once hour day week old messages',
     'kosten': 'developer programmed invented free price money pay cost subscription premium ads advertising catch who made company behind germany open source',
+    'geraeteliste': 'server lost data crashed which device keep device list decide both devices',
     'alles': 'uninstall delete remove account profile sign off leave start over fresh reset sell phone give away',
     'haken': 'does he know i read it read receipt tick ticks check mark checkmark double two blue one clock exclamation symbol delivered arrived read seen ignored',
     'nerven': 'weird creepy threat threatening bullying writes me block blocking annoying harass harassment stalker spam stranger unknown ex report get rid of remove delete contact',
     'zurueck': 'wrong chat by mistake accident accidentally typo embarrassing undo unsend take back recall edit change correct delete message for everyone',
+    'push': 'ntfy unifiedpush google service wake subscription default server instantly',
+    'verbindung': 'tor orbot hide ip darknet disguise empty packets nearby only switch proxy provider',
+    'privat': 'typing three dots switches privacy settings',
+    'sicherung': 'backup copy file contents restore import',
+    'export': 'export print save chat evidence text file html transcript',
+    'notfall': 'danger help quick threatened',
+    'fern': 'wipe code word remotely countdown',
+    'wallet': 'bitcoin btc crypto money pay send receive balance esplora testnet mainnet',
+    'pruefnummer': 'verify encryption encrypted real key signal protocol digits man in the middle end to end quantum',
+    'melden': 'report abuse illegal police complain support',
+    'gruppe': 'group chat admin member leave kick remove confirmed class',
+    'namen': 'nickname rename display name call',
   },
 };
 
@@ -127,6 +160,7 @@ const Map<String, Map<String, String>> einstMehrWorte = {
     'ruhe': 'lautlos schlafen schule arbeit nachts',
     'bilder': 'datenvolumen sparen galerie speicherplatz voll',
     'test': 'geht nicht funktioniert nicht kaputt lädt nicht kein netz verbindet nicht',
+    'server': 'homeserver raspberry nas zuhause wechseln umstellen',
     'tor': 'darknet verstecken ip verbergen',
     'naehe': 'offline kein netz funkloch wlan',
     'thema': 'schwarz weiß bunt aussehen hintergrund hintergrundbild schöner ändern augen nacht',
@@ -153,6 +187,7 @@ const Map<String, Map<String, String>> einstMehrWorte = {
     'ruhe': 'sleep school work night',
     'bilder': 'save data gallery storage full',
     'test': 'not working broken wont load cant connect',
+    'server': 'homeserver raspberry nas change switch',
     'tor': 'darknet hide ip',
     'naehe': 'offline no signal wifi',
     'thema': 'black white colour background wallpaper appearance night eyes',

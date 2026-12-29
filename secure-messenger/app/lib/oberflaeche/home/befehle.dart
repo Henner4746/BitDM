@@ -133,7 +133,7 @@ extension _Befehle on _HomeState {
           color: p.surf2, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.line)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         for (final (i, b) in passend.indexed)
-          Semantics(selected: i == marke, child: InkWell(
+          Semantics(button: true, selected: i == marke, value: _gewaehltAmMac(i == marke), child: InkWell(
             key: ValueKey('befehl-$b'),
             onTap: () => _nimmBefehl(b),
             child: Container(
@@ -300,14 +300,14 @@ extension _Befehle on _HomeState {
             if (fehlt == null)
               Padding(
                 key: const ValueKey('anhang-grenze'),
-                padding: _apple == null ? const EdgeInsets.fromLTRB(56, 0, 20, 10) : EdgeInsets.fromLTRB(mass(35, 50), 0, mass(9, 14), 6),
+                padding: _m3 != null ? const EdgeInsets.fromLTRB(44, 0, 12, 10) : _apple == null ? const EdgeInsets.fromLTRB(56, 0, 20, 10) : EdgeInsets.fromLTRB(mass(35, 50), 0, mass(9, 14), 6),
                 child: Text(t('fotos.grenze').replaceFirst('{grenze}', fotoGrenzeText()),
                     style: mono(size: 11, color: p.dim, height: 1.45)),
               ),
             if (fehlt != null)
               Padding(
                 key: const ValueKey('anhang-grund'),
-                padding: _apple == null ? const EdgeInsets.fromLTRB(56, 0, 20, 10) : EdgeInsets.fromLTRB(mass(35, 50), 0, mass(9, 14), 6),
+                padding: _m3 != null ? const EdgeInsets.fromLTRB(44, 0, 12, 10) : _apple == null ? const EdgeInsets.fromLTRB(56, 0, 20, 10) : EdgeInsets.fromLTRB(mass(35, 50), 0, mass(9, 14), 6),
                 child: Text(fehlt == 'anhangWeb' ? t('attachWeb') : t('attachNoPicker'),
                     style: mono(size: 11, color: p.muted, height: 1.45)),
               ),
@@ -383,6 +383,7 @@ extension _Befehle on _HomeState {
           WidgetsBinding.instance.addPostFrameCallback((_) => neues.requestFocus());
         };
     await _zeigeEingabe(
+      voll: true,
       titel: t('pollNew'),
       gefuellt: () => [frage, ...optionen].any((f) => f.text.trim().isNotEmpty),
       felder: () => [frage, ...optionen],
@@ -511,6 +512,7 @@ extension _Befehle on _HomeState {
           container: true,
           button: mitmachen,
           selected: meine.contains(i),
+          value: _gewaehltAmMac(meine.contains(i)),
           label: '${u.optionen[i]}, ${zaehler[i]}',
           child: GestureDetector(
             // DIE GANZE ZEILE, nicht nur Text und Kreis. Ohne `opaque` traf

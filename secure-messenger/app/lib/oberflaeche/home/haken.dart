@@ -26,8 +26,9 @@ extension _Haken on _HomeState {
 
   Widget _hakenZeichen(Message m, {required bool nichtDa}) {
     final gelesen = !nichtDa && m.status == MessageStatus.read;
-    // IN "LIQUID GLASS" STEHT ES ALS WORT DA, wie in Apples Nachrichten.
-    if (_apple != null) {
+    // IN "LIQUID GLASS" UND "MATERIAL" STEHT ES ALS WORT DA, wie in den Nachrichten von Apple
+    // und Google.
+    if (_eigeneForm) {
       final wartet = !nichtDa && m.status == MessageStatus.sending;
       return KeyedSubtree(
         key: gelesen ? ValueKey('gelesen-${m.id}') : null,

@@ -25,8 +25,12 @@ import 'oberflaeche/apple_stil.dart';
 import 'oberflaeche/apple_teile.dart';
 import 'oberflaeche/eingabetaste.dart' show ausfuellen;
 import 'oberflaeche/feldname.dart';
+import 'oberflaeche/m3_fenster.dart';
+import 'oberflaeche/m3_stil.dart';
+import 'oberflaeche/m3_teile.dart';
 import 'oberflaeche/markierbar.dart';
 import 'oberflaeche/meldung.dart';
+import 'oberflaeche/retro_stil.dart';
 
 /// Was diese Oberflaeche vom Hauptbildschirm braucht: Farben, Texte,
 /// Schriften und den Hinweiskasten. Als Buendel, weil die Bausteine dort
@@ -39,6 +43,7 @@ class GeraeteStil {
     required this.titel,
     required this.hinweis,
     this.frischBestaetigt,
+    this.mehrDazu,
   });
 
   final Pal p;
@@ -47,12 +52,16 @@ class GeraeteStil {
   final TextStyle Function(double groesse, Color farbe) titel;
   final Widget Function(String text, {bool warnend}) hinweis;
 
+  /// "Mehr dazu" bei einer Antwort der Hilfe (home/mehr_dazu.dart).
+  final Widget Function(BuildContext context, String name)? mehrDazu;
+
   /// Der Kasten einer Karte. In "Liquid Glass" ohne Linie und runder.
   static BoxDecoration kasten(BuildContext context, Color farbe, double rund, Color rand) =>
-      AppleStil.von(context) == null
+      RetroStil.kasten(context, farbe) ??
+      (AppleStil.von(context) == null
           ? BoxDecoration(
               color: farbe, borderRadius: BorderRadius.circular(rund), border: Border.all(color: rand))
-          : BoxDecoration(color: farbe, borderRadius: BorderRadius.circular(12));
+          : BoxDecoration(color: farbe, borderRadius: BorderRadius.circular(12)));
 
   /// Die frische Anmeldung des Startbildschirms (sperre.dart
   /// `frischBestaetigt`): Passwort, Fingerabdruck oder Sicherheitsschluessel,
@@ -130,12 +139,14 @@ class GeraeteKachel extends StatelessWidget {
 Future<void> zeigeGeraete(BuildContext context, AppState st, GeraeteStil stil) =>
     showDialog<void>(
       context: context,
+      useSafeArea: M3Stil.von(context) == null,
       builder: (ctx) => Rueckfrage(
         key: const ValueKey('geraete-dialog'),
         backgroundColor: stil.p.surf,
         // Er liegt noch darunter, wenn das Namensfenster die Tastatur holt:
         // quer passten Titel und Knopf allein schon nicht mehr.
         scrollable: true,
+        vollbild: true,
         title: Text(stil.t('geraeteTitel'),
             style: stil.titel(17, stil.p.ink)),
         content: SizedBox(
@@ -193,6 +204,65 @@ class _GeraeteInhalt extends StatelessWidget {
     }
   }
 
+  String _unter(GeraetAnzeige g) => [
+        if (g.istDieses) stil.t('geraeteDieses'),
+        if (g.eigenerName != null) _geraeteArt(g, stil.t),
+        if (g.seit != null) stil.t('geraeteSeit').replaceFirst('{d}', _datum(g.seit!)),
+      ].join(' · ');
+
+  Future<void> _meldeAb(BuildContext context, GeraetAnzeige g) async {
+    final ja = await _frage(
+        context,
+        stil.t('geraeteAbmeldenFrage').replaceFirst('{name}', geraeteName(g, stil.t)),
+        stil.t('geraeteAbmelden'));
+    if (!ja || !context.mounted) return;
+    if (!await _ausgewiesen()) return;
+    if (context.mounted) {
+      await _versuche(context, () => st.meldeGeraetAb(g.id));
+    }
+  }
+
+  /// In "Material": ein Telefon oder ein Rechner auf seinem Kreis, dieses hier in Farbe.
+  Widget _m3Geraet(BuildContext context, GeraetAnzeige g, bool mitglied) {
+    final f = M3Stil.fest(context), s = f.s;
+    final hand = const {'Android', 'iPhone', 'iOS', 'iPad'}.contains(g.name);
+    return M3Eintrag(
+      key: ValueKey('geraet-${g.id}'),
+      vorn: M3Kreis(hand ? 'telefon' : 'rechner',
+          grund: g.istDieses ? null : (f.dunkel ? s.surfaceContainerHighest : s.surfaceContainerHigh),
+          auf: g.istDieses ? null : s.onSurfaceVariant),
+      titel: geraeteName(g, stil.t),
+      unter: _unter(g),
+      dazu: !mitglied
+          ? null
+          // Die Worte stehen unter dem Namen, nicht um den Rand des Knopfs eingerueckt.
+          : Transform.translate(
+              offset: Offset(Directionality.of(context) == TextDirection.ltr ? -12 : 12, 0),
+              child: Wrap(children: [
+                M3Knopf(stil.t('n_geraete.umbenennen'), () => _benenne(context, g),
+                    key: ValueKey('umbenennen-${g.id}'), art: M3Art.text),
+                if (!g.istDieses)
+                  M3Knopf(stil.t('geraeteAbmelden'), () => unawaited(_meldeAb(context, g)),
+                      key: ValueKey('abmelden-${g.id}'), art: M3Art.text),
+              ]),
+            ),
+    );
+  }
+
+  Widget _knopf(BuildContext context, String key, String text, VoidCallback tun,
+      {bool haupt = false, bool leise = false, String? zeichen}) {
+    if (M3Stil.von(context) != null) {
+      return M3Knopf(text, tun,
+          key: ValueKey(key),
+          zeichen: zeichen,
+          art: haupt ? M3Art.gefuellt : leise ? M3Art.text : M3Art.getoent);
+    }
+    final kind = Text(text, style: stil.text(12.5, leise ? stil.p.muted : stil.p.accLight));
+    return leise
+        ? TextButton(key: ValueKey(key), onPressed: tun, child: kind)
+        : OutlinedButton(key: ValueKey(key), onPressed: tun, child: kind);
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = stil.t;
@@ -223,6 +293,9 @@ class _GeraeteInhalt extends StatelessWidget {
               stil.hinweis(t('n_geraete.nichtInListe'), warnend: false),
               const SizedBox(height: 8),
             ],
+            if (M3Stil.von(context) != null)
+              M3Gruppe(zeilen: [for (final g in geraete) _m3Geraet(context, g, mitglied)])
+            else
             for (final g in geraete)
               Container(
                 key: ValueKey('geraet-${g.id}'),
@@ -236,14 +309,7 @@ class _GeraeteInhalt extends StatelessWidget {
                     children: [
                   Text(geraeteName(g, t),
                       style: stil.text(14, p.ink, fett: true)),
-                  Text(
-                      [
-                        if (g.istDieses) t('geraeteDieses'),
-                        if (g.eigenerName != null) _geraeteArt(g, t),
-                        if (g.seit != null)
-                          t('geraeteSeit').replaceFirst('{d}', _datum(g.seit!)),
-                      ].join(' · '),
-                      style: stil.text(11, p.muted)),
+                  Text(_unter(g), style: stil.text(11, p.muted)),
                   if (mitglied) Wrap(spacing: 4, children: [
                   TextButton(
                     key: ValueKey('umbenennen-${g.id}'),
@@ -254,67 +320,42 @@ class _GeraeteInhalt extends StatelessWidget {
                   if (!g.istDieses)
                     TextButton(
                       key: ValueKey('abmelden-${g.id}'),
-                      onPressed: () async {
-                        final ja = await _frage(
-                            context,
-                            t('geraeteAbmeldenFrage')
-                                .replaceFirst('{name}', geraeteName(g, t)),
-                            t('geraeteAbmelden'));
-                        if (!ja || !context.mounted) return;
-                        if (!await _ausgewiesen()) return;
-                        if (context.mounted) {
-                          await _versuche(context, () => st.meldeGeraetAb(g.id));
-                        }
-                      },
+                      onPressed: () => unawaited(_meldeAb(context, g)),
                       child: Text(t('geraeteAbmelden'),
                           style: stil.text(12, p.accLight)),
                     ),
                   ]),
                 ]),
               ),
-            const SizedBox(height: 8),
+            SizedBox(height: M3Stil.von(context) != null ? 16 : 8),
             if (mitglied)
-              Wrap(spacing: 8, runSpacing: 8, children: [
+              Wrap(spacing: 8, runSpacing: M3Stil.von(context) != null ? 0 : 8, children: [
                 if (geraete.length < _geraeteHoechstens)
-                  OutlinedButton(
-                    key: const ValueKey('geraet-hinzufuegen'),
-                    onPressed: () => zeigeBeitrittscode(context, st, stil),
-                    child: Text(t('geraeteHinzufuegen'),
-                        style: stil.text(12.5, p.accLight)),
-                  ),
+                  _knopf(context, 'geraet-hinzufuegen', t('geraeteHinzufuegen'),
+                      () => zeigeBeitrittscode(context, st, stil), haupt: true, zeichen: 'plus'),
                 if (mehrere)
-                  OutlinedButton(
-                    key: const ValueKey('alle-anderen-abmelden'),
-                    onPressed: () async {
-                      final ja = await _frage(context,
-                          t('geraeteAlleAnderenFrage'), t('geraeteAlleAnderen'));
-                      if (!ja || !context.mounted) return;
-                      if (!await _ausgewiesen()) return;
-                      if (context.mounted) {
-                        await _versuche(context, st.meldeAlleAnderenAb);
-                      }
-                    },
-                    child: Text(t('geraeteAlleAnderen'),
-                        style: stil.text(12.5, p.accLight)),
-                  ),
+                  _knopf(context, 'alle-anderen-abmelden', t('geraeteAlleAnderen'), () async {
+                    final ja = await _frage(context,
+                        t('geraeteAlleAnderenFrage'), t('geraeteAlleAnderen'));
+                    if (!ja || !context.mounted) return;
+                    if (!await _ausgewiesen()) return;
+                    if (context.mounted) {
+                      await _versuche(context, st.meldeAlleAnderenAb);
+                    }
+                  }),
                 if (mehrere)
-                  TextButton(
-                    key: const ValueKey('dieses-abmelden'),
-                    onPressed: () async {
-                      final ja = await _frage(context,
-                          t('geraeteDiesesAbmeldenFrage'),
-                          t('geraeteDiesesAbmelden'));
-                      if (!ja || !context.mounted) return;
-                      if (!await _ausgewiesen()) return;
-                      if (context.mounted) {
-                        final fertig = _versuche(context, st.meldeDiesesGeraetAb);
-                        Navigator.of(context).pop();
-                        await fertig;
-                      }
-                    },
-                    child: Text(t('geraeteDiesesAbmelden'),
-                        style: stil.text(12.5, p.muted)),
-                  ),
+                  _knopf(context, 'dieses-abmelden', t('geraeteDiesesAbmelden'), () async {
+                    final ja = await _frage(context,
+                        t('geraeteDiesesAbmeldenFrage'),
+                        t('geraeteDiesesAbmelden'));
+                    if (!ja || !context.mounted) return;
+                    if (!await _ausgewiesen()) return;
+                    if (context.mounted) {
+                      final fertig = _versuche(context, st.meldeDiesesGeraetAb);
+                      Navigator.of(context).pop();
+                      await fertig;
+                    }
+                  }, leise: true),
               ]),
             if (geraete.length >= _geraeteHoechstens) ...[
               const SizedBox(height: 8),
@@ -325,6 +366,7 @@ class _GeraeteInhalt extends StatelessWidget {
             // auf, das nur ein Geraet ist — nicht jemanden, der die Woerter
             // kennt (docs/GERAETEABMELDUNG.md §4).
             stil.hinweis(t('geraeteWoerterHinweis'), warnend: false),
+            if (stil.mehrDazu case final m?) m(context, 'mehrere'),
           ]),
     );
   }
@@ -473,6 +515,25 @@ class _CodeFensterState extends State<_CodeFenster> {
     if (id != null && name.isNotEmpty) await st.benenneGeraet(id, name);
   }
 
+  /// Der Code gross auf eigener Flaeche. EINE ZEILE, notfalls kleiner: mitten in einer Gruppe
+  /// umgebrochen tippt man ihn falsch ab.
+  Widget _m3Code(BuildContext context, String code) {
+    final f = M3Stil.fest(context), s = f.s;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+      decoration: BoxDecoration(color: s.primaryContainer, borderRadius: BorderRadius.circular(M3Ecke.groesser)),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: markierbar(code,
+            key: const ValueKey('beitrittscode'),
+            textAlign: TextAlign.center,
+            style: M3Schrift.kopfMittel(s.onPrimaryContainer)
+                .copyWith(fontWeight: FontWeight.w500, letterSpacing: 1)),
+      ),
+    );
+  }
+
   String _rest(DateTime bis) {
     final s = bis.difference(DateTime.now()).inSeconds.clamp(0, 3600);
     return '${s ~/ 60}:${'${s % 60}'.padLeft(2, '0')}';
@@ -522,6 +583,7 @@ class _CodeFensterState extends State<_CodeFenster> {
           children: [
             Text(t('geraeteCodeText'), style: stil.text(12, p.muted)),
             const SizedBox(height: 14),
+            if (M3Stil.von(context) != null) _m3Code(context, code) else
             Center(
               child: markierbar(code,
                   key: const ValueKey('beitrittscode'),
@@ -539,6 +601,7 @@ class _CodeFensterState extends State<_CodeFenster> {
               const SizedBox(height: 10),
             ],
             Row(children: [
+              if (M3Stil.von(context) != null) const M3Ladeanzeige(groesse: 24) else
               SizedBox(
                   width: 14,
                   height: 14,
@@ -635,6 +698,27 @@ class NeuesGeraetKarte extends StatelessWidget {
     final t = stil.t;
     final p = stil.p;
     final art = st.neuesGeraetName;
+    if (M3Stil.von(context) != null) {
+      final auf = M3Karte.auf(context, ernst: true);
+      return M3Karte(
+        key: const ValueKey('neues-geraet-karte'),
+        zeichen: 'exclamationmark.triangle.fill',
+        ernst: true,
+        titel: t('n_geraete.neuTitel'),
+        text: t('n_geraete.neuText').replaceFirst(
+            '{art}', art == null ? '' : t('n_geraete.neuArt').replaceFirst('{art}', art)),
+        kinder: [
+          Wrap(spacing: 8, children: [
+            M3Knopf(t('n_geraete.neuNein'), () => unawaited(_nein(context)),
+                key: const ValueKey('neues-geraet-nein-knopf'), warnend: true),
+            M3Knopf(t('n_geraete.neuJa'), () => _ja(context),
+                key: const ValueKey('neues-geraet-ja'), art: M3Art.text, auf: auf),
+            M3Knopf(t('geraeteVerwalten'), () => unawaited(zeigeGeraete(context, st, stil)),
+                key: const ValueKey('neues-geraet-verwalten'), art: M3Art.text, auf: auf),
+          ]),
+        ],
+      );
+    }
     Widget knopf(String key, String text, VoidCallback tu) => TextButton(
         key: ValueKey(key),
         onPressed: tu,
@@ -665,6 +749,127 @@ class NeuesGeraetKarte extends StatelessWidget {
           knopf('neues-geraet-verwalten', t('geraeteVerwalten'),
               () => unawaited(zeigeGeraete(context, st, stil))),
         ]),
+      ]),
+    );
+  }
+}
+
+/// "Alle anderen Geraete abmelden?" — mit dem ehrlichen Satz dazu.
+Future<bool> _frageZuruecksetzen(BuildContext context, GeraeteStil s) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (ctx) => Rueckfrage(
+        key: const ValueKey('zuruecksetzen-frage'),
+        backgroundColor: s.p.surf,
+        title: Text(s.t('beitrittZuruecksetzen'), style: s.titel(16, s.p.ink)),
+        content: Text(s.t('beitrittZuruecksetzenFrage'),
+            style: s.text(12.5, s.p.ink)),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(s.t('cancel'), style: s.text(12.5, s.p.muted))),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(s.t('beitrittZuruecksetzen'),
+                  style: s.text(12.5, s.p.accLight))),
+        ],
+      ),
+    ) ??
+    false;
+
+/// DER SERVER HAT DATEN VERLOREN (docs/GERAETEABMELDUNG.md §13), und seine
+/// Geraeteliste passt nicht zu diesem Geraet. Ein Code hilft hier nicht: welches
+/// Geraet bleibt, muss der Nutzer sagen. Dieselbe Karte steht auf beiden.
+class NachVerlustKarte extends StatefulWidget {
+  const NachVerlustKarte(
+      {super.key, required this.st, required this.stil, required this.mehr});
+
+  final AppState st;
+  final GeraeteStil stil;
+
+  /// Oeffnet die Antwort dazu in der Hilfe.
+  final VoidCallback mehr;
+
+  @override
+  State<NachVerlustKarte> createState() => _NachVerlustKarteState();
+}
+
+class _NachVerlustKarteState extends State<NachVerlustKarte> {
+  bool _laeuft = false;
+  String? _fehler;
+
+  Future<void> _hierWeiter() async {
+    if (!await _frageZuruecksetzen(context, widget.stil) || !mounted) return;
+    setState(() {
+      _laeuft = true;
+      _fehler = null;
+    });
+    try {
+      await widget.st.setzeZurueck();
+    } catch (_) {
+      _fehler = widget.stil.t('geraeteFehler');
+    }
+    if (mounted) setState(() => _laeuft = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.stil;
+    final p = s.p;
+    if (M3Stil.von(context) != null) {
+      final auf = M3Karte.auf(context, ernst: true);
+      return M3Karte(
+        zeichen: 'exclamationmark.triangle.fill',
+        ernst: true,
+        titel: s.t('n_geraete.nachVerlustTitel'),
+        text: s.t('n_geraete.nachVerlustText'),
+        kinder: [
+          if (_fehler case final f?) ...[
+            Semantics(liveRegion: true, child: Text(f, style: M3Schrift.titelKlein(auf))),
+            const SizedBox(height: 8),
+          ],
+          Wrap(spacing: 8, children: [
+            M3Knopf(s.t('beitrittZuruecksetzen'), _laeuft ? null : _hierWeiter,
+                key: const ValueKey('nach-verlust-zuruecksetzen'), laeuft: _laeuft),
+            M3Knopf(s.t('hilfe.mehr'), widget.mehr,
+                key: const ValueKey('nach-verlust-mehr'), art: M3Art.text, auf: auf),
+          ]),
+        ],
+      );
+    }
+    return Container(
+      margin: const EdgeInsets.fromLTRB(22, 10, 22, 0),
+      padding: const EdgeInsets.all(14),
+      decoration: GeraeteStil.kasten(context, p.tint, 8, p.tintLine),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(s.t('n_geraete.nachVerlustTitel'),
+            style: s.text(14, p.tintInk, fett: true)),
+        const SizedBox(height: 6),
+        Text(s.t('n_geraete.nachVerlustText'), style: s.text(12, p.tintInk)),
+        if (_fehler case final f?) ...[
+          const SizedBox(height: 8),
+          Semantics(
+            liveRegion: true,
+            child: Text(f, style: s.text(12, p.tintInk, fett: true)),
+          ),
+        ],
+        const SizedBox(height: 10),
+        FilledButton(
+          key: const ValueKey('nach-verlust-zuruecksetzen'),
+          onPressed: _laeuft ? null : _hierWeiter,
+          child: Text(s.t('beitrittZuruecksetzen'),
+              style: s.text(12.5, Theme.of(context).colorScheme.onPrimary,
+                  fett: true)),
+        ),
+        TextButton(
+          key: const ValueKey('nach-verlust-mehr'),
+          onPressed: widget.mehr,
+          style: TextButton.styleFrom(
+              padding: RetroStil.verweisInnen(context),
+              alignment: AlignmentDirectional.centerStart),
+          child: Text(s.t('hilfe.mehr'),
+              style: s.text(12, p.tintInk)),
+        ),
       ]),
     );
   }
@@ -742,27 +947,7 @@ class _BeitrittsKarteState extends State<BeitrittsKarte> {
 
   Future<void> _zuruecksetzen() async {
     final s = widget.stil;
-    final ja = await showDialog<bool>(
-          context: context,
-          builder: (ctx) => Rueckfrage(
-            key: const ValueKey('zuruecksetzen-frage'),
-            backgroundColor: s.p.surf,
-            title: Text(s.t('beitrittZuruecksetzen'), style: s.titel(16, s.p.ink)),
-            content: Text(s.t('beitrittZuruecksetzenFrage'),
-                style: s.text(12.5, s.p.ink)),
-            actions: [
-              TextButton(
-                  onPressed: () => Navigator.pop(ctx, false),
-                  child: Text(s.t('cancel'), style: s.text(12.5, s.p.muted))),
-              TextButton(
-                  onPressed: () => Navigator.pop(ctx, true),
-                  child: Text(s.t('beitrittZuruecksetzen'),
-                      style: s.text(12.5, s.p.accLight))),
-            ],
-          ),
-        ) ??
-        false;
-    if (!ja) return;
+    if (!await _frageZuruecksetzen(context, s)) return;
     setState(() => _laeuft = true);
     try {
       await widget.st.setzeZurueck();
@@ -772,12 +957,106 @@ class _BeitrittsKarteState extends State<BeitrittsKarte> {
     if (mounted) setState(() => _laeuft = false);
   }
 
+  /// Das Feld fuer den Code, in jedem Thema dasselbe.
+  Widget _feld(BuildContext context) {
+    final s = widget.stil;
+    return mitFeldnamen(context, s.t('beitrittCode'), TextField(
+      autofillHints: ausfuellen,
+      key: const ValueKey('beitrittscode-eingabe'),
+      controller: _code,
+      enabled: !_laeuft,
+      autocorrect: false,
+      enableSuggestions: false,
+      textCapitalization: TextCapitalization.characters,
+      style: s.titel(15, s.p.ink),
+      decoration: AppleStil.von(context) == null
+          ? InputDecoration(
+              labelText: s.t('beitrittCode'),
+              hintText: 'ABCD-EFGH-IJKL-MNOP',
+              errorText: _fehler,
+              // Sonst fehlt in einer schmalen Liste gerade, wie lang der Code ist.
+              errorMaxLines: 4,
+            )
+          : InputDecoration(
+              hintText: 'ABCD-EFGH-IJKL-MNOP', errorText: _fehler, errorMaxLines: 4),
+      onSubmitted: (_) => _bestaetigen(),
+    ));
+  }
+
+  Widget _m3Karte(BuildContext context, bool wartet) {
+    final s = widget.stil;
+    final auf = M3Karte.auf(context, ernst: false);
+    Widget satz(String text, {Key? key, bool laut = false}) => Semantics(
+        liveRegion: laut,
+        child: Text(text, key: key, style: laut ? M3Schrift.titelKlein(auf) : M3Schrift.textMittel(auf)));
+    return M3Karte(
+      key: const ValueKey('beitritts-karte'),
+      zeichen: 'telefon',
+      titel: s.t('beitrittTitel'),
+      text: s.t('beitrittText'),
+      kinder: wartet
+          ? [
+              Row(children: [
+                M3Ladeanzeige(groesse: 24, farbe: auf),
+                const SizedBox(width: 12),
+                Expanded(child: satz(s.t('beitrittWartet'))),
+                M3Knopf(s.t('beitrittAbbrechen'), () {
+                  _selbstAbgebrochen = true;
+                  widget.st.brichBeitrittAb();
+                }, art: M3Art.text, auf: auf),
+              ]),
+              if (_keineAntwort) ...[
+                const SizedBox(height: 8),
+                satz(s.t('n_einstieg.beitrittStumm'), key: const ValueKey('beitritt-stumm'), laut: true),
+                if (_code.text.trim().isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(_code.text.trim(),
+                      key: const ValueKey('beitritt-stumm-code'), style: M3Schrift.titelGross(auf)),
+                ],
+              ],
+            ]
+          : [
+              if (widget.st.eigeneGeraete.length >= _geraeteHoechstens) ...[
+                satz(s.t('n_geraete.beitrittVoll'), key: const ValueKey('beitritt-voll'), laut: true),
+                const SizedBox(height: 12),
+              ],
+              if (_abgelaufen) ...[
+                satz(
+                    s.t(widget.st.beitrittscodeIstZu
+                        ? 'n_geraete.beitrittCodeZu'
+                        : 'n_geraete.beitrittAbgelaufen'),
+                    key: const ValueKey('beitritt-abgelaufen'),
+                    laut: true),
+                const SizedBox(height: 12),
+              ],
+              _feld(context),
+              const SizedBox(height: 8),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: M3Knopf(s.t('beitrittSenden'), _laeuft ? null : _bestaetigen,
+                    key: const ValueKey('beitritt-senden'), laeuft: _laeuft),
+              ),
+              const SizedBox(height: 12),
+              satz(s.t('beitrittKeinGeraet')),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Transform.translate(
+                  offset: Offset(Directionality.of(context) == TextDirection.ltr ? -12 : 12, 0),
+                  child: M3Knopf(s.t('beitrittZuruecksetzen'), _laeuft ? null : _zuruecksetzen,
+                      key: const ValueKey('beitritt-zuruecksetzen'), art: M3Art.text, auf: auf),
+                ),
+              ),
+            ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = widget.stil;
     final p = s.p;
     final wartet = widget.st.geraeteStand == ListenStand.wartetAufBestaetigung;
     _achteAufWarten(wartet);
+    if (M3Stil.von(context) != null) return _m3Karte(context, wartet);
     return Container(
       key: const ValueKey('beitritts-karte'),
       margin: const EdgeInsets.fromLTRB(22, 10, 22, 0),
@@ -844,27 +1123,7 @@ class _BeitrittsKarteState extends State<BeitrittsKarte> {
             ),
             const SizedBox(height: 10),
           ],
-          mitFeldnamen(context, s.t('beitrittCode'), TextField(
-            autofillHints: ausfuellen,
-            key: const ValueKey('beitrittscode-eingabe'),
-            controller: _code,
-            enabled: !_laeuft,
-            autocorrect: false,
-            enableSuggestions: false,
-            textCapitalization: TextCapitalization.characters,
-            style: s.titel(15, p.ink),
-            decoration: AppleStil.von(context) == null
-                ? InputDecoration(
-                    labelText: s.t('beitrittCode'),
-                    hintText: 'ABCD-EFGH-IJKL-MNOP',
-                    errorText: _fehler,
-                    // Sonst fehlt in einer schmalen Liste gerade, wie lang der Code ist.
-                    errorMaxLines: 4,
-                  )
-                : InputDecoration(
-                    hintText: 'ABCD-EFGH-IJKL-MNOP', errorText: _fehler, errorMaxLines: 4),
-            onSubmitted: (_) => _bestaetigen(),
-          )),
+          _feld(context),
           const SizedBox(height: 10),
           FilledButton(
             key: const ValueKey('beitritt-senden'),
@@ -880,7 +1139,7 @@ class _BeitrittsKarteState extends State<BeitrittsKarte> {
             onPressed: _laeuft ? null : _zuruecksetzen,
             // Auf einer Linie mit der Frage darueber.
             style: TextButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 8),
+                padding: RetroStil.verweisInnen(context),
                 alignment: AlignmentDirectional.centerStart),
             child: Text(s.t('beitrittZuruecksetzen'),
                 style: s.text(12.5, p.tintInk, fett: true)),

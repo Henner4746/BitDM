@@ -14,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:libsignal/libsignal.dart' show PrivateKey, PublicKey, SignedPreKeyRecord;
 
 import '../support/geraete_koppeln.dart';
+import '../support/loeschen.dart';
 import '../support/nutzer.dart';
 import '../support/python_befehl.dart';
 
@@ -63,6 +64,20 @@ class _Relay {
     p?.kill(ProcessSignal.sigkill);
     await p?.exitCode;
     p = null;
+    // Unter Windows ist der beendete Prozess der Starter `py`; Python selbst
+    // geht einen Augenblick spaeter. Antwortete er noch, hielte [auf] ihn fuer
+    // den neuen Relay.
+    for (var i = 0; i < 100; i++) {
+      try {
+        (await Socket.connect(InternetAddress.loopbackIPv4, port,
+                timeout: const Duration(seconds: 1)))
+            .destroy();
+      } on SocketException {
+        return;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    fail('Der beendete Relay antwortet noch');
   }
 
   Future<String> sql(String name, String was, [List<String> mit = const []]) async {
@@ -103,7 +118,7 @@ void main() {
   });
   tearDown(() async {
     await relay.zu();
-    tmp.deleteSync(recursive: true);
+    await loescheGeduldig(tmp);
   });
 
   /// So oft verbinden, wie es der Wecker der App in ein paar Minuten taete.
@@ -153,7 +168,7 @@ void main() {
     final n = await versuche(a);
     // Und zurueck zu dem Relay, der das Geraet kennt.
     await relay.zu();
-    File(relay.db('haupt')).deleteSync();
+    await loescheGeduldig(File(relay.db('haupt')));
     await relay.kopiere('haupt-stand', 'haupt');
     await relay.auf('haupt');
     final m = await versuche(a);

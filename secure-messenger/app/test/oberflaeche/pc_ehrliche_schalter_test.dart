@@ -100,7 +100,8 @@ void main() {
 
   for (final (plattform, schluessel) in const [
     (TargetPlatform.macOS, 'n_apple.screenshotMac'),
-    (TargetPlatform.iOS, 'n_apple.screenshotIphone'),
+    // Ohne Sperre deckt BitDM die Uebersicht nicht gleich ab, und so steht es da (AP-044).
+    (TargetPlatform.iOS, 'n_apple.screenshotIphoneOffen'),
   ]) {
     testWidgets('${plattform.name} ohne Sperre: kein Schalter, sondern der eigene Grund',
         (tester) async {

@@ -14,18 +14,18 @@ const Map<String, Map<String, String>> texteRelay = {
     'relay.kurzUeberlastet': 'server busy',
 
     // Die Karte darunter: was los ist und was zu tun ist.
-    'relay.gebremst':
-        'Too many requests are coming from your connection right now. BitDM reconnects by itself in a moment.',
+    'relay.gebremst': 'Too many requests right now. BitDM reconnects by itself shortly.',
     'relay.neueKonten':
-        'Too many new IDs were created from this connection. BitDM keeps trying by itself. On another network, such as mobile data, it often works right away.',
+        'Too many new IDs came from here. On another network it often works at once.',
     'relay.gesperrt':
-        'The server has blocked your ID. You cannot send or receive messages through it. Your chats on this device stay. If you think this is a mistake, write to kontakt@bitdm.net.',
+        'The server has blocked your ID. Nothing goes out or comes in any more. A '
+            'mistake? kontakt@bitdm.net',
     'relay.geraeteVoll':
         'Your ID already has 5 devices. Sign one out on one of them: Settings › Identity & devices.',
     'relay.relayVoll':
-        'The server is not taking any new IDs at the moment. Your device is fine. BitDM keeps trying by itself.',
+        'The server is not taking new IDs right now. BitDM keeps trying by itself.',
     'relay.ueberlastet':
-        'The server is busy or restarting. Your messages go out as soon as it is back.',
+        'The server is overloaded. Your messages go out as soon as it works again.',
     'relay.naechster': 'Next try at {zeit}.',
     'relay.jetzt': 'Try now',
 
@@ -47,18 +47,20 @@ const Map<String, Map<String, String>> texteRelay = {
     'relay.kurzRelayVoll': 'Server voll',
     'relay.kurzUeberlastet': 'Server ausgelastet',
 
-    'relay.gebremst':
-        'Von deinem Anschluss kommen gerade zu viele Anfragen. BitDM verbindet sich gleich von selbst wieder.',
+    'relay.gebremst': 'Gerade zu viele Anfragen. BitDM verbindet sich gleich von selbst wieder.',
     'relay.neueKonten':
-        'Von diesem Anschluss kamen zu viele neue IDs. BitDM versucht es von selbst weiter. In einem anderen Netz, zum Beispiel über mobile Daten, geht es oft sofort.',
+        'Von hier kamen zu viele neue IDs. In einem anderen Netz geht es oft sofort.',
     'relay.gesperrt':
-        'Der Server hat deine ID gesperrt. Du kannst darüber nichts senden und nichts empfangen. Deine Chats auf diesem Gerät bleiben. Wenn du das für einen Irrtum hältst, schreib an kontakt@bitdm.net.',
+        'Der Server hat deine ID gesperrt. Nichts geht mehr hinaus oder herein. Ein '
+            'Irrtum? kontakt@bitdm.net',
     'relay.geraeteVoll':
         'Deine ID hat schon 5 Geräte. Melde auf einem davon eines ab: Einstellungen › Identität & Geräte.',
     'relay.relayVoll':
-        'Der Server nimmt gerade keine neuen IDs mehr auf. An deinem Gerät liegt es nicht. BitDM versucht es von selbst weiter.',
+        'Der Server nimmt gerade keine neuen IDs auf. BitDM versucht es von selbst '
+            'weiter.',
     'relay.ueberlastet':
-        'Der Server ist gerade ausgelastet oder startet neu. Deine Nachrichten gehen hinaus, sobald er wieder da ist.',
+        'Der Server ist ausgelastet. Deine Nachrichten gehen hinaus, sobald es wieder '
+            'geht.',
     'relay.naechster': 'Nächster Versuch um {zeit} Uhr.',
     'relay.jetzt': 'Jetzt versuchen',
 

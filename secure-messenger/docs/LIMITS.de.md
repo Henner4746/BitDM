@@ -119,6 +119,29 @@ bist. Nachrichten an diesen Kontakt nehmen dann immer den Relay.
   zwischen den Geräten nicht abgeglichen
   ([Festlegung](MEHRGERAETE.md), §9; Abmelden:
   [`docs/GERAETEABMELDUNG.md`](GERAETEABMELDUNG.md)).
+- **Ein abgemeldetes Gerät kann vorübergehend zurückkehren, wenn der Server
+  alles verliert.** Hat er gar keine Daten mehr, stellen deine Geräte ihre Liste
+  von selbst wieder her. Meldet sich dabei zuerst ein Gerät, das du abgemeldet
+  hattest und das davon noch nichts weiß, steht es wieder in der Liste, bis sich
+  eines deiner Geräte oder ein Kontakt mit einem neueren Stand meldet. Öffne nach
+  so einem Ausfall also ein Gerät, das du behalten hast
+  ([Regeln](GERAETEABMELDUNG.md), §13).
+- **Ein Eintrag im Passwortmanager bleibt, wenn du BitDM löschst.** Das gilt auch
+  für das Panik-Wort und die Fernlöschung. Er heißt „BitDM“ mit Anfang und Ende
+  deiner ID, und wer ihn öffnet, hat deine ganze Identität. Zwei Fenster kann
+  BitDM beim Löschen nicht schließen: die Frage des Browsers „Passwort
+  speichern?“, wenn sie gerade offen ist, und auf Android ein eigenes Fenster des
+  Passwortmanagers, wenn du BitDM inzwischen weggelegt hast. Beide zeigen dann
+  weiter, dass es hier BitDM gab. Ausprobiert ist das Speichern mit KeePassDX auf
+  virtuellen Android-Geräten, in Firefox und in Chromium, nicht auf echten Handys
+  und nicht mit Safari, Google, Bitwarden oder 1Password.
+- **Mit einem eigenen Server erreichst du nur Leute am selben Server.** Zwischen
+  Servern leitet niemand weiter, und jede Identität hängt an genau einem.
+  Nachrichten an andere warten. Neue Fassungen lädt BitDM weiter von bitdm.net,
+  erfährt von ihnen aber nur über seinen Server: Sagt der sie nicht an, sieh
+  selbst auf bitdm.net nach. Ausprobiert ist das Umschalten zwischen zwei Servern
+  auf einem Rechner, noch nicht mit einem öffentlichen Server, einem eigenen
+  Push-Server oder echtem Tor ([mehr dazu](EIGENER-SERVER.md)).
 - **Der Web-Build läuft unter <https://bitdm.net/app/>, aber eingeschränkt.**
   Identität, App-Passwort, Entsperren nach dem Neuladen, Wiederherstellen aus
   den 12 Wörtern, Textnachrichten, Fotos und Dateien zwischen zwei Browsern

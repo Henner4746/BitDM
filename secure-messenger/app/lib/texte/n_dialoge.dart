@@ -18,6 +18,16 @@ const Map<String, Map<String, String>> texteNDialoge = {
     'hilfe.k10.was':
         'Up or down from message to message, once Tab has reached one. Enter opens its menu.',
 
+    // Am Mac heissen die Tasten anders (AP-028)
+    'n_dialoge.mac.titel': 'Keyboard shortcuts on the Mac',
+    'n_dialoge.mac.k4': 'Command + Enter',
+    'n_dialoge.mac.k7': 'Command + F',
+    'n_dialoge.mac.k8': 'Command + N',
+    'n_dialoge.mac.k8Web': 'Option + N',
+    'n_dialoge.mac.k9': 'Option + arrow key',
+    'n_dialoge.mac.k11': 'Command + ,',
+    'n_dialoge.mac.k11Was': 'Opens the settings.',
+
     'n_dialoge.funkAus': 'Off in Settings.',
 
     'n_dialoge.mitgliedEins': '1 member',
@@ -34,6 +44,15 @@ const Map<String, Map<String, String>> texteNDialoge = {
     'hilfe.k10.taste': 'Pfeiltaste',
     'hilfe.k10.was':
         'Hoch oder runter von Nachricht zu Nachricht, sobald du mit Tab auf einer stehst. Die Eingabetaste öffnet ihr Menü.',
+
+    'n_dialoge.mac.titel': 'Tastenkürzel am Mac',
+    'n_dialoge.mac.k4': 'Befehl + Eingabe',
+    'n_dialoge.mac.k7': 'Befehl + F',
+    'n_dialoge.mac.k8': 'Befehl + N',
+    'n_dialoge.mac.k8Web': 'Wahltaste + N',
+    'n_dialoge.mac.k9': 'Wahltaste + Pfeiltaste',
+    'n_dialoge.mac.k11': 'Befehl + ,',
+    'n_dialoge.mac.k11Was': 'Öffnet die Einstellungen.',
 
     'n_dialoge.funkAus': 'In den Einstellungen aus.',
 

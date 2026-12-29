@@ -22,6 +22,7 @@ import 'package:flutter/material.dart' hide ConnectionState;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../support/woerter_probe_hilfe.dart';
+import '../support/zeichen_finder.dart';
 
 /// Die Attrappe des Kerns, deren Kontakte auf Kommando eine alte App haben.
 ///
@@ -84,19 +85,12 @@ void main() {
     await tester.runAsync(() async => st.boot());
     await tester.pumpWidget(BitApp(state: st));
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('CREATE IDENTITY'));
+    await tester.tap(find.text('GET STARTED'));
     await tester.pump(const Duration(milliseconds: 600));
     await tester.runAsync(
           () async => Future<void>.delayed(const Duration(milliseconds: 10)));
     await tester.pump(const Duration(milliseconds: 600));
-    await woerterNotiert(tester);
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('SKIP FOR NOW'));
-    await tester.pump(const Duration(milliseconds: 400));
-    // Seit 23.11.2026 fragt die App, bevor es ohne Schutz weitergeht (SEC-H1).
-    await tester.tap(find.byKey(const ValueKey('ohne-schutz-weiter')));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('CHATS'));
+    await bisInDieChats(tester);
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(
         find.byWidgetPredicate(
@@ -108,7 +102,7 @@ void main() {
   testWidgets('MELDET DER KERN EINE ALTE APP, STEHT DER HINWEIS IM CHAT — '
       'UND GEHT MIT DEM UPDATE WIEDER', (tester) async {
     await inDieUnterhaltung(tester);
-    expect(find.textContaining('DETAILS'), findsWidgets,
+    expect(kopfDetails, findsWidgets,
         reason: 'die Unterhaltung ist nicht offen, dann misst das nichts');
     expect(find.byKey(kasten), findsNothing,
         reason: 'ohne Vermerk kein Hinweis');

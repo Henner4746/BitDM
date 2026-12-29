@@ -32,6 +32,8 @@ extension _EingabeDialog on _HomeState {
   /// Inhalt: der rollt, und unter zwanzig Kontakten sah es niemand (Funktionstest vom
   /// 25.12.2026, B-019). [stand] steht immer dort, etwa "3 von höchstens 19 ausgewählt";
   /// auf dem iPhone gehoert er in den Inhalt.
+  ///
+  /// [voll]: eine Liste oder ein Formular. In "Material" am Telefon eine ganze Seite.
   Future<void> _zeigeEingabe({
     required String titel,
     required bool Function() gefuellt,
@@ -45,6 +47,7 @@ extension _EingabeDialog on _HomeState {
     List<TextEditingController> Function()? felder,
     String? Function()? fehler,
     String? Function()? stand,
+    bool voll = false,
   }) {
     var versuch = 0;
     // Das Fenster bleibt offen, bis es ging. Ein zweiter Tipp in dieser Zeit
@@ -117,12 +120,25 @@ extension _EingabeDialog on _HomeState {
     }
     return showDialog<void>(
         context: context,
+        // Eine ganze Seite reicht bis unter die Uhr und haelt selbst Abstand ([_m3Eingabe]).
+        useSafeArea: _m3 == null || !voll || MediaQuery.sizeOf(context).width >= 600,
         builder: (ctx) => StatefulBuilder(builder: (ctx, neu) {
           final mq = MediaQuery.of(ctx);
           final eng = mq.size.height - mq.viewInsets.bottom < 480;
           return fragtNach(
             ctx,
-            Tafel(
+            _m3 != null
+                ? _m3Eingabe(ctx,
+                    voll: voll,
+                    titel: titel,
+                    inhalt: inhalt(neu),
+                    tun: tun,
+                    tunKey: tunKey,
+                    los: los(ctx, neu),
+                    ausserdem: ausserdem,
+                    fehler: fehler?.call(),
+                    stand: stand?.call())
+                : Tafel(
               key: const ValueKey('eingabe-dialog'),
               backgroundColor: p.surf,
               insetPadding: EdgeInsets.symmetric(
@@ -132,17 +148,21 @@ extension _EingabeDialog on _HomeState {
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   Flexible(
                     child: SingleChildScrollView(
-                      padding: EdgeInsets.fromLTRB(20, eng ? 10 : 20, 20, 4),
+                      padding: _m3 != null
+                          ? EdgeInsets.fromLTRB(24, eng ? 10 : 24, 24, 4)
+                          : EdgeInsets.fromLTRB(20, eng ? 10 : 20, 20, 4),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                         // DAS FENSTER NENNT SEINEN TITEL, wenn es aufgeht. Beim
                         // AlertDialog geht das von selbst, bei [Dialog] nicht.
                         Semantics(
                           namesRoute: true,
                           container: true,
-                          child: Text(titel,
-                              style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
+                          child: _m3 != null
+                              ? M3Worte(titel, stil: M3Schrift.kopfKlein(_m3!.s.onSurface))
+                              : Text(titel,
+                                  style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
                         ),
-                        SizedBox(height: _apple == null ? 6 : 12),
+                        SizedBox(height: _m3 != null ? 16 : _apple == null ? 6 : 12),
                         ...inhalt(neu),
                       ]),
                     ),
@@ -172,7 +192,11 @@ extension _EingabeDialog on _HomeState {
                     padding: _apple != null
                         ? const EdgeInsets.fromLTRB(20, 10, 20, 20)
                         : EdgeInsets.fromLTRB(12, 0, 12, eng ? 2 : 10),
-                    child: OverflowBar(alignment: MainAxisAlignment.end, spacing: _apple == null ? 0 : 8, children: [
+                    child: OverflowBar(
+                        alignment: MainAxisAlignment.end,
+                        overflowAlignment: _m3 != null ? OverflowBarAlignment.end : OverflowBarAlignment.start,
+                        spacing: _apple == null ? 0 : 8,
+                        children: [
                       if (ausserdem != null)
                         _fensterKnopf(ausserdem.text, () => ausserdem.tu(ctx),
                             key: ausserdem.key, stil: mono(size: 12.5, color: p.muted)),
@@ -243,7 +267,7 @@ extension _EingabeDialog on _HomeState {
           VoidCallback? beiFertig}) =>
       Padding(
         // Die runden Felder brauchen Luft untereinander.
-        padding: EdgeInsets.only(bottom: _apple == null ? 0 : 8),
+        padding: EdgeInsets.only(bottom: _m3 != null ? 12 : _apple == null ? 0 : 8),
         child: Builder(builder: (ctx) => mitFeldnamen(ctx, name, TextField(
         autofillHints: ausfuellen,
         key: key,

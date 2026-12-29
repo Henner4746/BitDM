@@ -16,6 +16,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/echte_schriften.dart';
+import '../support/zeichen_finder.dart';
 
 String en(String k) => textFuer('en', k);
 
@@ -201,7 +202,7 @@ void main() {
       await tester.tap(s('speicher-mit-woertern'));
       await warte(tester);
       expect(wiederherstellen, findsOneWidget);
-      await tester.tap(find.text('‹'));
+      await tester.tap(zeichen('‹'));
       await warte(tester);
       expect(s('schluesselspeicher-zu'), findsOneWidget);
 
@@ -214,9 +215,9 @@ void main() {
       await tester.tap(wiederherstellen);
       await warte(tester);
       expect(st.bereit, isTrue);
-      // Wie nach jedem Wiederherstellen: erst die Frage nach dem Schutz.
+      // Wie nach jedem Wiederherstellen: gleich in die Chatliste.
       expect(st.hatIdentitaet, isTrue);
-      expect(find.text(textFuer('en', 'secureTitle').toUpperCase()), findsOneWidget);
+      expect(s('filter-alle'), findsOneWidget);
     });
 
     testWidgets('ohne Woerter: erst nach der Rueckfrage wird geloescht', (tester) async {

@@ -12,18 +12,15 @@ void main() {
     }
   });
 
-  test('b3 sagt, dass nur die 12 Woerter zurueckbringen', () {
-    expect(en['b3'], 'No account. You can only get back in with your 12 words.');
+  test('Schritt 2 sagt, dass nur die zwoelf Woerter zurueckbringen', () {
+    expect(textFuer('en', 'n_einstieg.s2Satz'), contains('only they bring your identity back'));
+    expect(textFuer('de', 'n_einstieg.s2Satz'), contains('Nur sie bringen deine Identität zurück'));
   });
 
-  test('phraseSub: Chats und Kontakte kommen nicht mit zurueck', () {
-    expect(en['phraseSub'], contains('chats and contacts do not come back'.replaceFirst('chats', 'Your chats')));
-    expect(textFuer('en', 'phraseSub', telefon: false), isNot(contains('phone')));
-    // Beide Sprachen sagen dasselbe: zurueck kommen sie nur mit einer
-    // Sicherung. Bis 21.12.2026 hiess es im Englischen, sie lebten nur auf dem
-    // alten Telefon — das stimmt nicht (Sicherung, zweites Geraet).
-    expect(en['phraseSub'], contains('only a backup brings them back'));
-    expect(strings['de']!['phraseSub'], contains('nur mit einer Sicherung'));
+  test('Chats und Kontakte kommen mit den Woertern nicht zurueck', () {
+    // Beide Sprachen sagen dasselbe: zurueck bringt sie nur eine Sicherung.
+    expect(textFuer('en', 'hilfe.woerter.antwort'), contains('do not bring back chats and contacts, only a backup does'));
+    expect(textFuer('de', 'hilfe.woerter.antwort'), contains('das kann nur eine Sicherung'));
   });
 
   test('noChats ist freundlich und nennt den Weg zum ersten Chat', () {
@@ -31,12 +28,10 @@ void main() {
     expect(en['noChats'], contains('share your ID'));
   });
 
-  // Angezeigt wird im Verschluesselungs-Blatt schluessel_pruefung.protokoll
-  // mit protokollDetail (verschluesselung.dart). 'verifyNote' gibt es nicht
-  // mehr; bis 21.12.2026 hielt dieser Test nur noch den toten Eintrag fest.
-  test('das Verschluesselungs-Blatt nennt das Protokoll sachlich', () {
+  // Im Verschluesselungs-Blatt steht der Name des Protokolls, die Bausteine stehen in der Hilfe.
+  test('das Protokoll ist sachlich benannt', () {
     expect(textFuer('en', 'schluessel_pruefung.protokoll'), 'Signal Protocol');
-    expect(textFuer('en', 'schluessel_pruefung.protokollDetail'),
+    expect(textFuer('en', 'hilfe.pruefnummer.antwort'),
         allOf(contains('libsignal'), contains('PQXDH (X25519 and Kyber-1024)'),
             contains('Double Ratchet')));
     expect(en.containsKey('verifyNote'), isFalse);

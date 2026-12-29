@@ -77,9 +77,30 @@ void main() {
     await warte(tester);
   }
 
+  /// Ob der Ablauf mit der Ansage fertig ist: er laedt nicht (es sei denn, der
+  /// Lader haelt gerade an), und es steht auch kein Laden von selbst mehr aus.
+  bool ausgefuehrt() {
+    final u = st.update!;
+    if (st.neuesteFassung == null) return u.lage == UpdateLage.nichts;
+    return switch (u.lage) {
+      UpdateLage.nichts => false,
+      UpdateLage.angeboten => !u.still,
+      UpdateLage.laedt => lader.haelt != null && lader.geholt.length > 1,
+      _ => true,
+    };
+  }
+
+  /// DIE PAUSE VOR DEM LADEN LAEUFT NACH DER ECHTEN UHR, nicht nach der des
+  /// Tests: AppState hoert seit `boot()` zu, und das lief in `runAsync`. Feste
+  /// vier Runden waren auf einem schnellen Rechner deshalb manchmal vorbei,
+  /// bevor geladen war (GitHub, 27.12.2026).
   Future<void> sageAn(WidgetTester tester, [String? f = '9.9.9']) async {
     kern.simuliereNeuesteFassung(f);
-    await warte(tester);
+    final uhr = Stopwatch()..start();
+    do {
+      await warte(tester);
+    } while (!ausgefuehrt() && uhr.elapsed < const Duration(seconds: 10));
+    expect(ausgefuehrt(), isTrue, reason: '${st.update!.lage}');
   }
 
   Finder karte(String k) => find.byKey(ValueKey('update-$k'));

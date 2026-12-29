@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../support/verlauf_hilfe.dart';
 import '../support/zeit_kern.dart';
+import '../support/zeichen_finder.dart';
 
 void main() {
   late ZeitKern kern;
@@ -159,7 +160,7 @@ void main() {
       expect(kern.verlauf.any((m) => m.id == 'c'), isTrue, reason: 'erst fragen');
       await tester.tap(find.descendant(
           of: find.byKey(const ValueKey('fuer-mich-frage')),
-          matching: find.byType(TextButton)).last);
+          matching: rueckfrageKnopf()).last);
       await warte(tester, 600);
       expect(kern.verlauf.any((m) => m.id == 'c'), isFalse);
       expect(find.text('1 geplante Nachricht'), findsOneWidget);
@@ -288,7 +289,7 @@ void main() {
             reason: 'es laesst sich zuruecknehmen');
         await tester.tap(find.descendant(
             of: find.byKey(const ValueKey('fuer-mich-frage')),
-            matching: find.byType(TextButton)).last);
+            matching: rueckfrageKnopf()).last);
         await warte(tester, 600);
       }
 
@@ -311,7 +312,7 @@ void main() {
       await auf(tester);
       kern.fuelle(3);
       await oeffnePartner(tester);
-      await tester.tap(find.text('‹').first, warnIfMissed: false);
+      await tester.tap(zeichen('‹').first, warnIfMissed: false);
       await warte(tester, 600);
       Future<void> bisZurFrage() async {
         await tester.longPress(find.byKey(ValueKey('chat-${kern.partner}')));
@@ -322,10 +323,10 @@ void main() {
       }
 
       await bisZurFrage();
-      expect(zeileMit('auch noch nicht gesendete'), findsOneWidget);
+      expect(zeileMit('auch ungesendete'), findsOneWidget);
       await tester.tap(find.descendant(
           of: find.byKey(const ValueKey('leeren-frage')),
-          matching: find.byType(TextButton)).first);
+          matching: rueckfrageKnopf()).first);
       await warte(tester, 600);
       expect(kern.verlauf, hasLength(3));
 
@@ -350,7 +351,7 @@ void main() {
       expect((await kern.getEntwuerfe())[kern.partner]?.text, 'Halber Satz');
       expect(zeileMit('Entwurf:'), findsNothing);
 
-      await tester.tap(find.text('‹').first, warnIfMissed: false);
+      await tester.tap(zeichen('‹').first, warnIfMissed: false);
       await warte(tester, 600);
       expect(find.text('Entwurf: Halber Satz'), findsOneWidget);
 
@@ -369,7 +370,7 @@ void main() {
       await oeffnePartner(tester);
       await tester.enterText(schreibfeld, 'Gleich weg');
       await tester.pump();
-      await tester.tap(find.text('‹').first, warnIfMissed: false);
+      await tester.tap(zeichen('‹').first, warnIfMissed: false);
       await tester.pump();
       expect((await kern.getEntwuerfe())[kern.partner]?.text, 'Gleich weg');
       await warte(tester, 600);

@@ -5,7 +5,7 @@
 // Hilfeseite heisst wie die anderen dort (home/hilfe.dart).
 const Map<String, Map<String, String>> texteNGlas = {
   'en': <String, String>{
-    'n_glas.sub': 'Clear glass that bends what lies beneath. Follows your device’s light and dark mode.',
+    'n_glas.sub': 'Clear glass. Follows light and dark of your device',
     'n_glas.folgt': 'Follows light and dark on your device',
     'hilfe.glas.frage': 'What is the “Glass” theme?',
     'hilfe.glas.antwort':
@@ -17,7 +17,7 @@ const Map<String, Map<String, String>> texteNGlas = {
         '“Reduce transparency” does the same.',
   },
   'de': <String, String>{
-    'n_glas.sub': 'Klares Glas, das bricht, was darunter liegt. Folgt Hell und Dunkel deines Geräts.',
+    'n_glas.sub': 'Klares Glas. Folgt Hell und Dunkel deines Geräts',
     'n_glas.folgt': 'Folgt Hell und Dunkel deines Geräts',
     'hilfe.glas.frage': 'Was ist das Thema „Glas“?',
     'hilfe.glas.antwort':

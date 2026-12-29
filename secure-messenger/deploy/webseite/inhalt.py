@@ -1,4 +1,4 @@
-"""Texte der Themenseiten. Je Eintrag Deutsch und Englisch. EIN THEMA JE SEITE, kurze Saetze (Henrik, 27.12.2026).
+"""Texte der Themenseiten. Je Eintrag Deutsch und Englisch. EIN THEMA JE SEITE, kurze Saetze.
 
 Bei jeder neuen Version: WERTE nachziehen. Die Angaben stammen aus der langen Startseite vom 26.12.2026.
 """
@@ -142,7 +142,9 @@ SEITEN = {
   'The limits of BitDM: no calls, groups of up to 20, visible metadata, no password reset.', [
   (F, [(('Keine Anrufe', 'No calls'), ('BitDM ist zum Schreiben da.', 'BitDM is for writing.')), (('Gruppen bis 20', 'Groups of up to 20'), ('Größere gibt es nicht.', 'There are no larger ones.')),
        (('Der Server sieht, wer wann schreibt', 'The server sees who writes when'), ('Nur nicht, was. <a href="what-the-server-sees.html">Mehr dazu</a>.', 'Just not what. <a href="what-the-server-sees.html">More</a>.')),
-       (('Kein Zurücksetzen', 'No reset'), ('Ohne die zwölf Wörter ist deine ID verloren.', 'Without the twelve words your ID is lost.')), (('Kein Audit', 'No audit'), ('Unabhängig geprüft ist BitDM noch nicht.', 'BitDM hasn’t been audited independently yet.')),
+       (('Kein Zurücksetzen', 'No reset'), ('Ohne die zwölf Wörter ist deine ID verloren.', 'Without the twelve words your ID is lost.')),
+       (('Der Passwortmanager bleibt', 'Your password manager keeps it'), ('Hast du die zwölf Wörter dort gespeichert, löscht BitDM den Eintrag nie mit, auch nicht mit dem Panik-Wort.', 'If you saved the twelve words there, BitDM never deletes that entry, not even with the panic word.')),
+       (('Ein Server für alle', 'One server for everyone'), ('Mit einem <a href="docs.html">eigenen Server</a> erreichst du nur Leute am selben Server.', 'With <a href="docs.html">your own server</a> you only reach people on the same server.')), (('Kein Audit', 'No audit'), ('Unabhängig geprüft ist BitDM noch nicht.', 'BitDM hasn’t been audited independently yet.')),
        (('Kein App Store, kein Google Play', 'No App Store, no Google Play'), ('BitDM gibt es hier, auf GitHub und über unser F-Droid-Verzeichnis.', 'You get BitDM here, on GitHub and through our F-Droid repository.'))])]),
  'devices': ('h', ('Was geht wo?', 'What works where'), ('Was geht auf welchem Gerät?', 'What works on which device?'),
   ('Android kann alles. Schreiben geht überall.', 'Android can do everything. Writing works everywhere.'),
@@ -208,4 +210,4 @@ SEITEN = {
        (('Wer dahintersteckt', 'Who is behind it'), ('Name und Kontakt stehen im <a href="privacy.html#impressum">Impressum</a>.', 'Name and contact are in the <a href="privacy.html#impressum">imprint</a>.'))])]),
  'drafts': ('', ('Andere Entwürfe', 'Other designs'), ('So könnte bitdm.net auch aussehen', 'bitdm.net could look like this, too'), ('Sechs Entwürfe zum Durchprobieren, nur auf Deutsch.', 'Six designs to play with, in German only.'), 'Six alternative designs for bitdm.net.', [('entwuerfe', None)]),
 }
-GRUPPEN = [('f', ('Funktionen', 'Features'), []), ('s', ('Sicherheit', 'Security'), []), ('h', ('Hilfe', 'Help'), [('vs', ('Vergleich', 'Comparison')), ('docs', ('Eigener Server', 'Your own server')), ('suche', ('Suche', 'Search'))]), ('d', ('Download', 'Download'), [])]
+GRUPPEN = [('f', ('Funktionen', 'Features'), [('screenshots', ('Bilder', 'Screenshots'))]), ('s', ('Sicherheit', 'Security'), []), ('h', ('Hilfe', 'Help'), [('vs', ('Vergleich', 'Comparison')), ('docs', ('Eigener Server', 'Your own server')), ('suche', ('Suche', 'Search'))]), ('d', ('Download', 'Download'), [])]

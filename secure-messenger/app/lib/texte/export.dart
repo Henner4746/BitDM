@@ -6,11 +6,7 @@ const Map<String, Map<String, String>> texteExport = {
   'en': <String, String>{
     'export.menu': 'Export chat',
     'export.title': 'Export chat',
-    'export.warn':
-        'The file is NOT encrypted. Anyone who gets it can read the whole chat. '
-        'It holds dates, times, names and texts. Attachments appear only as file names. '
-        'View-once items, messages that delete themselves and parts of the twelve words are left out. '
-        'Keep the file somewhere safe and delete it when you no longer need it.',
+    'export.warn': 'The file is NOT encrypted. Anyone who gets it can read the whole chat.',
     'export.asText': 'As text',
     'export.asHtml': 'As web page',
     'export.saved': 'Saved:',
@@ -32,10 +28,8 @@ const Map<String, Map<String, String>> texteExport = {
     'export.menu': 'Chat exportieren',
     'export.title': 'Chat exportieren',
     'export.warn':
-        'Die Datei ist NICHT verschlüsselt. Wer sie in die Hände bekommt, kann den ganzen Chat lesen. '
-        'Sie enthält Datum, Uhrzeit, Namen und Texte. Anhänge stehen nur als Dateiname darin. '
-        'Einmal-Ansichten, Nachrichten, die sich selbst löschen, und Teile der zwölf Wörter fehlen. '
-        'Bewahre die Datei sicher auf und lösche sie, wenn du sie nicht mehr brauchst.',
+        'Die Datei ist NICHT verschlüsselt. Wer sie bekommt, kann den ganzen Chat '
+            'lesen.',
     'export.asText': 'Als Text',
     'export.asHtml': 'Als Webseite',
     'export.saved': 'Gespeichert:',

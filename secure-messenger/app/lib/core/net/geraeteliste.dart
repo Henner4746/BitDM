@@ -46,6 +46,10 @@ bool epocheZuWeit(int epoche, int? bekannt) => bekannt == null
     ? epoche > epocheOhneVorgaengerMax
     : epoche - bekannt > epochenSprungMax;
 
+/// Wozu eine Liste eingereicht wird (§13), siehe relay_server.py `zweck`.
+const String zweckZuruecksetzen = 'zuruecksetzen';
+const String zweckBeleg = 'beleg';
+
 /// Der signierte Prekey, zusaetzlich vom Geraeteschluessel unterschrieben
 /// (docs/GERAETEABMELDUNG.md §12.5 a). Gegenstueck: relay_server.py
 /// `PREKEY_PRAEFIX` und `spk_nachricht`.
@@ -224,11 +228,17 @@ class Geraeteliste {
     required this.roh,
     required this.sigIdentitaet,
     required this.sigGeraet,
-  });
+    List<GeraeteEintrag>? eingetragen,
+  }) : eingetragen = eingetragen ?? geraete;
 
   final String adresse;
   final int epoche;
+
+  /// Die Geraete, die gelten. Ohne [ohne] dieselben wie [eingetragen].
   final List<GeraeteEintrag> geraete;
+
+  /// Was unterschrieben ist, Zeichen fuer Zeichen in [roh].
+  final List<GeraeteEintrag> eingetragen;
   final int unterzeichner;
 
   /// Uhr des Unterzeichners — nur zur Anzeige.
@@ -239,16 +249,52 @@ class Geraeteliste {
   final Uint8List sigIdentitaet;
   final Uint8List sigGeraet;
 
+  /// Dieselbe Fassung, aber Geraete mit einem dieser Schluessel (base64)
+  /// gelten nicht: sie wurden schon einmal abgemeldet
+  /// (docs/GERAETEABMELDUNG.md §13). Bliebe keines uebrig, bleibt alles, wie
+  /// es ist: dann hat jemand ausdruecklich auf dieses Geraet zurueckgesetzt.
+  Geraeteliste ohne(Set<String> abgemeldet) {
+    final rest = [
+      for (final e in eingetragen)
+        if (!abgemeldet.contains(base64.encode(e.schluessel))) e,
+    ];
+    if (rest.isEmpty || rest.length == geraete.length) return this;
+    return Geraeteliste._(
+      adresse: adresse,
+      epoche: epoche,
+      geraete: rest,
+      eingetragen: eingetragen,
+      unterzeichner: unterzeichner,
+      zeit: zeit,
+      roh: roh,
+      sigIdentitaet: sigIdentitaet,
+      sigGeraet: sigGeraet,
+    );
+  }
+
+  /// Nennt die unterschriebene Fassung ein Geraet, das nicht gilt?
+  bool get nenntAbgemeldete => eingetragen.length != geraete.length;
+
   Set<int> get kennungen => {for (final e in geraete) e.id};
 
   /// Der Stempel `lh` dieser Fassung (§12.3).
   String get kurzHash => listenKurzHash(roh);
 
-  Uint8List? schluesselVon(int id) {
+  Uint8List? schluesselVon(int id) => _schluessel(geraete, id);
+
+  static Uint8List? _schluessel(List<GeraeteEintrag> geraete, int id) {
     for (final e in geraete) {
       if (e.id == id) return e.schluessel;
     }
     return null;
+  }
+
+  /// Hat ein Geraet dieser Fassung [neu] unterschrieben, so wie es der Relay
+  /// fuer eine Aenderung verlangt (§8.3)? Auch, wenn es darin selbst geht.
+  bool darfAendern(Geraeteliste neu) {
+    final hier = _schluessel(eingetragen, neu.unterzeichner);
+    final dort = _schluessel(neu.eingetragen, neu.unterzeichner);
+    return hier != null && (dort == null || _gleich(hier, dort));
   }
 
   /// Steht dieses Geraet darin — mit DIESEM Schluessel? Dieselbe Kennung mit
@@ -412,7 +458,7 @@ class Geraeteliste {
       // DIE REGEL DES RELAYS (§8.3): ein Mitglied aendert — mit seinem
       // Schluessel aus der vorigen Fassung, auch wenn es sich selbst abmeldet
       // —, oder jemand setzt auf sich allein zurueck.
-      final alter = vorige.schluesselVon(unterzeichner);
+      final alter = _schluessel(vorige.eingetragen, unterzeichner);
       final mitglied =
           alter != null && (eigener == null || _gleich(eigener, alter));
       final zurueckgesetzt =

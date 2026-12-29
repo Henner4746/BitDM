@@ -141,19 +141,22 @@ extension _Wiederherstellung on _HomeState {
     setState(() {
       phraseCtl.text = woerter.join(' ');
       restoreFehler = null;
+      _pmGeholt = false;
       screen = 'restore';
     });
   }
 
   /// Zurueck vom Eingeben der Woerter: zum Anfang, oder in die Chatliste, wenn
   /// es schon eine Identitaet gibt. Dann stehen im Feld die ECHTEN Woerter;
-  /// sie bleiben nicht liegen.
+  /// sie bleiben nicht liegen. Geholte auch nicht: ein Klick holt sie wieder, und bis dahin
+  /// soll der Passwortmanager sie hueten.
   void _verlasseWiederherstellung() {
-    if (st.hatIdentitaet) phraseCtl.clear();
+    if (st.hatIdentitaet || _pmGeholt) phraseCtl.clear();
+    _pmGeholt = false;
+    _pmLauf++;
     setState(() {
       screen = st.hatIdentitaet ? 'chats' : 'onboard';
       restoreFehler = null;
-      _woerterMehr = false;
     });
   }
 
@@ -290,13 +293,14 @@ extension _Wiederherstellung on _HomeState {
       // einmal tippen soll niemand muessen, nur weil es danach klemmte.
       phraseCtl.text = woerter.join(' ');
     }
-    // DANN DER SCHUTZ, WIE NACH DEM ANLEGEN. Bis 22.12.2026 ging es gleich in
-    // die Chatliste, und wer umzog, wurde nie gefragt. Im Browser schuetzt
-    // ohne Passwort gar nichts vor dem, der ihn als Naechster oeffnet.
-    // Ueberspringen geht wie dort; danach zur Chatliste ([go]).
-    final zumSchutz = fehler == null && st.faktoren.isEmpty;
+    // IN DIE CHATLISTE. Dort liegen die Karten, die jetzt zaehlen: "Sicherung
+    // einspielen", und dass ein anderes Geraet dieses hier noch aufnehmen muss.
+    // Das App-Passwort bietet beim naechsten Start eine eigene an
+    // (woerter_sichern.dart). NUR IM BROWSER VORHER DAS PASSWORT: ohne ist die
+    // Identitaet nach dem Neuladen wieder weg.
+    final zumSchutz = fehler == null && imBrowser && st.faktoren.isEmpty;
     setState(() {
-      _schutzNachUmzug = zumSchutz;
+      if (fehler == null) _ebenEingerichtet = true;
       screen = fehler != null ? 'restore' : zumSchutz ? 'secure' : 'chats';
       restoreFehler = fehler == null ? null : t(fehler);
     });
@@ -304,21 +308,21 @@ extension _Wiederherstellung on _HomeState {
 
   Widget wiederherstellenScreen() {
     if (_apple != null && appleHand) return _handWiederherstellen();
-    // OBEN NUR DER ERSTE ABSATZ. Alle drei vor dem Feld schoben es auf einem
-    // kleinen Telefon aus dem Bild: man las eine Seite Text und sah nirgends,
-    // wo die Woerter hinsollen. Der zweite ("Alte Nachrichten kommen nicht
-    // mit") steht vor dem Knopf, der dritte (andere Geraete) darunter.
-    final absaetze = t('restoreIntro').split('\n\n');
-    // LIEGEN DIE NACHRICHTEN NOCH HIER, stimmt das Gegenteil von "Alte
-    // Nachrichten kommen nicht mit" — dann stehen dieser Satz und der letzte
-    // ganz unten nicht da. Bis 22.12.2026 stand beides untereinander.
+    if (_m3 != null) return _m3Wiederherstellen();
+    // EIN SATZ, UND DARIN, WAS NICHT ZURUECKKOMMT: wer hier seine
+    // Unterhaltungen erwartet, wird sonst zweimal enttaeuscht. Andere Geraete,
+    // Teile von Vertrauenskontakten und der Rest stehen in der Hilfe
+    // (hilfe.verloren, hilfe.vertraute). Bis 28.12.2026 war es eine Seite Text.
+    //
+    // LIEGEN DIE NACHRICHTEN NOCH HIER, stimmt das Gegenteil; dann steht statt
+    // dessen das da.
     final liegtNochHier = st.alteDaten || st.schluesselspeicherZu;
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(22, 17, 22, 22),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           // EINE GLYPHE FUER ALLE ZURUECK-KNOEPFE, auf jeder Plattform. Dieser
-          // hier war der einzige mit '<', 'add', 'test' und 'nahHilfe' hatten
+          // hier war der einzige mit '<', 'add' und 'test' hatten
           // schon '‹' — und die beiden sehen deutlich verschieden aus. Das ist
           // eine Vereinheitlichung und keine Desktop-Sache: sie aendert das
           // Zeichen auch auf dem Telefon, und das ist gewollt (30.07.2026).
@@ -329,37 +333,19 @@ extension _Wiederherstellung on _HomeState {
           Expanded(child: h2(t('restoreTitle'), size: 24, neben: 55)),
         ]),
         const SizedBox(height: 12),
-        Text(absaetze.first,
-            style: mono(size: 12.5, weight: FontWeight.w300, color: p.muted, height: 1.6)),
-        if (liegtNochHier) ...[
-          const SizedBox(height: 12),
-          _hinweisKasten(t('n_sicher.alteDatenWoerter'), warnend: false),
-        ],
+        if (liegtNochHier)
+          _hinweisKasten(t('n_sicher.alteDatenWoerter'), warnend: false)
+        else
+          Text(t('n_einstieg.wiederherstellen'),
+              style: mono(size: 13, weight: FontWeight.w300, color: p.muted, height: 1.6)),
         const SizedBox(height: 14),
         ..._phrasenEingabe(_stelleWieder),
 
         const SizedBox(height: 14),
-        if (!liegtNochHier) ...[
-          Text(absaetze[1],
-              style: mono(size: 12.5, weight: FontWeight.w300, color: p.muted, height: 1.6)),
-          const SizedBox(height: 14),
-        ],
         _knopfBreite(outlineBtn(t('restoreDo'), _stelleWieder,
             padding: const EdgeInsets.all(14), fontSize: 13)),
         const SizedBox(height: 14),
-
-        Text(t('restoreParts'),
-            style: mono(size: 11, color: p.dim, height: 1.5)),
-        const SizedBox(height: 12),
-        Text(absaetze.skip(2).join('\n\n'),
-            style: mono(size: 12.5, weight: FontWeight.w300, color: p.muted, height: 1.6)),
-        if (!liegtNochHier) const SizedBox(height: 12),
-
-        // WAS DIE WIEDERHERSTELLUNG NICHT ZURUECKBRINGT. Das gehoert VOR die
-        // Handlung, nicht danach: wer hier erwartet, seine Unterhaltungen
-        // wiederzusehen, wird sonst zweimal enttaeuscht.
-        if (!liegtNochHier)
-          Text(t('restoreNote'), style: mono(size: 11, color: p.dim, height: 1.55)),
+        _mehrDazuImFenster(context, 'wechsel'),
       ]),
     );
   }
@@ -374,7 +360,7 @@ extension _Wiederherstellung on _HomeState {
       container: true,
       label: falsch ? '${i + 1} $wort, ${t('n_einstieg.wortFremd')}' : null,
       excludeSemantics: falsch,
-      child: Container(
+      child: _m3 != null ? _m3WortMarke(i, wort, falsch: falsch) : Container(
         key: falsch ? ValueKey('wort-falsch-$i') : null,
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
         decoration: _deko(
@@ -403,6 +389,22 @@ extension _Wiederherstellung on _HomeState {
       ),
     );
   }
+
+  /// Der Kasten um das Feld fuer die Woerter.
+  Widget _phrasenKasten(Widget feld) => _m3 != null
+      ? _m3Feldkasten(feld, fokus: _phraseFokus)
+      : Container(
+          decoration: _apple != null && appleHand
+              ? ShapeDecoration(
+                  color: _apple!.gruppe,
+                  shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(24)))
+              : _deko(
+                  color: p.surf2,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                      color: _imFenster && _phraseFokus.hasFocus ? p.accent : p.line)),
+          padding: EdgeInsets.all(_apple != null && appleHand ? 16 : 12),
+          child: feld);
 
   /// Das Feld fuer die zwoelf Woerter mit Einfuegen, Zaehler, den Woertern
   /// einzeln und der Meldung darunter. Fuer das Wiederherstellen und fuer den
@@ -436,20 +438,7 @@ extension _Wiederherstellung on _HomeState {
           key: const ValueKey('phrasen-feld'),
           child: _mitStrgEingabe(
           fertig,
-          Container(
-          decoration: _apple != null && appleHand
-              ? ShapeDecoration(
-                  color: _apple!.gruppe,
-                  shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(24)))
-              : _deko(
-              color: p.surf2,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(
-                  color: _imFenster && _phraseFokus.hasFocus
-                      ? p.accent
-                      : p.line)),
-          padding: EdgeInsets.all(_apple != null && appleHand ? 16 : 12),
-          child: Feldname(t('restoreHint'), TextField(
+          _phrasenKasten(Feldname(t('restoreHint'), TextField(
             autofillHints: ausfuellen,
             controller: phraseCtl,
             focusNode: _phraseFokus,
@@ -458,14 +447,19 @@ extension _Wiederherstellung on _HomeState {
             enableSuggestions: false,
             enableIMEPersonalizedLearning: false,
             textCapitalization: TextCapitalization.none,
-            onChanged: (_) => setState(() => restoreFehler = null),
+            onChanged: (_) => setState(() {
+              restoreFehler = null;
+              _pmGeholt = false;
+            }),
             style: mono(size: 14, color: p.ink, height: 1.6),
             cursorColor: p.accent,
             decoration: InputDecoration.collapsed(
-                hintText: t('restoreHint'),
+                // AM SPERRBILDSCHIRM NICHT: der bleibt, wie er ist.
+                hintText: st.gesperrt
+                    ? t('restoreHint')
+                    : '${t('restoreHint')}\n${t('n_einstieg.oderTeile')}',
                 hintStyle: mono(size: 13, color: p.dim, height: 1.6)),
-          )),
-        ),
+          ))),
         ),
         ),
         const SizedBox(height: 6),
@@ -475,7 +469,9 @@ extension _Wiederherstellung on _HomeState {
             spacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-          smallBtn(t('paste'), () async {
+          // SO BREIT WIE SEIN WORT: sonst nahm er sich die ganze Zeile, und der
+          // Zaehler stand darunter.
+          IntrinsicWidth(child: _knopfMitZeichen(t('paste'), () async {
             final txt = await _ablageText();
             if (!mounted) return;
             // iOS gab sie nicht her: das steht da, sonst sieht es aus, als taete
@@ -486,14 +482,15 @@ extension _Wiederherstellung on _HomeState {
               setState(() => restoreFehler = t('n_einstieg.ablageNichts'));
               return;
             }
-            setState(() { phraseCtl.text = txt; restoreFehler = null; });
-          }),
+            setState(() { phraseCtl.text = txt; restoreFehler = null; _pmGeholt = false; });
+          }, 'doc.on.doc')),
           Text(_teileImFeld ? _teileZaehler : '${woerter.length} / $kRecoveryPhraseWords',
               style: mono(
                   size: 11,
                   weight: FontWeight.w600,
                   color: vollstaendig && unbekannt.isEmpty ? p.accLight : p.dim)),
         ])),
+        ..._pmHolen(vollstaendig: vollstaendig),
         const SizedBox(height: 14),
 
         // Die Woerter einzeln, damit sichtbar wird, WELCHES nicht stimmt.

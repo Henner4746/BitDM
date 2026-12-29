@@ -311,7 +311,7 @@ void main() {
     expect(find.text(en('einladungslink_app.wartetEinrichtung')),
         findsOneWidget);
 
-    await tester.tap(find.text('CREATE IDENTITY'));
+    await tester.tap(find.text('GET STARTED'));
     await tester.pump(const Duration(milliseconds: 600));
     await tester.runAsync(
           () async => Future<void>.delayed(const Duration(milliseconds: 10)));
@@ -321,16 +321,10 @@ void main() {
     expect(feldMit(formatiert), findsNothing);
 
     await woerterNotiert(tester);
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(feldMit(formatiert), findsNothing,
-        reason: 'auch das Absichern wird nicht unterbrochen');
-    await tester.tap(find.text('SKIP FOR NOW'));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.byKey(const ValueKey('ohne-schutz-weiter')));
     await warte(tester);
-
-    expect(feldMit(formatiert), findsOneWidget);
-    expect(find.text(en('einladungslink_app.vorausgefuellt')), findsOneWidget);
+    // SCHRITT 3 zeigt den Kontakt selbst; mehr dazu in einstieg_test.dart.
+    expect(find.text(formatiert), findsOneWidget);
+    expect(find.byKey(const ValueKey('erstkontakt-senden')), findsOneWidget);
     expect(istKontakt(neu), isFalse);
     // Der Uebungskern verbindet nach dem Anlegen mit Verzoegerung.
     await tester.pump(const Duration(seconds: 2));
@@ -338,8 +332,9 @@ void main() {
 
   // iPhone (das BitDM vom Home-Bildschirm kennt die Einladung aus Safari
   // nicht), PC, oder nach dem Installieren nicht zurueckgefunden: der Link
-  // liegt nur in der Zwischenablage.
-  group('ICH HABE EINE EINLADUNG', () {
+  // liegt nur in der Zwischenablage. Seit dem kurzen Einstieg (27.12.2026)
+  // nimmt ihn Schritt 3 unter "ID eingeben".
+  group('DER LINK LIEGT NUR IN DER ZWISCHENABLAGE', () {
     /// Was die Zwischenablage hergibt; null wirft, wie im Browser, wenn der
     /// Mensch das Lesen ablehnt.
     void ablage(String? text) {
@@ -352,11 +347,7 @@ void main() {
           .setMockMethodCallHandler(SystemChannels.platform, null));
     }
 
-    final knopf = find.byKey(const ValueKey('onboard-einladung'));
-    Finder verweis() =>
-        find.text(en('n_einladen.habeEinladung').toUpperCase());
-
-    testWidgets('liest erst auf Tipp und wartet dann wie ein Link',
+    testWidgets('SCHRITT 3 liest sie erst auf Tipp und fuellt das Feld',
         (tester) async {
       var gelesen = 0;
       st = AppState(FakeMessengerCore());
@@ -370,68 +361,21 @@ void main() {
       });
       addTearDown(() => bote()
           .setMockMethodCallHandler(SystemChannels.platform, null));
+      await tester.tap(find.text('GET STARTED'));
       await warte(tester);
-      expect(knopf, findsOneWidget);
+      await woerterNotiert(tester);
+      await warte(tester);
       expect(gelesen, 0, reason: 'die Zwischenablage nie von selbst lesen');
 
-      await tester.tap(verweis());
+      await tester.tap(find.byKey(const ValueKey('erstkontakt-id')));
+      await warte(tester);
+      await tester.tap(find.text(en('paste').toUpperCase()));
       await warte(tester);
       expect(gelesen, 1);
-      expect(eingang.wartend, neu);
-      expect(find.text(en('einladungslink_app.wartetEinrichtung')),
-          findsOneWidget);
-      expect(find.text(en('n_einladen.einladungGenommen')), findsOneWidget);
-      expect(knopf, findsNothing, reason: 'eine Einladung ist ja da');
-      expect(find.textContaining(formatiert.substring(0, 9)), findsNothing);
+      expect(feldMit(formatiert), findsOneWidget);
+      expect(istKontakt(neu), isFalse);
+      await tester.pump(const Duration(seconds: 2));
     });
-
-    for (final (name, text) in [
-      ('leer', ''),
-      ('etwas anderes', 'Milch, Brot, Eier'),
-      ('Lesen abgelehnt', null),
-    ]) {
-      testWidgets('$name: der Hinweis sagt, was zu tun ist', (tester) async {
-        st = AppState(FakeMessengerCore());
-        await starte(tester);
-        ablage(text);
-
-        await tester.tap(verweis());
-        await warte(tester);
-        expect(eingang.wartend, isNull);
-        expect(find.text(en('n_einladen.keineEinladungInAblage')),
-            findsOneWidget);
-        expect(knopf, findsOneWidget, reason: 'noch einmal versuchen');
-      });
-    }
-
-    for (final sprache in ['de', 'en']) {
-      testWidgets('$sprache, 360x640, Schrift 2.0: kein Überlauf',
-          (tester) async {
-        tester.platformDispatcher.textScaleFactorTestValue = 2.0;
-        addTearDown(tester.platformDispatcher.clearAllTestValues);
-        st = AppState(FakeMessengerCore());
-        await tester.binding.setSurfaceSize(const Size(360, 640));
-        addTearDown(() => tester.binding.setSurfaceSize(null));
-        await tester.runAsync(() => st.boot());
-        await tester.runAsync(() async => st.setzeEinstellungen(
-            st.einstellungen.copyWith(sprache: sprache)));
-        await tester.pumpWidget(BitApp(state: st, einladungen: eingang));
-        await warte(tester);
-        ablage(einladungsLink(neu));
-
-        final wort = find.text(
-            textFuer(sprache, 'n_einladen.habeEinladung', telefon: true)
-                .toUpperCase());
-        await tester.ensureVisible(wort);
-        await tester.pump();
-        expect(tester.getTopLeft(wort).dx, lessThan(30),
-            reason: 'links am Rand, wie der Text darüber');
-        await tester.tap(wort);
-        await warte(tester);
-        expect(eingang.wartend, neu);
-        expect(tester.takeException(), isNull);
-      });
-    }
 
     testWidgets('"Einfügen" bleibt nicht stumm, wenn das Lesen abgelehnt wird',
         (tester) async {

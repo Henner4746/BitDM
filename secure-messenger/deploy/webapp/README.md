@@ -54,6 +54,32 @@ erste Nachricht hinaus.
 `web/zurueck.js` ebenso: Ohne sie verlässt der Zurück-Knopf in Firefox BitDM,
 statt eine Seite zurückzugehen.
 
+`web/passwortmanager.js` ebenso: „Im Passwortmanager speichern“ und „Aus dem
+Passwortmanager holen“. Sie hält den Browser auch davon ab, die 12 Wörter in
+andere Passwortfelder der App zu füllen oder mit dem App-Passwort zu
+überschreiben. **Diese Web-App erst ausliefern, wenn die Webseite dazu passt**,
+siehe „Eine Adresse für Webseite und App“.
+
+### Eine Adresse für Webseite und App
+
+`bitdm.net/` und `bitdm.net/app/` sind für den Browser dieselbe Seite. Ein
+fremdes Skript auf irgendeiner Seite der Domain käme an den Speicher der App
+und an den Eintrag im Passwortmanager, denn Chrome und Firefox füllen ein
+Passwortfeld dort ohne Rückfrage aus. Deshalb trägt jede Seite der Webseite
+den Fingerabdruck ihrer eigenen Skripte, und jedes andere bleibt stehen:
+
+    python deploy/webseite_skripte.py website            # nach jeder Änderung an einem Skript
+    python deploy/webseite_skripte.py --pruefe website
+
+Das gilt auch für `website/experimentell/`, das nicht im Repo liegt: auf dem
+Server nachsehen, bevor diese Web-App ausgeliefert wird. Danach von außen:
+
+    curl -s https://bitdm.net/ | grep -c "script-src 'sha256"      # 1
+
+Was das nicht verhindert: Wer die Dateien auf dem Server oder bei Cloudflare
+austauschen kann, tauscht auch die App aus. Dagegen hülfe nur eine eigene
+Adresse für die App, und die ist nicht gebaut.
+
 In der Konsole steht danach „Buffers cannot be shared due to missing
 cross-origin headers“. Das ist gewollt: COOP/COEP bräuchte nur der
 Worker-Pool von flutter_rust_bridge, und den baut libsignal nicht ein.

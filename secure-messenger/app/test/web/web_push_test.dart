@@ -283,9 +283,12 @@ void main() {
   });
 
   test('der Satz nennt den Dienst und was er sieht', () {
-    for (final l in ['de', 'en']) {
-      final s = textFuer(l, 'n_webtabs.pushSub');
-      expect('{dienst}'.allMatches(s), hasLength(2));
+    for (final (l, sieht, hilfe) in [
+      ('de', 'sieht dabei, dass du BitDM benutzt und wann', 'kein Absender, kein Text'),
+      ('en', 'sees that you use BitDM, and when', 'no sender, no text'),
+    ]) {
+      expect(textFuer(l, 'n_webtabs.pushSub'), allOf(startsWith('{dienst} '), contains(sieht)));
+      expect(textFuer(l, 'hilfe.push.antwort'), contains(hilfe));
     }
   });
 

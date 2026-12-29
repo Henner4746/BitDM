@@ -41,3 +41,6 @@ bool browserHomeHinweisNoetig() => false;
 
 void browserHomeHinweisMerken() =>
     throw UnsupportedError('browserHomeHinweisMerken gibt es nur im Browser');
+
+void browserHomeHinweisVergessen() =>
+    throw UnsupportedError('browserHomeHinweisVergessen gibt es nur im Browser');

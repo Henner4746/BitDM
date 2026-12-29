@@ -8,7 +8,8 @@ import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/rendering.dart' show PaintingContextCallback;
+import 'package:flutter/material.dart' show MaterialScrollBehavior;
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 import '../bewegung.dart';
@@ -38,6 +39,103 @@ class GlasDruck extends StatelessWidget {
           duration: Duration(milliseconds: druck ? 110 : 340),
           curve: druck ? Curves.easeOut : const Cubic(.3, 1.7, .5, 1),
           child: child);
+}
+
+/// Waechst aus [punkt] (im Fenster gezaehlt), wie ein Menue bei Apple aus seinem Knopf. Liegt er
+/// neben dem Kind, zaehlt die naechste Stelle an dessen Rand; ohne ihn die Mitte.
+///
+/// KEINE [ScaleTransition]: wo das Menue liegt, weiss erst sein Platz ([GlasMenue.platz]), und
+/// der fragt vorher nach dessen Groesse.
+class WaechstAus extends SingleChildRenderObjectWidget {
+  const WaechstAus({super.key, required this.punkt, required this.weite, super.child});
+  final Offset? punkt;
+  final Animation<double> weite;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderWaechst(punkt, weite);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) =>
+      (renderObject as _RenderWaechst).setze(punkt, weite);
+}
+
+class _RenderWaechst extends RenderProxyBox {
+  _RenderWaechst(this._punkt, this._weite);
+  Offset? _punkt;
+  Animation<double> _weite;
+
+  void setze(Offset? punkt, Animation<double> weite) {
+    if (punkt == _punkt && weite == _weite) return;
+    if (attached) {
+      _weite.removeListener(_neu);
+      weite.addListener(_neu);
+    }
+    _punkt = punkt;
+    _weite = weite;
+    _neu();
+  }
+
+  void _neu() {
+    markNeedsPaint();
+    markNeedsSemanticsUpdate();
+  }
+
+  Matrix4 get _lage {
+    final p = _punkt;
+    final hier = p == null
+        ? size.center(Offset.zero)
+        : MatrixUtils.transformPoint(Matrix4.inverted(getTransformTo(null)), p);
+    final x = hier.dx.clamp(0.0, size.width), y = hier.dy.clamp(0.0, size.height);
+    final w = _weite.value;
+    return Matrix4.translationValues(x * (1 - w), y * (1 - w), 0)
+      ..multiply(Matrix4.diagonal3Values(w, w, 1));
+  }
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _weite.addListener(_neu);
+  }
+
+  @override
+  void detach() {
+    _weite.removeListener(_neu);
+    super.detach();
+  }
+
+  @override
+  void applyPaintTransform(RenderBox child, Matrix4 transform) => transform.multiply(_lage);
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      result.addWithPaintTransform(
+          transform: _lage,
+          position: position,
+          hitTest: (r, wo) => super.hitTestChildren(r, position: wo));
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (_weite.value == 1) {
+      layer = null;
+      return super.paint(context, offset);
+    }
+    layer = context.pushTransform(needsCompositing, offset, _lage, super.paint,
+        oldLayer: layer as TransformLayer?);
+  }
+}
+
+/// Am Ende einer Liste gibt der Inhalt nach und kommt zurueck, auch unter Android. Auf dem iPhone
+/// ist das ohnehin so.
+class AppleRollen extends MaterialScrollBehavior {
+  const AppleRollen();
+
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) =>
+      const BouncingScrollPhysics(parent: RangeMaintainingScrollPhysics());
+
+  @override
+  Widget buildOverscrollIndicator(BuildContext context, Widget child, ScrollableDetails details) =>
+      child;
 }
 
 /// Eine Seite, die gerade faehrt ([an]), als EIN Bild: verschoben wird dann nur noch das.

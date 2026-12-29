@@ -15,35 +15,30 @@ const Map<String, Map<String, String>> texteEinstieg = {
     'einstieg.ueberTitel': 'About BitDM',
     'einstieg.fassung': 'Version {v}',
 
-    // Die Kontrolle nach "I wrote them down".
+    // Die Wortabfrage in den Einstellungen.
     'einstieg.probeTitel': 'Quick check',
     'einstieg.probeSub':
-        'Pick the right word for each number. Check against your note, not from memory.',
+        'Choose the right word for each number, as it stands on your note.',
     'einstieg.probeWort': 'Word {n}',
     'einstieg.probePruefen': 'Check',
     'einstieg.probeFalsch':
         "Word {n} doesn't match. Compare your note with the words here, then try again.",
     'einstieg.probeListe': 'Show the words again',
-    'einstieg.probeSpaeter': 'Later',
-    'einstieg.probeSpaeterSub':
-        'BitDM will remind you once, the next time you open it.',
     'einstieg.probeGut': 'All correct. Keep your note somewhere safe.',
     'einstieg.probeNochmal': 'Check again',
     'einstieg.weiter': 'Continue',
 
-    // Der freiwillige naechste Schritt: Vertrauenspersonen.
+    // Danach, in den Einstellungen: Vertrauenspersonen.
     'einstieg.vertrauenTitel': 'Optional: trusted people',
     'einstieg.vertrauenText':
-        'You can also split your 12 words into parts for friends. A few parts together bring your identity back; one part alone reveals nothing. Best done once you have contacts: {weg}.',
+        'A few friends together can bring your words back: {weg}.',
 
-    // Die Erinnerung beim naechsten Start, wenn "Later" gewaehlt war.
-    'einstieg.erinnerungTitel': 'Check your 12 words?',
+    // Einmal, nach dem ersten Austausch mit einem Kontakt.
+    'einstieg.erinnerungTitel': 'Are your twelve words safe?',
     'einstieg.erinnerungText':
-        "You haven't checked your 12 words yet. Without them you can't get your identity back if this device is lost.",
-    'einstieg.erinnerungNurEinmal':
-        "BitDM won't ask again. You can see your words any time in Settings, under \"Identity & devices\".",
-    'einstieg.erinnerungJetzt': 'Check now',
-    'einstieg.erinnerungNein': 'Not now',
+        'If this device is lost, only they bring your identity back.',
+    'einstieg.erinnerungJetzt': 'Save them now',
+    'einstieg.erinnerungNein': 'Later',
   },
   'de': <String, String>{
     'einstieg.mehrErfahren': 'Mehr erfahren',
@@ -54,29 +49,24 @@ const Map<String, Map<String, String>> texteEinstieg = {
 
     'einstieg.probeTitel': 'Kurz prüfen',
     'einstieg.probeSub':
-        'Wähle bei jeder Nummer das richtige Wort. Schau dafür auf deine Notiz, nicht ins Gedächtnis.',
+        'Wähle zu jeder Nummer das richtige Wort, so wie es auf deiner Notiz steht.',
     'einstieg.probeWort': 'Wort {n}',
     'einstieg.probePruefen': 'Prüfen',
     'einstieg.probeFalsch':
         'Wort {n} stimmt nicht. Vergleiche deine Notiz mit den Wörtern hier und versuch es noch einmal.',
     'einstieg.probeListe': 'Wörter noch einmal zeigen',
-    'einstieg.probeSpaeter': 'Später',
-    'einstieg.probeSpaeterSub':
-        'BitDM erinnert dich beim nächsten Start einmal daran.',
     'einstieg.probeGut': 'Alles richtig. Bewahre deine Notiz gut auf.',
     'einstieg.probeNochmal': 'Noch einmal prüfen',
     'einstieg.weiter': 'Weiter',
 
     'einstieg.vertrauenTitel': 'Freiwillig: Vertrauenspersonen',
     'einstieg.vertrauenText':
-        'Du kannst deine 12 Wörter zusätzlich in Teile für Freunde zerlegen. Einige Teile zusammen holen deine Identität zurück, ein Teil allein verrät nichts. Am besten, sobald du Kontakte hast: {weg}.',
+        'Einige Freunde zusammen können deine Wörter zurückholen: {weg}.',
 
-    'einstieg.erinnerungTitel': 'Deine 12 Wörter prüfen?',
+    'einstieg.erinnerungTitel': 'Sind deine zwölf Wörter sicher?',
     'einstieg.erinnerungText':
-        'Du hast deine 12 Wörter noch nicht geprüft. Ohne die Wörter bekommst du deine Identität nicht zurück, wenn das Gerät verloren geht.',
-    'einstieg.erinnerungNurEinmal':
-        'BitDM fragt nicht noch einmal. Deine Wörter siehst du jederzeit in den Einstellungen unter „Identität & Geräte“.',
-    'einstieg.erinnerungJetzt': 'Jetzt prüfen',
-    'einstieg.erinnerungNein': 'Nicht jetzt',
+        'Geht dieses Gerät verloren, bringen nur sie deine Identität zurück.',
+    'einstieg.erinnerungJetzt': 'Jetzt sichern',
+    'einstieg.erinnerungNein': 'Später',
   },
 };

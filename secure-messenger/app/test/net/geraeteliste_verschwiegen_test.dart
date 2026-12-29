@@ -806,13 +806,18 @@ void main() {
     lage.unbekannteGeraete = {7};
     lage.listeJe[x.adresse] = [1];
     final vorZwei = lage.versucht.length;
-    await kern.sendMessage(x.adresse, 'zwei');
+    final m = await kern.sendMessage(x.adresse, 'zwei');
     expect(
         await warteBis(() => lage.versucht
             .skip(vorZwei)
             .any((v) => v.an == x.adresse && v.geraet == 7)),
         isTrue);
     await Future<void>.delayed(const Duration(milliseconds: 300));
+    // Geraet 1 hat sie, also ist sie gesendet; Geraet 7 bekommt sie, sobald
+    // der Relay es wieder kennt.
+    expect((await kern.getMessages(x.adresse)).firstWhere((n) => n.id == m.id).status,
+        MessageStatus.sent);
+    expect(kern.ablageFuerTest.nachzuegler().single.geraete, {7});
     expect(sitzungen(), contains('${x.adresse}:7'),
         reason: 'sonst baute der naechste Versand sie aus einem Buendel neu, '
             'das der Relay waehlt');

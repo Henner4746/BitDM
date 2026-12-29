@@ -70,6 +70,9 @@ void main() {
       if (f is! File || !f.path.endsWith('.dart')) continue;
       // "Liquid Glass" gibt es nur am Mac, nie im Browser.
       if (f.uri.pathSegments.last.startsWith('apple_')) continue;
+      // Die Bausteine von "Material" und "Retro" reichen den Rechtsklick nur weiter; darum steht es
+      // beim Rufer.
+      if (const {'m3_teile.dart', 'retro_teile.dart'}.contains(f.uri.pathSegments.last)) continue;
       final s = f.readAsStringSync();
       final rechts = 'onSecondaryTap'.allMatches(s).length;
       final ohne = f.path.endsWith('browser_menue.dart')

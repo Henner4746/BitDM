@@ -139,7 +139,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('beitritt-zuruecksetzen')));
     await tester.pump();
     expect(find.byKey(const ValueKey('zuruecksetzen-frage')), findsOneWidget);
-    expect(find.textContaining('12 Wörter kennt'), findsOneWidget);
+    expect(find.textContaining('Wer deine 12 Wörter kennt, kann das auch'), findsOneWidget);
     await tester.tap(find.text(_t('beitrittZuruecksetzen')).last);
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
     await tester.pump();
@@ -246,6 +246,44 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('code-schliessen')));
     await tester.pumpAndSettle();
     expect(kern.beitrittscode, isNull);
+  });
+
+  testWidgets('NACH EINEM DATENVERLUST: die Karte fragt, welches Geraet bleibt',
+      (tester) async {
+    await neuesGeraet(tester);
+    var mehr = false;
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: SingleChildScrollView(
+                child: NachVerlustKarte(
+                    st: st, stil: _stil, mehr: () => mehr = true)))));
+    expect(find.text(_t('n_geraete.nachVerlustTitel')), findsOneWidget);
+    expect(find.text(_t('n_geraete.nachVerlustText')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('nach-verlust-mehr')));
+    expect(mehr, isTrue);
+    // KURZ: der laengere Weg steht in der Hilfe (hilfe.geraeteliste).
+    for (final sprache in ['de', 'en']) {
+      for (final k in ['listeAelter', 'nachVerlustTitel', 'nachVerlustText']) {
+        expect(textFuer(sprache, 'n_geraete.$k').length, lessThanOrEqualTo(120),
+            reason: '$sprache $k');
+      }
+    }
+
+    // Erst die Rueckfrage, dann der Schritt.
+    await tester.tap(find.byKey(const ValueKey('nach-verlust-zuruecksetzen')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(_t('cancel')));
+    await tester.pumpAndSettle();
+    expect(lage.eingereicht, isEmpty);
+
+    await tester.tap(find.byKey(const ValueKey('nach-verlust-zuruecksetzen')));
+    await tester.pump();
+    await tester.tap(find.text(_t('beitrittZuruecksetzen')).last);
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await tester.pump();
+    expect(lage.eingereicht.single.zweck, zweckZuruecksetzen);
+    expect(kern.geraeteStand, ListenStand.mitglied);
+    await tester.runAsync(() => kern.disconnect());
   });
 
   testWidgets(

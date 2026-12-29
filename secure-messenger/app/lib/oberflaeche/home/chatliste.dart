@@ -19,13 +19,11 @@ extension _Chatliste on _HomeState {
       archiviert: kontakt?.archiviert ?? gruppe!.archiviert,
       stumm: kontakt?.stumm ?? gruppe!.stumm,
     );
-    Widget inhalt(BuildContext ctx) {
+    List<Widget> zeilen(BuildContext ctx) {
         Widget eintrag(String text, VoidCallback tun, String zeichen, {bool warnend = false}) =>
-            _menueZeile(ctx, text, tun, zeichen: zeichen, warnend: warnend && _apple != null);
-        final luft = _apple == null || !appleHand;
-        return SafeArea(
-          child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            if (luft) const SizedBox(height: 8),
+            _menueZeile(ctx, text, tun, zeichen: zeichen, warnend: warnend && (_eigeneForm || _retro != null));
+        return [
+
             eintrag(k.angeheftet ? t('unpin') : t('pin'),
                 () => st.setzeOrdnung(id, angeheftet: !k.angeheftet), k.angeheftet ? 'pin.slash' : 'pin'),
             eintrag(k.archiviert ? t('unarchive') : t('archive'),
@@ -54,9 +52,21 @@ extension _Chatliste on _HomeState {
             if (gruppe != null && !gruppe.aktiv)
               eintrag(t('n_gruppen.loeschen'),
                   () => unawaited(_loescheGruppeNachRueckfrage(id)), 'trash', warnend: true),
-            if (luft) const SizedBox(height: 6),
-          ])),
-        );
+        ];
+    }
+
+    if (_m3 != null && stelle != null) {
+      return _zeigeM3Menue((ctx) => _M3Bausteine._m3Gruppen(zeilen(ctx)), stelle: stelle);
+    }
+    Widget inhalt(BuildContext ctx) {
+      final luft = _apple == null || !appleHand;
+      return SafeArea(
+        child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (luft) const SizedBox(height: 8),
+          ...zeilen(ctx),
+          if (luft) const SizedBox(height: 6),
+        ])),
+      );
     }
 
     if (_apple != null && appleHand) {
@@ -94,8 +104,16 @@ extension _Chatliste on _HomeState {
         backgroundColor: p.surf,
         title: Text(t('export.title'),
             style: mono(size: 15, weight: FontWeight.w600, color: p.ink)),
-        content: Text(t('export.warn'),
-            style: mono(size: 12.5, color: p.muted, height: 1.5)),
+        content: SingleChildScrollView(
+          child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(t('export.warn'), style: mono(size: 12.5, color: p.muted, height: 1.5)),
+                const SizedBox(height: 10),
+                _mehrDazuImFenster(ctx, 'export'),
+              ]),
+        ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('cancel'))),
           TextButton(
@@ -129,13 +147,13 @@ extension _Chatliste on _HomeState {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.maybeOf(context)
-            ?.showSnackBar(SnackBar(content: Text(t('export.failed'))));
+            ?.showSnackBar(StilleMeldung(t('export.failed')));
       }
       return;
     }
     if (wo != null && mounted) {
       ScaffoldMessenger.maybeOf(context)
-          ?.showSnackBar(SnackBar(content: Text('${t('export.saved')} $wo')));
+          ?.showSnackBar(StilleMeldung('${t('export.saved')} $wo'));
     }
   }
 
@@ -160,7 +178,7 @@ extension _Chatliste on _HomeState {
         naechster.difference(DateTime.now()) > const Duration(minutes: 1);
     return Container(
       key: const ValueKey('relay-absage'),
-      margin: const EdgeInsets.fromLTRB(17, 2, 17, 10),
+      margin: EdgeInsets.fromLTRB(_kartenRand(17), 2, _kartenRand(17), 10),
       padding: const EdgeInsets.all(11),
       decoration: _deko(
           color: p.surf2,
@@ -214,12 +232,13 @@ extension _Chatliste on _HomeState {
       child: Wrap(children: [
           for (final f in filter)
             Padding(
-              padding: const EdgeInsets.only(right: 6),
+              padding: EdgeInsets.only(right: f == filter.last ? 0 : 6),
               child: Semantics(
                 container: true,
                 button: true,
                 enabled: true,
                 selected: _filter == f,
+                value: _gewaehltAmMac(_filter == f),
                 label: f == 'stern' ? t('filterStarred') : namen[f],
                 child: _Bedienbar(
                   imFenster: _imFenster,
@@ -228,7 +247,9 @@ extension _Chatliste on _HomeState {
                     key: ValueKey('filter-$f'),
                     onTap: () => waehle(f),
                     child: ExcludeSemantics(child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                      // NEBEN DEM CHAT ENGER: dort ist die Spalte 300 breit, und auf Deutsch rutschte
+                      // der Stern allein in eine zweite Zeile.
+                      padding: EdgeInsets.symmetric(horizontal: _zweiSpalten ? 8 : 11, vertical: 5),
                       decoration: _deko(
                         color: _filter == f ? p.tint : fokus ? p.wash : Colors.transparent,
                         borderRadius: BorderRadius.circular(99),
@@ -352,7 +373,8 @@ extension _Chatliste on _HomeState {
     // In gewoehnlicher Schreibweise (n_vorlesen). Der eigene Halt ist der Knopf
     // drumherum ([_verbindungsKnopf]): Name und Antippen gehoeren zusammen.
     return Semantics(label: text, child: ExcludeSemantics(child: Row(mainAxisSize: MainAxisSize.min, children: [
-      AtmenderPunkt(farbe: farbe, aktiv: aktiv, groesse: 7),
+      // In "Retro" bewegt sich nichts von allein.
+      AtmenderPunkt(farbe: farbe, aktiv: aktiv && _retro == null, groesse: 7),
       const SizedBox(width: 6),
       // Kuerzen statt ueberlaufen, wenn die Kopfzeile eng wird (siehe dort):
       // ein abgeschnittenes "KEINE VERBIND…" sagt noch etwas, ein gelb
@@ -362,7 +384,7 @@ extension _Chatliste on _HomeState {
           duration: Bewegung.klein,
           // Auf Glas sagt der Punkt die Farbe; Schrift im Akzent waere vor einem Foto
           // nicht mehr zu lesen.
-          style: mono(size: 10, weight: FontWeight.w500, color: _apple?.seiteText2 ?? farbe, spacing: 1.1),
+          style: mono(size: 10, weight: FontWeight.w500, color: _apple?.seiteText2 ?? _m3?.s.onSurfaceVariant ?? farbe, spacing: 1.1),
           child: Text(gross(text),
               maxLines: 1, overflow: TextOverflow.ellipsis),
         ),
@@ -382,13 +404,20 @@ extension _Chatliste on _HomeState {
     go('add');
   }
 
-  /// Die Karte in der leeren Chatliste: drei Schritte und drei Knoepfe.
+  /// Der Rand der Karten ueber und unter den Chats. In "Material" stehen alle auf derselben Linie.
+  double _kartenRand(double sonst) => _m3 != null ? 16 : sonst;
+
+  /// Die Notizen zaehlen nicht: mit ihnen allein schreibt man niemandem.
+  bool get _nochNiemand =>
+      contacts.every(st.istNotizen) && st.offeneAnfragen.isEmpty && st.eigeneAnfragen.isEmpty;
+
+  /// Die Karte in der leeren Chatliste: drei Schritte und zwei Knoepfe.
   /// "Freund einladen" laedt gleich ein ([freundEinladen]). Bis 22.12.2026
   /// fuehrte es nur auf "Meine ID", und dort musste man denselben Knopf noch
   /// einmal suchen.
   Widget _ersteSchritte() => Padding(
         key: const ValueKey('erste-schritte'),
-        padding: const EdgeInsets.fromLTRB(22, 20, 22, 8),
+        padding: EdgeInsets.fromLTRB(_kartenRand(22), 20, _kartenRand(22), 8),
         child: Container(
           width: double.infinity,
           padding: const EdgeInsets.all(16),
@@ -398,60 +427,29 @@ extension _Chatliste on _HomeState {
             border: Border.all(color: p.line),
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            label6(t('leere_chatliste.titel')),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(child: label6(t('leere_chatliste.titel'))),
+              _mehrDazu('finden'),
+            ]),
             _schritt(1, t('leere_chatliste.schritt1_titel'), t('leere_chatliste.schritt1_text')),
-            // Gescannt wird auf Android, iPhone und Mac; am PC und im Browser gibt es dafuer
-            // keinen Knopf ([addScreen]).
-            _schritt(2, t('leere_chatliste.schritt2_titel'),
-                t(_scannerGehtHier
-                    ? 'leere_chatliste.schritt2_text'
-                    : 'n_einstieg.schritt2OhneKamera')),
+            _schritt(2, t('leere_chatliste.schritt2_titel'), t('leere_chatliste.schritt2_text')),
             _schritt(3, t('leere_chatliste.schritt3_titel'), t('leere_chatliste.schritt3_text')),
             outlineBtn(t('leere_chatliste.einladen'), freundEinladen),
             const SizedBox(height: 8),
             outlineBtn(t('leere_chatliste.hinzufuegen'), _zumHinzufuegen, accent: false),
-            const SizedBox(height: 8),
-            outlineBtn(t('leere_chatliste.wie'), _zeigeSoFunktioniertEs, accent: false),
-            const SizedBox(height: 14),
-            Text(t('leere_chatliste.geraete'),
-                style: mono(size: 11, color: p.dim, height: 1.6)),
           ]),
         ),
       );
 
-  /// Das Blatt "So funktioniert es": ID tauschen, Anfrage, annehmen, schreiben.
-  void _zeigeSoFunktioniertEs() {
-    zeigeBlatt<void>(
-      context: context,
-      backgroundColor: p.surf,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(14))),
-      builder: (ctx) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(22),
-          child: Column(
-              key: const ValueKey('so-funktioniert-es'),
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                label6(t('leere_chatliste.wie_titel')),
-                for (final k in const ['wie_1', 'wie_2', 'wie_3', 'wie_4'])
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Text(t('leere_chatliste.$k'),
-                        style: mono(size: 12, color: p.ink, height: 1.6)),
-                  ),
-                const SizedBox(height: 4),
-                outlineBtn(t('leere_chatliste.schliessen'), () => Navigator.pop(ctx)),
-              ]),
-        ),
-      ),
-    );
-  }
-
   Widget chatsScreen() {
+    if (_retro != null) return _retroChatsScreen();
+    // QUER MIT OFFENER TASTATUR bleibt nur die Suche: Kopf und Filter liefen sonst unten hinaus,
+    // und von den Treffern war nichts zu sehen (AP-044).
+    final mq = MediaQuery.of(context);
+    final eng = mq.viewInsets.bottom > 0 &&
+        mq.size.height - mq.viewInsets.bottom - mq.viewPadding.top < 220;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      if (!eng) ...[
       Padding(
         // Rechts und oben weniger als links: die Tippflaeche um das "+" bringt
         // ihren Rand selbst mit, der Kasten steht, wo er stand.
@@ -506,8 +504,10 @@ extension _Chatliste on _HomeState {
         ]),
       ),
       Container(height: 1, color: p.lineSoft),
-      suchFeld(),
-      if (!_sucht && !_zeigeArchiv) filterLeiste(),
+      ],
+      // Mit Schluessel: es ist dasselbe Feld, auch wenn der Kopf darueber geht.
+      KeyedSubtree(key: const ValueKey('suchfeld-platz'), child: suchFeld()),
+      if (!_sucht && !_zeigeArchiv && !eng) filterLeiste(),
       Expanded(
         // FUER SICH: mit einer langen Liste sprang Tab sonst zwischen ihren Zeilen, der Suche
         // und den Filtern hin und her, weil Zeilen ausserhalb des Bildes auf deren Hoehe
@@ -543,7 +543,8 @@ extension _Chatliste on _HomeState {
       if (_torPruefen) _torKarte(),
       if (_zeigeArchiv && _apple != null)
         _appleListenZeile('chevron.left', t('backToChats'), () => setState(() => _zeigeArchiv = false))
-      else if (_zeigeArchiv)
+      // In Material steht der Weg zurueck im Kopf ([_m3ListenKopf]).
+      else if (_zeigeArchiv && _m3 == null && _retro == null)
         _listenZeile(
             // Vorgelesen ohne das '‹' davor.
             Text('‹ ${t('backToChats')}',
@@ -558,7 +559,7 @@ extension _Chatliste on _HomeState {
       ..._listenKarten(),
       if (_hinweisKarteZeigen)
         Padding(
-          padding: const EdgeInsets.fromLTRB(22, 8, 22, 10),
+          padding: EdgeInsets.fromLTRB(_kartenRand(22), 8, _kartenRand(22), 10),
           child: _hinweiseAus(wegklickbar: true),
         ),
       for (final k in st.offeneAnfragen) pendingCard(k),
@@ -583,12 +584,16 @@ extension _Chatliste on _HomeState {
       // Das Archiv ist ein Eintrag am Ende der Liste, wie bei Signal —
       // und nur, wenn es etwas enthaelt.
       if (!_zeigeArchiv && st.meineAdresse.isNotEmpty)
-        _neuZeile('person.2.badge.plus', t('groupCreate'), _legeGruppeAnDialog),
+        _neuZeile('person.2.badge.plus', t('groupCreate'), _legeGruppeAnDialog,
+            key: const ValueKey('gruppe-neu')),
       if (!_zeigeArchiv && st.meineAdresse.isNotEmpty)
         _neuZeile('megaphone', t('listCreate'), _legeVerteilerAnDialog,
             key: const ValueKey('verteiler-neu')),
       if (!_zeigeArchiv && _imArchiv > 0)
-        if (_apple != null)
+        if (_retro != null)
+          _retroListenZeile('archivebox', '${gross(t('archived'))} ($_imArchiv)',
+              () => setState(() => _zeigeArchiv = true), zahl: _ungelesenImArchiv)
+        else if (_eigeneForm)
           _appleListenZeile('archivebox', '${t('archived')} ($_imArchiv)',
               () => setState(() => _zeigeArchiv = true), zahl: _ungelesenImArchiv)
         else
@@ -610,23 +615,21 @@ extension _Chatliste on _HomeState {
               ],
             ]),
             () => setState(() => _zeigeArchiv = true)),
-      // Die Notizen zaehlen nicht: mit ihnen allein schreibt man niemandem.
-      if (contacts.every(st.istNotizen) && st.offeneAnfragen.isEmpty && st.eigeneAnfragen.isEmpty)
-        _ersteSchritte(),
-      // Hier stand bis Dezember 2026 "Namen gibt es nicht, auch nicht
-      // lokal". Jetzt gibt es sie — nur fuer einen selbst (spitznamen.dart).
-      Padding(padding: const EdgeInsets.fromLTRB(22, 16, 22, 16), child: Text(t('spitznamen.liste'), style: mono(size: 11, color: p.dim, height: 1.5))),
+      if (_nochNiemand) _ersteSchritte(),
+      const SizedBox(height: 16),
     ];
   }
 
   /// "+ Neue Gruppe" am Ende der Liste. [zeichen]: was Apple dafuer nimmt.
-  Widget _neuZeile(String zeichen, String text, VoidCallback tun, {Key? key}) => _apple != null
+  Widget _neuZeile(String zeichen, String text, VoidCallback tun, {Key? key}) => _retro != null
+      ? _retroListenZeile(zeichen, text, tun, key: key)
+      : _eigeneForm
       ? _appleListenZeile(zeichen, text, tun, key: key)
       : _listenZeile(_plusText(text), tun, key: key);
 
   Widget unbekannteWoerterKarte() => Padding(
         key: const ValueKey('woerter-unbekannt'),
-        padding: const EdgeInsets.fromLTRB(22, 10, 22, 0),
+        padding: EdgeInsets.fromLTRB(_kartenRand(22), _m3 != null ? 8 : 10, _kartenRand(22), 0),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           _hinweisKasten(t('restoreUnknownId')),
           const SizedBox(height: 6),
@@ -639,7 +642,7 @@ extension _Chatliste on _HomeState {
         ]),
       );
 
-  Widget pendingCard(Contact k) => _apple != null ? _appleAnfrage(k) : Container(
+  Widget pendingCard(Contact k) => _apple != null ? _appleAnfrage(k) : _m3 != null ? _m3Anfrage(k) : _retro != null ? _retroAnfrage(k) : Container(
         margin: const EdgeInsets.fromLTRB(17, 8, 17, 11),
         padding: const EdgeInsets.all(11),
         decoration: _deko(color: p.tint, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.tintLine)),
@@ -771,7 +774,7 @@ extension _Chatliste on _HomeState {
     // die zuletzt geoeffnete Unterhaltung aus, auch nachdem man sie verlassen
     // hatte.
     final zahl = (screen == 'chat' && chat == id) ? 0 : st.ungelesenIn(id);
-    if (_apple != null) {
+    if (_eigeneForm) {
       final name = st.spitznameVon(id);
       return _appleChatZeile(
         id: id,
@@ -779,6 +782,24 @@ extension _Chatliste on _HomeState {
         bild: _appleBild(id, mass(40, 56)),
         titel: st.istNotizen(id) ? t('notes') : kontaktTitel(id),
         titelIstId: !st.istNotizen(id) && name == null,
+        vorschau: last,
+        zeit: time,
+        zahl: zahl,
+        angeheftet: k?.angeheftet ?? false,
+        stumm: k?.stumm ?? false,
+        onTap: () => oeffneChat(id),
+        menue: (wo) => unterhaltungMenue(id, stelle: wo),
+      );
+    }
+    if (_retro != null) {
+      final notizen = st.istNotizen(id), name = st.spitznameVon(id);
+      return _retroChatZeile(
+        id: id,
+        ansage: _zeilenAnsage(_ansageName(id), zahl, last, time, marken),
+        bild: notizen ? _retroBild('note.text', 40) : Identicon(id, 40, avp, 0),
+        titel: notizen ? t('notes') : kontaktTitel(id),
+        titelIstId: !notizen && name == null,
+        unter: notizen || name == null ? null : kurzId(id),
         vorschau: last,
         zeit: time,
         zahl: zahl,
@@ -796,6 +817,7 @@ extension _Chatliste on _HomeState {
       container: true,
       button: true,
       selected: _offenDaneben(id) ? true : null,
+      value: _gewaehltAmMac(_offenDaneben(id)),
       label: _zeilenAnsage(
           _ansageName(id), zahl, last, time, marken),
       child: _Bedienbar(

@@ -11,10 +11,8 @@ const Map<String, Map<String, String>> texteNAnhang = {
     'n_anhang.leer': 'This file is empty (0 bytes). There is nothing to send.',
     'n_anhang.dateiFehler':
         'BitDM cannot read this file. It may have been moved or deleted.',
-    'n_anhang.ohneKopie':
-        'BitDM keeps no copy of large files. Yours is still where you picked it.',
-    'n_anhang.ohneKopiePlatz':
-        'BitDM has no copy of this, there was no space left. Yours is still where you picked it.',
+    'n_anhang.ohneKopie': 'BitDM has no copy of this. Your file is still in its old place.',
+    'n_anhang.ohneKopiePlatz': 'There was no space for a copy. Your file is still in its old place.',
     'n_anhang.keinPlatz': 'There is not enough free space on this device.',
     'n_anhang.teils': 'Not sent: {liste}. The rest went out.',
     'n_anhang.keins': 'Not sent: {liste}.',
@@ -30,8 +28,7 @@ const Map<String, Map<String, String>> texteNAnhang = {
 
     // Was noch nicht hinaus ist (Karte ueber der Schreibzeile)
     'n_anhang.aufnahmeOffen': 'Voice message not sent yet ({dauer})',
-    'n_anhang.aufnahmeHinweis':
-        'It stays here until you send or discard it. If BitDM locks or closes, it is gone.',
+    'n_anhang.aufnahmeHinweis': 'If BitDM locks or closes before you send it, it is gone.',
     'n_anhang.dateiOffen': '“{name}” not sent yet',
     'n_anhang.fotosOffen': '{n} photos not sent yet',
     'n_anhang.dateiHinweis':
@@ -43,7 +40,7 @@ const Map<String, Map<String, String>> texteNAnhang = {
     // Speichern und teilen
     'n_anhang.speichern': 'Save',
     'n_anhang.kopieHinweis':
-        'The copy is not encrypted. Other apps can see it, and BitDM will not delete it.',
+        'Not encrypted: other apps can see the copy, and BitDM does not delete it.',
     'n_anhang.speichernUnter': 'Save as …',
     'n_anhang.teilen': 'Share …',
     'n_anhang.gespeichert': 'Saved: {wo}',
@@ -52,8 +49,6 @@ const Map<String, Map<String, String>> texteNAnhang = {
 
     // Von selbst holen (Einstellungen)
     'n_anhang.holenTitel': 'Get photos automatically',
-    'n_anhang.holenHinweis':
-        'Photos and voice messages up to 10 MB from your contacts, in the chat you have open. Never over Tor and never with “Nearby only”.',
     'n_anhang.holenNie': 'Never',
     'n_anhang.holenWlan': 'Wi-Fi only',
     'n_anhang.holenImmer': 'Always',
@@ -63,8 +58,7 @@ const Map<String, Map<String, String>> texteNAnhang = {
     'n_anhang.tempo': 'Speed {x}',
     'n_anhang.nimmtAuf': 'Recording',
     'n_anhang.sprachFehler': 'This voice message cannot be played here.',
-    'n_anhang.andererSpieler':
-        'Opens the audio player of your computer. BitDM itself only plays them on Android, iPhone and Mac.',
+    'n_anhang.andererSpieler': 'Opens the audio player of your computer.',
     'n_anhang.einmalNurAndroid':
         'You can only listen to this in the app for Android, iPhone or Mac.',
 
@@ -83,10 +77,8 @@ const Map<String, Map<String, String>> texteNAnhang = {
     'n_anhang.leer': 'Diese Datei ist leer (0 Byte). Da gibt es nichts zu senden.',
     'n_anhang.dateiFehler':
         'BitDM kann diese Datei nicht lesen. Vielleicht wurde sie verschoben oder gelöscht.',
-    'n_anhang.ohneKopie':
-        'Von großen Dateien behält BitDM keine Kopie. Deine liegt noch dort, wo du sie ausgewählt hast.',
-    'n_anhang.ohneKopiePlatz':
-        'Hiervon hat BitDM keine Kopie, es war kein Platz mehr. Deine liegt noch dort, wo du sie ausgewählt hast.',
+    'n_anhang.ohneKopie': 'BitDM hat hiervon keine Kopie. Deine Datei liegt noch am alten Ort.',
+    'n_anhang.ohneKopiePlatz': 'Für eine Kopie war kein Platz. Deine Datei liegt noch am alten Ort.',
     'n_anhang.keinPlatz': 'Auf diesem Gerät ist nicht genug Platz frei.',
     'n_anhang.teils': 'Nicht gesendet: {liste}. Der Rest ist raus.',
     'n_anhang.keins': 'Nicht gesendet: {liste}.',
@@ -102,8 +94,7 @@ const Map<String, Map<String, String>> texteNAnhang = {
 
     // Was noch nicht hinaus ist (Karte ueber der Schreibzeile)
     'n_anhang.aufnahmeOffen': 'Sprachnachricht noch nicht gesendet ({dauer})',
-    'n_anhang.aufnahmeHinweis':
-        'Sie bleibt hier, bis du sie sendest oder verwirfst. Sperrt oder schließt BitDM, ist sie weg.',
+    'n_anhang.aufnahmeHinweis': 'Sperrt oder schließt BitDM vor dem Senden, ist sie weg.',
     'n_anhang.dateiOffen': '„{name}“ noch nicht gesendet',
     'n_anhang.fotosOffen': '{n} Fotos noch nicht gesendet',
     'n_anhang.dateiHinweis':
@@ -115,7 +106,7 @@ const Map<String, Map<String, String>> texteNAnhang = {
     // Speichern und teilen
     'n_anhang.speichern': 'Speichern',
     'n_anhang.kopieHinweis':
-        'Die Kopie ist nicht verschlüsselt. Andere Apps können sie sehen, und BitDM löscht sie nicht.',
+        'Unverschlüsselt: Andere Apps sehen die Kopie, und BitDM löscht sie nicht.',
     'n_anhang.speichernUnter': 'Speichern unter …',
     'n_anhang.teilen': 'Teilen …',
     'n_anhang.gespeichert': 'Gespeichert: {wo}',
@@ -124,8 +115,6 @@ const Map<String, Map<String, String>> texteNAnhang = {
 
     // Von selbst holen (Einstellungen)
     'n_anhang.holenTitel': 'Fotos von selbst holen',
-    'n_anhang.holenHinweis':
-        'Fotos und Sprachnachrichten bis 10 MB von deinen Kontakten, in der Unterhaltung, die du offen hast. Nie über Tor und nie bei „Nur in der Nähe“.',
     'n_anhang.holenNie': 'Nie',
     'n_anhang.holenWlan': 'Nur WLAN',
     'n_anhang.holenImmer': 'Immer',
@@ -135,8 +124,7 @@ const Map<String, Map<String, String>> texteNAnhang = {
     'n_anhang.tempo': 'Tempo {x}',
     'n_anhang.nimmtAuf': 'Nimmt auf',
     'n_anhang.sprachFehler': 'Diese Sprachnachricht lässt sich hier nicht abspielen.',
-    'n_anhang.andererSpieler':
-        'Öffnet den Audio-Player deines Computers. BitDM selbst spielt sie nur auf Android, iPhone und Mac ab.',
+    'n_anhang.andererSpieler': 'Öffnet den Audio-Player deines Computers.',
     'n_anhang.einmalNurAndroid':
         'Anhören geht nur in der App für Android, iPhone oder Mac.',
 

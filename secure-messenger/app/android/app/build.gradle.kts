@@ -284,6 +284,13 @@ dependencies {
     // gibt. Siehe SchluesselfachKanal.kt.
     implementation("androidx.biometric:biometric:1.1.0")
 
+    // Die zwoelf Woerter im Passwortmanager (PasswortmanagerKanal.kt), Apache-2.0.
+    //
+    // NUR DIESER TEIL. Ab Android 14 spricht er direkt mit dem System. Fuer aeltere
+    // Fassungen gibt es einen zweiten, und der braucht die unfreien Dienste von
+    // Google: er gehoert hier nicht herein. Dort zeigt BitDM den Knopf nicht.
+    implementation("androidx.credentials:credentials:1.6.0")
+
     // NUR FUER DIE JVM-TESTS, nicht in der App.
     //
     // Sie pruefen KryptoKanal gegen Vektoren, die die Dart-Fassung erzeugt hat

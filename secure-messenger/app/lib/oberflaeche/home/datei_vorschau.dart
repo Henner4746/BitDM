@@ -34,7 +34,7 @@ extension _DateiVorschau on _HomeState {
               children: [
                 if (bild) ...[
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(6),
+                    borderRadius: BorderRadius.circular(_m3 != null ? M3Ecke.groesser : 6),
                     child: Container(
                       height: 220,
                       color: p.surf2,
@@ -50,9 +50,11 @@ extension _DateiVorschau on _HomeState {
                 ],
                 anhangKopf(g.name, g.groesse),
                 const SizedBox(height: 10),
-                Text(t('n_rest.gehtAn').replaceFirst('{wer}', wer),
-                    key: const ValueKey('datei-vorschau-an'),
-                    style: mono(size: 12, color: p.ink, height: 1.45)),
+                _m3AnWen(
+                    cid,
+                    Text(t('n_rest.gehtAn').replaceFirst('{wer}', wer),
+                        key: const ValueKey('datei-vorschau-an'),
+                        style: mono(size: 12, color: p.ink, height: 1.45))),
                 if (einmal) ...[
                   const SizedBox(height: 6),
                   Text(t('n_rest.einmalHinweis'),

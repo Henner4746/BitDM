@@ -15,7 +15,7 @@
 
 # Der Web-Bau unter bitdm.net/app/ kommt aus dem Release-Tarball
 # (deploy/webapp/README.md), nicht aus git.
-app/
+/app/
 *.exe
 *.tar.gz
 

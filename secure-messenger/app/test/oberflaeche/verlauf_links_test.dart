@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/verlauf_hilfe.dart';
+import '../support/zeichen_finder.dart';
 
 void main() {
   late VerlaufKern kern;
@@ -82,7 +83,7 @@ void main() {
     await tester.tapOnText(find.textRange.ofSubstring('pple.com'));
     await warte(tester);
     expect(seite(tester), 'xn--pple-43d.com');
-    expect(find.textContaining('special letters'), findsOneWidget);
+    expect(find.textContaining('unusual letters'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await warte(tester);
 
@@ -110,6 +111,9 @@ void main() {
     await tester.tap(oeffnen);
     await warte(tester);
     expect(find.textContaining('No browser opened'), findsOneWidget);
+    // In "Material" steht der Satz ueber der Schreibzeile, also ueber der letzten Nachricht.
+    if (inMaterial) await tester.pump(const Duration(seconds: 5));
+    await warte(tester);
 
     await tester.tapOnText(find.textRange.ofSubstring('https://a.example/x'));
     await warte(tester);

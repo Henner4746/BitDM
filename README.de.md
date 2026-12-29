@@ -8,7 +8,13 @@ Beim ersten Start erzeugt BitDM einen Schlüssel auf deinem Gerät. Deine Adress
 dieser Schlüssel. Es gibt also kein Konto und nichts zu registrieren.
 [bitdm.net](https://bitdm.net/)
 
-<img src="secure-messenger/website/bilder/vorschau-de.png" width="720" alt="BitDM: ein Chat mit Mara, daneben: Messenger ohne Telefonnummer">
+<a href="https://bitdm.net/screenshots.html"><img src="secure-messenger/website/bilder/app/chatliste-de.webp" width="150" alt="BitDM-Bildschirmfoto: Alle Chats"></a>
+<a href="https://bitdm.net/screenshots.html"><img src="secure-messenger/website/bilder/app/chat-de.webp" width="150" alt="BitDM-Bildschirmfoto: Eine Unterhaltung"></a>
+<a href="https://bitdm.net/screenshots.html"><img src="secure-messenger/website/bilder/app/umfrage-de.webp" width="150" alt="BitDM-Bildschirmfoto: Eine Umfrage"></a>
+<a href="https://bitdm.net/screenshots.html"><img src="secure-messenger/website/bilder/app/ohne-internet-de.webp" width="150" alt="BitDM-Bildschirmfoto: Direkt über Bluetooth"></a>
+<a href="https://bitdm.net/screenshots.html"><img src="secure-messenger/website/bilder/app/thema-glas-hell-de.webp" width="150" alt="BitDM-Bildschirmfoto: Glas, hell"></a>
+
+[Mehr Bilder](https://bitdm.net/screenshots.html). Namen und Chats sind erfunden.
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_3.0-6f62a8.svg)](LICENSE)
 ![Version](https://img.shields.io/badge/version-3.0.0-6f62a8)

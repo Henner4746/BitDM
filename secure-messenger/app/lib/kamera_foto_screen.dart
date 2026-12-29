@@ -22,6 +22,9 @@ import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 
 import 'core/zwischenordner.dart';
 import 'oberflaeche/apple_bogen.dart';
+import 'oberflaeche/m3_schwarz.dart';
+import 'oberflaeche/m3_stil.dart';
+import 'oberflaeche/m3_teile.dart';
 import 'oberflaeche/systemschrift.dart';
 
 /// Ob es hier eine Kamera gibt, die BitDM bedienen kann: fuer "Foto aufnehmen"
@@ -304,9 +307,46 @@ class _KameraFotoScreenState extends State<KameraFotoScreen> {
     );
   }
 
+  /// In "Material" (m3_schwarz.dart).
+  Widget _m3(BuildContext context) {
+    final kamera = _kamera;
+    return M3Schwarz(
+      schliessen: widget.abbrechen,
+      zuKey: const ValueKey('kamera-abbrechen'),
+      unten: Column(mainAxisSize: MainAxisSize.min, children: [
+        if (kamera != null) ...[
+          M3BildSatz(_misslungen ? widget.streikt : widget.hinweis, warnend: _misslungen),
+          const SizedBox(height: 20),
+        ],
+        SizedBox(
+          height: 80,
+          child: Stack(children: [
+            Center(child: _ausloeser()),
+            if (_kameras.length > 1)
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: M3Symbolknopf(
+                    'arrow.clockwise',
+                    widget.wechseln,
+                    kamera == null || _nimmtAuf
+                        ? null
+                        : () => unawaited(_oeffne((_welche + 1) % _kameras.length)),
+                    key: const ValueKey('kamera-wechseln'),
+                    groesse: 56,
+                    farbe: Colors.white,
+                    grund: m3UeberBild),
+              ),
+          ]),
+        ),
+      ]),
+      child: kamera != null ? Center(child: CameraPreview(kamera)) : M3OhneBild(text: _fehler),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (glasHand(context)) return _hand(context);
+    if (M3Stil.von(context) != null) return _m3(context);
     final kamera = _kamera;
     // Weisse Uhr auf Schwarz, in jedem Thema.
     return AnnotatedRegion<SystemUiOverlayStyle>(

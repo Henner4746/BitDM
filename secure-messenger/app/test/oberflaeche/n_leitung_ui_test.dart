@@ -232,7 +232,8 @@ void main() {
     // Und von hier zum Test.
     await tester.tap(find.text(en('connTest').toUpperCase()));
     await warte(tester);
-    expect(find.text(en('connTestSub')), findsOneWidget);
+    expect(find.text(en('connTestAgain').toUpperCase()).evaluate().length +
+        find.text(en('connTestStart').toUpperCase()).evaluate().length, 1);
   });
 
   // ── Unbekannte ID ─────────────────────────────────────────────────────────

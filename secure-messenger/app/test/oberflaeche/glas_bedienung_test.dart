@@ -39,7 +39,6 @@ import '../support/grosses_png.dart';
 import '../support/hand_farben.dart';
 import '../support/mac_farben.dart';
 import '../support/uebungsverlauf.dart';
-import '../support/woerter_probe_hilfe.dart';
 
 class _Basis implements SecretStore {
   Uint8List? inhalt = Uint8List.fromList(List.generate(16, (i) => i + 3));
@@ -729,40 +728,38 @@ void main() {
     });
   });
 
-  testWidgets('DIE ZWOELF WOERTER AUF DEM iPHONE: Knopf unten, Zurueck auf Glas, Langes erst auf Tipp',
+  testWidgets('DIE ZWOELF WOERTER AUF DEM iPHONE: Knopf unten, Zurueck auf Glas',
       (tester) async {
     for (final groesse in const [_hand, Size(375, 667), Size(874, 402)]) {
       await auf(tester, voll: false, neu: true, groesse: groesse, () async {
-        final langes = find.text(textFuer('de', 'restoreNote'));
+        final langes = find.byKey(const ValueKey('hilfe-wechsel-antwort'));
         await tippe(tester, find.text(textFuer('de', 'restoreLink')));
-        expect(langes, findsNothing);
+        expect(find.text(textFuer('de', 'n_einstieg.wiederherstellen')), findsOneWidget);
         final knopf = tester.getRect(find.text(textFuer('de', 'restoreDo')));
         expect(knopf.bottom, lessThan(groesse.height - 20));
         if (groesse.height > groesse.width) {
           expect(knopf.top, greaterThan(groesse.height - 110), reason: 'fest unten');
         }
-        await tester.ensureVisible(mit('woerter-mehr'));
+        await tester.ensureVisible(mit('mehr-dazu-wechsel'));
         await warte(tester);
-        await tippe(tester, mit('woerter-mehr'));
+        await tippe(tester, mit('mehr-dazu-wechsel'));
         expect(langes, findsOneWidget);
+        await tippe(tester, find.text(textFuer('de', 'close')));
+        expect(langes, findsNothing);
         await tippe(tester, zurueck);
         expect(find.text(textFuer('de', 'create')), findsOneWidget);
 
-        // Anlegen, die Liste, die Kontrolle, und zurueck zur Liste.
+        // Anlegen, die Woerter, der erste Kontakt: der Knopf immer unten.
         await tippe(tester, find.text(textFuer('de', 'create')));
         await warte(tester);
         expect(find.text(textFuer('de', 'phraseTitle')), findsOneWidget);
         expect(zurueck, findsNothing, reason: 'die Woerter stehen nur einmal da');
-        await tippe(tester, find.text(textFuer('de', 'phraseDone')));
-        expect(find.text(textFuer('de', 'einstieg.probeTitel')), findsOneWidget);
-        expect(tester.widget<AppleKapsel>(find.descendant(
-            of: mit('probe-pruefen'), matching: find.byType(AppleKapsel))).onTap, isNull);
-        await tippe(tester, mit('probe-liste'));
-        expect(find.text(textFuer('de', 'phraseTitle')), findsOneWidget);
-        await tippe(tester, find.text(textFuer('de', 'phraseDone')));
-        await beantworteProbe(tester, List.of(st.frischePhrase!));
-        await tippe(tester, mit('probe-pruefen'));
-        expect(mit('probe-gut'), findsOneWidget);
+        final fertig = find.text(textFuer('de', 'phraseDone'));
+        expect(tester.getRect(fertig).bottom, lessThan(groesse.height - 20));
+        await tippe(tester, mit('woerter-aufgeschrieben'));
+        expect(find.text(textFuer('de', 'n_einstieg.s3Titel')), findsOneWidget);
+        await tippe(tester, mit('erstkontakt-weiter'));
+        expect(find.text(textFuer('de', 'n_einstieg.s3Titel')), findsNothing);
       });
     }
   });

@@ -380,7 +380,7 @@ class _WalletZahlungState extends State<_WalletZahlung> {
     });
   }
 
-  Widget _zeile(String a, String b, {Key? key}) => Padding(
+  Widget _zeile(String a, String b, {Key? key}) => h._m3 != null ? h._m3Betragszeile(a, b, key: key) : Padding(
         padding: const EdgeInsets.only(bottom: 6),
         child: Row(children: [
           Expanded(child: Text(a, style: h.mono(size: 11.5, color: p.muted))),
@@ -398,7 +398,14 @@ class _WalletZahlungState extends State<_WalletZahlung> {
   /// Wie es steht, gross genug, um es nicht zu uebersehen.
   Widget _stand(String titel, String text, {bool warnend = false}) => Semantics(
         liveRegion: true,
-        child: Column(
+        child: h._m3 != null
+            ? KeyedSubtree(
+                key: ValueKey('wallet-ergebnis-${_schritt.name}'),
+                child: h._m3Zahlstand(titel, text,
+                    zeichen: warnend ? 'exclamationmark.triangle.fill' : 'checkmark.circle.fill',
+                    warnend: warnend,
+                    laeuft: _schritt == _Zahlschritt.sendet))
+            : Column(
           key: ValueKey('wallet-ergebnis-${_schritt.name}'),
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -463,6 +470,9 @@ class _WalletZahlungState extends State<_WalletZahlung> {
                   style: h.mono(size: 10.5, color: p.muted, height: 1.4)),
               const SizedBox(height: 8),
             ],
+            if (h._m3 != null)
+              h._m3Adressfeld(widget.ziel, const ValueKey('wallet-frage-ziel'))
+            else
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(10),
@@ -479,8 +489,14 @@ class _WalletZahlungState extends State<_WalletZahlung> {
             if (_schritt == _Zahlschritt.frage && saetze != null) ...[
               Wrap(spacing: 6, children: [
                 for (final (name, s) in [(t('wpSlow'), saetze.langsam), (t('wpNormal'), saetze.normal), (t('wpFast'), saetze.schnell)])
+                  if (h._m3 != null)
+                    h._m3Wahlchip('$name ${zahl(s.toStringAsFixed(s < 10 ? 1 : 0))} sat/vB',
+                        an: _satz == s, waehle: () => setState(() => _satz = s))
+                  else
                   ChoiceChip(
-                    label: Text('$name ${zahl(s.toStringAsFixed(s < 10 ? 1 : 0))} sat/vB', style: h.mono(size: 11, color: p.ink)),
+                    label: Semantics(
+                        value: h._gewaehltAmMac(_satz == s),
+                        child: Text('$name ${zahl(s.toStringAsFixed(s < 10 ? 1 : 0))} sat/vB', style: h.mono(size: 11, color: p.ink))),
                     selected: _satz == s,
                     onSelected: (_) => setState(() => _satz = s),
                   ),

@@ -17,6 +17,7 @@ import 'package:bitdm/core/sprache.dart';
 import 'package:bitdm/data.dart' show textFuer;
 import 'package:bitdm/main.dart';
 import 'package:bitdm/oberflaeche/verlaufsliste.dart';
+import 'package:bitdm/oberflaeche/m3_teile.dart' show M3Zeichen;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -24,6 +25,7 @@ import '../support/einst.dart';
 import '../support/grosses_png.dart';
 import '../support/sende_stelle.dart';
 import '../support/woerter_probe_hilfe.dart';
+import '../support/zeichen_finder.dart';
 
 class FunkAttrappe implements Nahfunk {
   @override
@@ -181,16 +183,10 @@ void main() {
     await tester.runAsync(() async => st.boot());
     await tester.pumpWidget(BitApp(state: st));
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('CREATE IDENTITY'));
+    await tester.tap(find.text('GET STARTED'));
     await tester.pump(const Duration(milliseconds: 600));
     await warte(tester, 600);
-    await woerterNotiert(tester);
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('SKIP FOR NOW'));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.byKey(const ValueKey('ohne-schutz-weiter')));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('CHATS'));
+    await bisInDieChats(tester);
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(
         find.byWidgetPredicate((w) => w is Text && (w.data ?? '').contains('2L-X')).first,
@@ -275,24 +271,26 @@ void main() {
         zustand: AnhangZustand.da, inhalt: png());
     final vorschau = find.byKey(ValueKey('bild-${m.id}'));
     expect(vorschau, findsOneWidget);
-    expect(tester.getSize(vorschau), const Size(220, 200),
-        reason: 'die Blase waechst sonst nach dem Entschluesseln');
+    final vorher = tester.getSize(vorschau);
+    if (!inMaterial) expect(vorher, const Size(220, 200));
     await bisDa(tester, find.descendant(of: vorschau, matching: find.byType(Image)));
-    expect(tester.getSize(vorschau), const Size(220, 200));
-    expect(find.textContaining('Auf diesem Gerät'), findsOneWidget);
+    expect(tester.getSize(vorschau), vorher,
+        reason: 'die Blase waechst sonst nach dem Entschluesseln');
+    // In "Material" steht ein Foto fuer sich, ohne Zeile darunter.
+    if (!inMaterial) expect(find.textContaining('Auf diesem Gerät'), findsOneWidget);
 
     await tester.runAsync(
         () => st.setzeEinstellungen(st.einstellungen.copyWith(sprache: 'en')));
     await warte(tester);
     expect(find.text('GET FILE'), findsOneWidget);
-    expect(find.text('SAVE'), findsOneWidget);
+    if (!inMaterial) expect(find.text('SAVE'), findsOneWidget);
   });
 
   testWidgets('SPEICHERN: ERST DER SATZ, DANN DER DIALOG, DANN WOHIN', (tester) async {
     final cid = await inDenChat(tester);
     await kommt(tester, cid, 'plan.pdf', zustand: AnhangZustand.da, inhalt: [1, 2, 3]);
     await tippe(tester, find.text('SPEICHERN'));
-    expect(find.textContaining('Die Kopie ist nicht verschlüsselt'), findsOneWidget);
+    expect(find.textContaining('Unverschlüsselt: Andere Apps sehen die Kopie'), findsOneWidget);
     expect(wahl.gespeichert, isEmpty, reason: 'gespeichert, bevor es dastand');
     await tippe(tester, find.text('Speichern unter …'));
     expect(wahl.gespeichert, ['plan.pdf']);
@@ -428,7 +426,9 @@ void main() {
     expect(
         find.descendant(
             of: find.byKey(const ValueKey('mikro-laeuft')),
-            matching: find.byKey(const ValueKey('sende-pfeil'))),
+            matching: inMaterial
+                ? find.byWidgetPredicate((w) => w is M3Zeichen && w.name == 'arrow.up')
+                : find.byKey(const ValueKey('sende-pfeil'))),
         findsOneWidget);
 
     for (final z in [
@@ -456,7 +456,7 @@ void main() {
     final cid = await inDenChat(tester);
     await tippeMikro(tester);
     await warte(tester);
-    await tester.tap(find.text('‹').first);
+    await tester.tap(zeichen('‹').first);
     await warte(tester);
     expect(rufe.last, 'stoppe', reason: 'das Mikrofon lief unsichtbar weiter');
     expect(st.offeneVersande.single.chatId, cid);
@@ -515,9 +515,9 @@ void main() {
     await kommt(tester, cid, 'Sprachnachricht-20261222-011500.m4a',
         zustand: AnhangZustand.da, inhalt: List.filled(4000, 1));
     expect(find.text('ABSPIELEN'), findsNothing);
-    expect(find.textContaining('Im Browser kann BitDM sie nicht abspielen'), findsOneWidget);
+    expect(find.textContaining('Im Browser geht das nicht'), findsOneWidget);
     await tippe(tester, find.text('SPEICHERN'));
-    expect(find.textContaining('Die Kopie ist nicht verschlüsselt'), findsOneWidget);
+    expect(find.textContaining('Unverschlüsselt: Andere Apps sehen die Kopie'), findsOneWidget);
     expect(wahl.gespeichert, isEmpty);
     await tippe(tester, find.text('Speichern unter …'));
     expect(wahl.gespeichert, hasLength(1));
@@ -617,7 +617,7 @@ void main() {
     expect(find.byType(InteractiveViewer), findsOneWidget);
     expect(find.byKey(const ValueKey('bild-speichern')), findsOneWidget);
     // Auf einem hellen Foto braucht jeder Knopf einen dunklen Grund.
-    for (final knopf in [find.byKey(const ValueKey('bild-speichern')), find.text('‹').last]) {
+    for (final knopf in [find.byKey(const ValueKey('bild-speichern')), zeichen('‹').last]) {
       expect(
           find.ancestor(
               of: knopf,
@@ -634,7 +634,7 @@ void main() {
 
   testWidgets('EINSTELLUNG: NIE / NUR WLAN / IMMER', (tester) async {
     await inDenChat(tester);
-    await tester.tap(find.text('‹').first);
+    await tester.tap(zeichen('‹').first);
     await warte(tester);
     await tester.tap(find.byWidgetPredicate(
         (w) => w is Text && (w.data ?? '').toUpperCase() == 'EINSTELLUNGEN').last);

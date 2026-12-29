@@ -28,6 +28,7 @@ import 'package:libsignal/libsignal.dart' show PrivateKey;
 
 import '../crypto/signal_identity.dart';
 import '../nah/wegwahl.dart' show Ausgangsfehler;
+import 'eigener_server.dart';
 import 'eigenes_netz.dart';
 import 'geraeteliste.dart';
 import 'netz_zugang.dart';
@@ -636,9 +637,14 @@ class RelayClient {
   /// Reicht eine neue Fassung ein. Rueckgabe: die Epoche, die der Relay jetzt
   /// fuehrt. 409: die Epoche passt nicht (jemand war schneller); 404/405: der
   /// Relay kennt keine Geraeteliste.
-  Future<int> setzeGeraeteliste(Geraeteliste liste) async {
+  ///
+  /// [zweck] (docs/GERAETEABMELDUNG.md §13): [zweckZuruecksetzen] nur, wenn der
+  /// Nutzer es eben verlangt hat; [zweckBeleg], um eine bekannte Fassung zu
+  /// zeigen. Relays bis 3.0.0 ueberlesen ihn.
+  Future<int> setzeGeraeteliste(Geraeteliste liste, {String? zweck}) async {
     await _nurWennFest();
-    final antwort = await _postJson('/geraeteliste', liste.alsJson());
+    final antwort =
+        await _postJson('/geraeteliste', {...liste.alsJson(), 'zweck': ?zweck});
     return (antwort['epoche'] as num?)?.toInt() ?? liste.epoche;
   }
 
@@ -1433,6 +1439,9 @@ class RelayClient {
   /// Anlegen: vor dem ersten Byte, aber so, dass die App trotzdem aufgeht.
   void _pruefeWeg() {
     if (!serverWegTaugt(baseUri)) throw const RelayException(serverWegGrund);
+    if (istOnion(baseUri) && Netzweg.proxy == null) {
+      throw const RelayException(onionOhneTorGrund);
+    }
   }
 
   Future<Map<String, Object?>> _anfrage(String methode, String pfad,

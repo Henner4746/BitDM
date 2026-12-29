@@ -22,6 +22,7 @@ website/
 ├─ 1e0f…5274.txt   IndexNow-Schlüssel (öffentlich mit Absicht, siehe unten)
 ├─ favicon.ico     Seitenzeichen 16/32/48 px, favicon.svg dasselbe als Vektor
 ├─ bilder/bitdm-zeichen.svg  das volle Zeichen als Vektor (app/tool/symbol)
+├─ bilder/app/     Bildschirmfotos der App (siehe unten), nicht von Hand ändern
 ├─ bilder/         App-Icon, dazu vorschau-de.png und vorschau-en.png (1200 × 630, Vorschaubild für geteilte Links)
 ├─ fonts/          Doto + Chivo Mono (SIL OFL, lokal eingebettet): die Seiten laden .woff2, die .ttf sind die Quelle
 └─ README.md
@@ -132,6 +133,23 @@ derselben Seite zum Ausprobieren, seit 24.12.2026. Nur auf Deutsch.
 - **Bei jedem Release:** Versionsnummer, Größen und Prüfwerte stehen auch dort.
   Die Downloads zeigen auf die genannte Version auf bitdm.net. Solange die alten
   Dateien liegen bleiben, gehen sie weiter, veralten aber.
+
+## Bilder der App neu erzeugen
+
+`screenshots.html`, die Reihe und die Karten der Startseite, die Bilder der Themenseiten, die README und
+die F-Droid-Bilder (`app/fastlane/`) kommen aus einem Lauf. Die App zeichnet sie selbst, auf Deutsch und
+Englisch, mit erfundenen Namen und Chats:
+
+```bash
+BILD_RECHNER=<ssh-Name> BILD_PFAD=<Ordner von flutter> bash deploy/webseite/bilder_neu.sh   # dort zeichnen
+bash deploy/webseite/bilder_neu.sh                                                          # oder hier
+python deploy/webseite/vorschau.py                                                              # danach: das Bild für geteilte Links
+```
+
+- Motive und Geschichte: `app/test_manuell/galerie_bilder_test.dart` und `galerie_buehne.dart`.
+- Unterschriften, Reihenfolge und welche Seite welches Bild zeigt: `deploy/webseite/bilder.py`.
+- **Ein neues Thema** braucht je eine Zeile in `_themen` (Test) und unter „Aussehen“ (`bilder.py`).
+- Danach jedes Bild ansehen. Das Skript legt dafür `uebersicht-de.png` und `uebersicht-en.png` an.
 
 ## Schriften und Vorschaubilder neu erzeugen
 
