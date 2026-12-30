@@ -381,6 +381,7 @@ def start():
 <ul class="wrap gut">{info}</ul>
 <section class="wrap ansehen"><h2>{z(('So sieht BitDM aus', 'What BitDM looks like'))}</h2><div class="reihe">{reihe}</div><a class="mehr" href="/screenshots.html">{z(('Alle Bilder ›', 'All screenshots ›'))}</a></section>
 <section class="wrap holen" id="download"><h2>{z(('BitDM herunterladen', 'Download BitDM'))}</h2><ul>{h}</ul></section>
+<p class="wrap" style="margin-top:16px;font-size:15px"><a href="code-signing.html">Code signing policy</a></p>
 </main>
 ''' + fuss(True, chat=True, gross=True)
 
