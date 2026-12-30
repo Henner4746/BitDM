@@ -29,6 +29,13 @@ there is no account and nothing to register. [bitdm.net](https://bitdm.net/)
 | **iPhone** | [in Safari](https://bitdm.net/install-iphone.html) | runs from the Home Screen |
 | **Browser** | [bitdm.net/app](https://bitdm.net/app/) | nothing to install |
 
+On Windows you can also use winget. The file then comes from GitHub, winget compares
+its checksum, and the notice about the missing signature normally doesn't appear:
+
+```powershell
+winget install BitDM.BitDM
+```
+
 [Step by step, with checksums](secure-messenger/docs/INSTALL.md)
 
 ## What it can do

@@ -30,6 +30,13 @@ dieser Schlüssel. Es gibt also kein Konto und nichts zu registrieren.
 | **iPhone** | [in Safari](https://bitdm.net/install-iphone.html) | läuft vom Home-Bildschirm |
 | **Browser** | [bitdm.net/app](https://bitdm.net/app/) | ohne Installation |
 
+Unter Windows geht es auch mit winget. Die Datei kommt dann von GitHub, winget vergleicht
+den Prüfwert, und der Hinweis wegen der fehlenden Signatur erscheint normalerweise nicht:
+
+```powershell
+winget install BitDM.BitDM
+```
+
 [Schritt für Schritt, mit Prüfwerten](secure-messenger/docs/INSTALL.de.md)
 
 ## Was es kann
