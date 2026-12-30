@@ -3323,6 +3323,12 @@ nachweisfaehig: dict[str, dict[int, bool]] = {}
 # ein eigenes Zweitgeraet 5000 Kopien aufheben darf, kann das vorkommen.
 holt_nach: set[WebSocket] = set()
 
+# Leitungen, denen gerade noch gesagt wird, dass ihr Geraet abgemeldet ist
+# (_melde_an_geraete). Aus `connections` sind sie da schon heraus. Ihre Aufgabe
+# endet darum mit dem naechsten eigenen Rahmen, und mit ihr schloesse uvicorn
+# die Leitung, bevor "abgemeldet" hinausging. Deshalb wartet sie darauf.
+_abschied: dict[WebSocket, asyncio.Future] = {}
+
 def queue_summe() -> tuple[int, int]:
     """(Zeilen, Bytes) der ganzen Warteschlange, mitgefuehrt."""
     return db.execute("SELECT zeilen, bytes FROM queue_summe").fetchone()
@@ -4299,12 +4305,19 @@ async def _melde_an_geraete(user_id: str, geraete, rahmen: dict,
         # abgemeldete Leitung geht. Der Rahmen folgt direkt danach.
         for geraet, ws in ziele:
             _halb_zu(ws, user_id, geraet)
+            _abschied[ws] = asyncio.get_running_loop().create_future()
 
     async def melde(geraet: int, ws) -> None:
-        if not await _sende_mit_frist(ws, rahmen, user_id, geraet):
-            return
-        if schliessen is not None:
-            await _warte_close_mit_abort(ws, schliessen, WS_CLOSE_FRIST)
+        try:
+            if not await _sende_mit_frist(ws, rahmen, user_id, geraet):
+                return
+            if schliessen is not None:
+                await _warte_close_mit_abort(ws, schliessen, WS_CLOSE_FRIST)
+        finally:
+            if schliessen is not None:
+                fertig = _abschied.pop(ws, None)
+                if fertig is not None and not fertig.done():
+                    fertig.set_result(None)
 
     if ziele:
         await asyncio.gather(*(melde(g, ws) for g, ws in ziele))
@@ -6447,3 +6460,7 @@ async def ws_endpoint(ws: WebSocket):
             if not connections[user_id]:
                 del connections[user_id]
                 nachweisfaehig.pop(user_id, None)
+        # ZULETZT, und nur so lange, wie Senden und Schliessen dauern duerfen.
+        abschied = _abschied.get(ws)
+        if abschied is not None:
+            await asyncio.wait({abschied}, timeout=ZUSTELLFRIST + WS_CLOSE_FRIST)

@@ -5471,6 +5471,72 @@ def test_abmelden_raeumt_das_geraet_ab_und_trennt_es(relay):
     assert l_handy.geschlossen is None
 
 
+def test_abgemeldet_erfaehrt_es_auch_wer_gerade_selbst_sendet(relay):
+    """Beim Abmelden verlaesst die Leitung `connections` sofort, der Rahmen
+    "abgemeldet" folgt erst danach. Schickte das Geraet dazwischen selbst etwas,
+    endete seine Aufgabe, und mit ihr schloss die Leitung (1006): es erfuhr
+    erst beim naechsten Verbinden davon (Schlusstest, Dezember 2026)."""
+    rs = relay
+    henrik = make_user()
+    handy, tablet = _geraet(), _geraet()
+    _setze(rs, _liste(henrik, 1, {1: handy}, 1))
+    _bitte(rs, _beitritt(henrik, 7, tablet))
+    _setze(rs, _liste(henrik, 2, {1: handy, 7: tablet}, 1))
+    _melde_an_mit(rs, henrik, 1, handy)
+    _melde_an_mit(rs, henrik, 7, tablet)
+
+    class Zaeh(_LangsamerSocket):
+        """Haelt "abgemeldet" zurueck, bis der Test es freigibt. Ist die
+        Aufgabe zu Ende, ist auch die Leitung zu, wie bei uvicorn."""
+
+        zu = False
+        frei = None
+
+        async def send_json(self, obj):
+            if obj.get("type") == "abgemeldet":
+                await self.frei.wait()
+            if self.zu:
+                raise RuntimeError("Leitung zu")
+            await super().send_json(obj)
+
+        async def close(self, code=None):
+            if self.zu:
+                raise RuntimeError("Leitung zu")
+            await super().close(code)
+
+    async def lauf():
+        sock = Zaeh(henrik["user_id"], henrik["priv"], geraet=7,
+                    geraete_priv=tablet["priv"])
+        sock.frei = asyncio.Event()
+
+        async def leitung():
+            await rs.ws_endpoint(sock)
+            sock.zu = True
+
+        aufgabe = asyncio.create_task(leitung())
+        while sock not in rs.connections.get(henrik["user_id"], {}).values():
+            await asyncio.sleep(0)
+        for _ in range(20):
+            await asyncio.sleep(0)
+        abmelden = asyncio.create_task(rs.setze_geraeteliste(
+            _liste(henrik, 3, {1: handy}, 1), _Anfrage()))
+        while 7 in rs.connections.get(henrik["user_id"], {}):
+            await asyncio.sleep(0)
+        # Genau jetzt sendet das Tablet.
+        sock._antworten.append({"type": "geraeusch"})
+        for _ in range(50):
+            await asyncio.sleep(0)
+        sock.frei.set()
+        assert (await asyncio.wait_for(abmelden, 5))["ok"] is True
+        await asyncio.wait_for(aufgabe, 5)
+        return sock
+
+    sock = asyncio.run(lauf())
+    assert sock.gesendet[-1] == {"type": "abgemeldet", "epoche": 3}
+    assert sock.geschlossen == 4410
+    assert rs._abschied == {}, "nichts bleibt liegen"
+
+
 def test_das_abgemeldete_geraet_kommt_auf_keinem_weg_zurueck(relay):
     """DER Fall der Aufgabe: das alte Telefon versucht es wieder.
 
