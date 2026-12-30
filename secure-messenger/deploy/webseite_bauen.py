@@ -203,6 +203,16 @@ def anker(t):
     return re.sub(r'[^a-z0-9]+', '-', t[1].lower().replace('’', '')).strip('-')
 
 
+def umweg(u):
+    """Ein Knopf in einer Antwort, der weitere Schritte aufklappt. Bleibt auch auf grossen Schirmen zu (der
+    gemeinsame Teil oeffnet dort alle details), denn hier wird ein Schutz abgeschaltet: nur, wer es will."""
+    knopf, satz, schritte, warnung = u
+    return (f'<details data-zu style="padding:0 0 18px;border:0"><summary class="btn" style="display:inline-flex;padding:0 22px">{z(knopf)}</summary>'
+            f'<p style="padding:16px 0 6px">{z(satz)}</p><ol style="margin:0 0 12px;padding-left:1.4em;max-width:46em">' + ''.join(f'<li>{z(s)}</li>' for s in schritte)
+            + f'</ol><p style="padding:0">{z(warnung)}</p></details>'
+            "<script>document.addEventListener('DOMContentLoaded',function(){document.querySelectorAll('[data-zu]').forEach(function(d){d.open=false})})</script>")
+
+
 def block(b):
     art, inhalt = b
     if art == 'fakten':
@@ -212,7 +222,7 @@ def block(b):
     if art == 'tabelle':
         return '<table>' + ''.join(f'<tr><td>{z(t)}</td><td>{z(x)}</td></tr>' for t, x in inhalt) + '</table>'
     if art == 'details':
-        return '<div class="antworten">' + ''.join(f'<details id="{anker(t)}"><summary>{z(t)}</summary><p>{z(x)}</p></details>' for t, x in inhalt) + '</div>'
+        return '<div class="antworten">' + ''.join(f'<details id="{anker(t)}"><summary>{z(t)}</summary><p>{z(x)}</p>{umweg(*u) if u else ""}</details>' for t, x, *u in inhalt) + '</div>'
     if art == 'suche':   # auch hier; sonst die Lupe neben Download, das Menue unter Hilfe, die 404 und die Taste /
         return f'<p class="dritter"><button type="button" class="wort" data-suche>{z(inhalt)}</button></p>'
     if art == 'nebenknoepfe':   # der Hauptweg steht darueber
