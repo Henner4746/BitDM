@@ -182,6 +182,23 @@ def fuss(mit_themen, schlank=False, chat=False, gross=False):
 '''
 
 
+KOPIEREN = '''(function () {
+  if (!navigator.clipboard) return;
+  document.querySelectorAll('[data-kopie]').forEach(function (k) {
+    var ruhe = k.querySelector('.ruhe'), fertig = k.querySelector('.fertig'), uhr;
+    k.style.display = '';
+    k.addEventListener('click', function () {
+      navigator.clipboard.writeText(k.dataset.kopie).then(function () {
+        fertig.textContent = document.documentElement.lang === 'de' ? 'Kopiert' : 'Copied';
+        ruhe.hidden = true; fertig.hidden = false;
+        clearTimeout(uhr);
+        uhr = setTimeout(function () { ruhe.hidden = false; fertig.hidden = true; fertig.textContent = ''; }, 2000);
+      }, function () {});
+    });
+  });
+})();'''
+
+
 def anker(t):
     return re.sub(r'[^a-z0-9]+', '-', t[1].lower().replace('’', '')).strip('-')
 
@@ -207,6 +224,13 @@ def block(b):
         # Mac und Linux kommen von einem Dritten: das steht da, und es laedt erst auf einen eigenen Klick.
         dritter = any(':' in WERTE[x[0]][0] for x in inhalt if x[0] in WERTE)
         return f'<div class="tun">{aus}</div>' + (f'<p class="dritter">{z(("Die Datei kommt direkt von GitHub.", "The file comes straight from GitHub."))}</p>' if dritter else '')
+    if art == 'befehl':
+        # Stil und Skript nur hier: im gemeinsamen Teil aenderte sich sonst jede Seite, auch der Vergleich.
+        satz, befehl = inhalt
+        return (f'<p class="dritter" style="margin-bottom:12px">{z(satz)}</p>'
+                f'<div class="tun"><code style="display:flex;align-items:center;min-height:48px;padding:0 18px;border-radius:8px;background:var(--panel-2);color:var(--ink);font-size:15px;user-select:all">{befehl}</code>'
+                f'<button type="button" class="btn" style="display:none;cursor:pointer;min-width:120px" data-kopie="{befehl}"><span class="ruhe">{z(("Kopieren", "Copy"))}</span><span class="fertig" role="status" hidden></span></button></div>'
+                f'<script>\n{KOPIEREN}\n</script>')
     if art == 'entwuerfe':
         e = [('kein-anschluss', 'Kein Anschluss'), ('tischtuch', 'Tischtuch'), ('klappscheiben', 'Klappscheiben'), ('funkstille', 'Funkstille'), ('nummernfeld', 'Nummernfeld'), ('wanderkarte', 'Wanderkarte')]
         return '<ul class="entwuerfe">' + ''.join(f'<li><a href="experimentell/{d}/index.html"><img src="bilder/experimentell/{d}.webp" width="480" height="300" alt="" loading="lazy">{n}</a></li>' for d, n in e) + '</ul>'
