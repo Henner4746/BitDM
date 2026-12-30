@@ -14,7 +14,7 @@ WERTE = {
 ZERT = 'e325b01c08a1a679b6aac20ac9ae3ee255591b46b37dd92717f97085acc22063'
 REPO = 'bitdm.net/fdroid/repo?fingerprint=7C35B6517F5E4E2D35729C15EE9AC0839930E44C773D57ED60A959CD8F1D6B85'
 
-F, S, T, D, K, B = 'fakten', 'schritte', 'tabelle', 'details', 'knoepfe', 'befehl'
+F, S, T, D, K, B, N = 'fakten', 'schritte', 'tabelle', 'details', 'knoepfe', 'befehl', 'nebenknoepfe'
 
 
 def pruef(k, befehl):
@@ -174,13 +174,15 @@ SEITEN = {
   (F, [(('Warum erst auf den Home-Bildschirm?', 'Why the Home Screen first?'), ('In Safari selbst kann Apple deine Daten löschen, wenn du BitDM eine Woche nicht öffnest.', 'In Safari itself, Apple may delete your data if you don’t open BitDM for a week.')),
        (('Experimentelle iOS-App', 'Experimental iOS app'), ('Nur <a href="/iphone/">für Fortgeschrittene</a>. Sie kommt über SideStore, ein fremdes Programm, das Apps ohne App Store installiert. Alle 7 Tage erneuern, keine Benachrichtigungen, noch auf keinem echten iPhone ausprobiert. Zurzeit scheitert oft schon die Anmeldung.', 'For <a href="/iphone/">advanced users</a> only. It comes through SideStore, a third-party program that installs apps without the App Store. Renew it every 7 days, no notifications, not yet tried on a real iPhone. Signing in often fails at the moment.'))])]),
  'install-windows': ('d', ('Windows', 'Windows'), ('BitDM auf Windows', 'BitDM on Windows'), ('Ohne Adminrechte, nur für deinen Benutzer. 64 Bit.', 'No admin rights, only for your user. 64-bit.'),
-  'Install BitDM on Windows in three steps, including what to do when SmartScreen shows a warning.', [
-  (K, [('exe', 'Installer herunterladen', 'Download installer'), ('zip', 'Als Zip', 'As a zip')]),
-  (B, (('Oder im Terminal mit winget. Die Datei kommt dann von GitHub.', 'Or in a terminal with winget. The file then comes from GitHub.'), 'winget install BitDM.BitDM')),
-  (S, [(('Installer öffnen', 'Open the installer'), ('Du findest ihn unter „Downloads“.', 'You’ll find it in “Downloads”.')), (('Windows warnt', 'Windows shows a warning'), ('BitDM ist derzeit nicht für Windows signiert. Deshalb erscheint ein Hinweis. Klicke auf „Weitere Informationen“, dann auf „Trotzdem ausführen“.', 'BitDM is currently not signed for Windows, so a notice appears. Click “More info”, then “Run anyway”.')),
-       (('Zwölf Wörter aufschreiben', 'Write down twelve words'), ('Beim ersten Start. Damit kommst du immer zurück.', 'At the first start. They always bring you back.'))]),
-  (D, [(('Es gibt keinen Knopf „Trotzdem ausführen“', 'There is no “Run anyway” button'), ('Dann ist „Smart App Control“ an. Es erlaubt keine Ausnahmen. Nimm <a href="/app/">BitDM im Browser</a>.', 'Then “Smart App Control” is on. It allows no exceptions. Use <a href="/app/">BitDM in the browser</a>.')),
-       (('Was macht winget?', 'What does winget do?'), ('winget gehört zu Windows. Es lädt denselben Installer und vergleicht den Prüfwert von selbst. Eine neue Version kommt dort manchmal etwas später an. Fehlt deinem PC die Visual-C++-Laufzeit von Microsoft, richtet winget sie mit ein. Dann kann Windows nach Adminrechten fragen.', 'winget is part of Windows. It downloads the same installer and compares the checksum by itself. New versions sometimes arrive there a little later. If your PC lacks Microsoft’s Visual C++ runtime, winget installs it too. Windows may then ask for admin rights.')),
+  'Install BitDM on Windows with one winget command, or with the installer, including what to do when SmartScreen shows a warning.', [
+  (B, (('Kopier diesen Befehl. winget steckt schon in Windows und holt BitDM von GitHub.', 'Copy this command. winget is already part of Windows and gets BitDM from GitHub.'), 'winget install BitDM.BitDM')),
+  (S, [(('PowerShell öffnen', 'Open PowerShell'), ('Drück die Windows-Taste, tippe „PowerShell“ und drück Enter.', 'Press the Windows key, type “PowerShell” and press Enter.')),
+       (('Einfügen', 'Paste'), ('Strg + V, dann Enter. Fragt winget nach Bedingungen, stimm zu.', 'Ctrl + V, then Enter. If winget asks about terms, agree.')),
+       (('BitDM öffnen', 'Open BitDM'), ('Du findest es im Startmenü. Schreib beim ersten Start die zwölf Wörter auf.', 'You’ll find it in the Start menu. Write down the twelve words at the first start.'))]),
+  (N, [('exe', 'Lieber den Installer', 'Installer instead'), ('zip', 'Als Zip', 'As a zip')]),
+  (D, [(('Windows warnt beim Installer', 'Windows warns about the installer'), ('BitDM ist derzeit nicht für Windows signiert. Deshalb erscheint ein Hinweis. Klicke auf „Weitere Informationen“, dann auf „Trotzdem ausführen“. Mit winget kommt er normalerweise nicht.', 'BitDM is currently not signed for Windows, so a notice appears. Click “More info”, then “Run anyway”. With winget it normally doesn’t appear.')),
+       (('Es gibt keinen Knopf „Trotzdem ausführen“', 'There is no “Run anyway” button'), ('Dann ist „Smart App Control“ an. Es erlaubt keine Ausnahmen. Nimm <a href="/app/">BitDM im Browser</a>.', 'Then “Smart App Control” is on. It allows no exceptions. Use <a href="/app/">BitDM in the browser</a>.')),
+       (('Was macht winget?', 'What does winget do?'), ('winget gehört zu Windows. Es lädt denselben Installer und vergleicht den Prüfwert von selbst. Eine neue Version kommt dort manchmal etwas später an. Fehlt deinem PC die Visual-C++-Laufzeit von Microsoft, richtet winget sie mit ein. Dann kann Windows nach Adminrechten fragen. Kennt dein PC winget nicht, nimm den Installer.', 'winget is part of Windows. It downloads the same installer and compares the checksum by itself. New versions sometimes arrive there a little later. If your PC lacks Microsoft’s Visual C++ runtime, winget installs it too. Windows may then ask for admin rights. If your PC doesn’t know winget, use the installer.')),
        pruef('exe', 'certutil -hashfile {} SHA256'), pruef('zip', 'certutil -hashfile {} SHA256')])]),
  'install-mac': ('d', ('Mac', 'Mac'), ('BitDM auf dem Mac', 'BitDM on the Mac'), ('Für Apple-Chip und Intel, ab macOS 12.', 'For Apple silicon and Intel, macOS 12 or newer.'),
   'Install BitDM on a Mac in three steps, including how to open it when macOS shows a warning.', [

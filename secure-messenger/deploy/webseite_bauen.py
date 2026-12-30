@@ -215,6 +215,8 @@ def block(b):
         return '<div class="antworten">' + ''.join(f'<details id="{anker(t)}"><summary>{z(t)}</summary><p>{z(x)}</p></details>' for t, x in inhalt) + '</div>'
     if art == 'suche':   # auch hier; sonst die Lupe neben Download, das Menue unter Hilfe, die 404 und die Taste /
         return f'<p class="dritter"><button type="button" class="wort" data-suche>{z(inhalt)}</button></p>'
+    if art == 'nebenknoepfe':   # der Hauptweg steht darueber
+        return block(('knoepfe', inhalt)).replace(' btn-primary', '')
     if art == 'knoepfe':
         aus = ''
         for i, (ziel, de, en, *p) in enumerate(inhalt):
@@ -227,9 +229,9 @@ def block(b):
     if art == 'befehl':
         # Stil und Skript nur hier: im gemeinsamen Teil aenderte sich sonst jede Seite, auch der Vergleich.
         satz, befehl = inhalt
-        return (f'<p class="dritter" style="margin-bottom:12px">{z(satz)}</p>'
+        return (f'<p class="dritter" style="margin:0 0 12px">{z(satz)}</p>'
                 f'<div class="tun"><code style="display:flex;align-items:center;min-height:48px;padding:0 18px;border-radius:8px;background:var(--panel-2);color:var(--ink);font-size:15px;user-select:all">{befehl}</code>'
-                f'<button type="button" class="btn" style="display:none;cursor:pointer;min-width:120px" data-kopie="{befehl}"><span class="ruhe">{z(("Kopieren", "Copy"))}</span><span class="fertig" role="status" hidden></span></button></div>'
+                f'<button type="button" class="btn btn-primary" style="display:none;cursor:pointer;min-width:190px" data-kopie="{befehl}"><span class="ruhe">{z(("Befehl kopieren", "Copy command"))}</span><span class="fertig" role="status" hidden></span></button></div>'
                 f'<script>\n{KOPIEREN}\n</script>')
     if art == 'entwuerfe':
         e = [('kein-anschluss', 'Kein Anschluss'), ('tischtuch', 'Tischtuch'), ('klappscheiben', 'Klappscheiben'), ('funkstille', 'Funkstille'), ('nummernfeld', 'Nummernfeld'), ('wanderkarte', 'Wanderkarte')]
@@ -329,7 +331,7 @@ def start():
     dl = lambda f, seite, de, en: f'<span class="held-dl" data-fuer="{f}"><a class="btn btn-primary" href="{seite}">{z((de, en))}</a>'
     aus = lambda p=False: f'<a class="btn{" btn-primary" if p else ""}" href="/app/">{z(("Im Browser ausprobieren", "Try it in the browser"))}</a></span>'
     knoepfe = (dl('android', 'install-android.html#laden', 'Für Android herunterladen', 'Download for Android') + aus()
-               + dl('windows', 'install-windows.html#laden', 'Für Windows herunterladen', 'Download for Windows') + aus()
+               + dl('windows', 'install-windows.html', 'Für Windows herunterladen', 'Download for Windows') + aus()
                + dl('mac', 'install-mac.html', 'Für den Mac herunterladen', 'Download for Mac') + aus()
                + dl('linux', 'install-linux.html', 'Für Linux herunterladen', 'Download for Linux') + aus()
                + dl('web', 'install-iphone.html', 'Auf dem iPhone einrichten', 'Set up on iPhone') + f'<a class="nebenweg" href="/iphone/">{z(("Experimentelle iOS-App für Fortgeschrittene", "Experimental iOS app for advanced users"))}</a></span>'

@@ -24,14 +24,14 @@ dieser Schlüssel. Es gibt also kein Konto und nichts zu registrieren.
 | System | Version 3.1.0 | Gut zu wissen |
 |---|---|---|
 | **Android 9+** | [APK](https://bitdm.net/bitdm-3.1.0.apk) | auch über unser eigenes [F-Droid-Verzeichnis](secure-messenger/docs/INSTALL.de.md#android) |
-| **Windows** | [Installer](https://bitdm.net/bitdm-windows-setup-3.1.0.exe) · [Zip](https://bitdm.net/bitdm-windows-3.1.0.zip) | nicht für Windows signiert, deshalb erscheint ein Hinweis |
+| **Windows** | `winget install BitDM.BitDM` · [Installer](https://bitdm.net/bitdm-windows-setup-3.1.0.exe) · [Zip](https://bitdm.net/bitdm-windows-3.1.0.zip) | der Installer ist nicht für Windows signiert, deshalb erscheint ein Hinweis |
 | **Mac, ab macOS 12** | [dmg](https://github.com/Henner4746/BitDM/releases/download/v3.1.0/BitDM-3.1.0-mac.dmg) | nicht von Apple notarisiert, deshalb erscheint eine Warnung |
 | **Linux** | [tar.gz](https://github.com/Henner4746/BitDM/releases/download/v3.1.0/bitdm-linux-x64-3.1.0.tar.gz) | bisher nur im Container getestet |
 | **iPhone** | [in Safari](https://bitdm.net/install-iphone.html) | läuft vom Home-Bildschirm |
 | **Browser** | [bitdm.net/app](https://bitdm.net/app/) | ohne Installation |
 
-Unter Windows geht es auch mit winget. Die Datei kommt dann von GitHub, winget vergleicht
-den Prüfwert, und der Hinweis wegen der fehlenden Signatur erscheint normalerweise nicht:
+Unter Windows geht es am einfachsten mit winget. Füg das in PowerShell ein. Die Datei kommt
+von GitHub, winget vergleicht den Prüfwert, und der Hinweis erscheint normalerweise nicht:
 
 ```powershell
 winget install BitDM.BitDM
