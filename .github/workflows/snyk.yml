@@ -72,7 +72,7 @@ jobs:
       # seit fastapi 0.163.2 (braucht >= 3.11) laeuft der Relay auf 3.12, und
       # requirements.txt ist fuer 3.12 erzeugt. Passt die Fassung hier nicht,
       # fehlen Pakete und Snyk bricht mit SNYK-OS-PYTHON-0013 ab.
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
       - name: libsodium fuer XEdDSA
@@ -118,13 +118,13 @@ jobs:
 
       - name: Relay-Ergebnis hochladen
         if: always() && hashFiles('snyk-relay.sarif') != ''
-        uses: github/codeql-action/upload-sarif@6f2ac81f5cd81fe351a197ba0b00d91d03cd2aee # v4
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
         with:
           sarif_file: snyk-relay.sarif
           category: snyk-relay
       - name: Code-Ergebnis hochladen
         if: always() && hashFiles('snyk-code.sarif') != ''
-        uses: github/codeql-action/upload-sarif@6f2ac81f5cd81fe351a197ba0b00d91d03cd2aee # v4
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
         with:
           sarif_file: snyk-code.sarif
           category: snyk-code
