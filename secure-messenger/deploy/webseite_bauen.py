@@ -55,6 +55,8 @@ GERAET = '''  try {
   } catch (e) {}
   // Alte Spruenge auf der langen Startseite: die Abschnitte haben jetzt eigene Seiten.
   var neu = {'#faq': 'faq', '#grenzen': 'limits', '#desktop': 'devices', '#adresse': 'your-id', '#experimentell': 'drafts'}[location.hash];
+  // "So geht es" auf den Vergleichsseiten: zur Anleitung fuer das eigene Geraet.
+  if (location.hash === '#schritte') neu = 'install-' + ({web: 'iphone', chromeos: 'browser'}[karte] || karte || 'browser');
   if (neu) location.replace(neu + '.html');
 '''
 UMSCHALTER = '''(function () {
