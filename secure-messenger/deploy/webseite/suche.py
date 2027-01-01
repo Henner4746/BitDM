@@ -38,7 +38,7 @@ WEITERE = [
     ('docs.html', ('Den Server selbst betreiben', 'Run your own server'), ('Mit einem Befehl auf der eigenen Maschine.', 'One command on your own machine.'),
      'eigener server selbst hosten selfhost self hosting raspberry docker vps relay installieren betreiben', 'own server self host selfhosting raspberry docker vps relay install run'),
     ('privacy.html', ('Datenschutz', 'Privacy policy'), ('Was gespeichert wird, wo und wie lange.', 'What is stored, where and for how long.'),
-     'dsgvo datenschutzerklärung daten gespeichert cookies tracking cloudflare auskunft', 'gdpr privacy policy data stored cookies tracking cloudflare'),
+     'dsgvo datenschutzerklärung daten gespeichert cookies tracking schutzdienst packets decreaser auskunft', 'gdpr privacy policy data stored cookies tracking protection service packets decreaser'),
     ('privacy.html#impressum', ('Impressum und Kontakt', 'Imprint and contact'), ('So erreichst du uns.', 'How to reach us.'),
      'kontakt email mail adresse schreiben fragen melden support hilfe hotline betreiber verantwortlich', 'contact email mail address write ask report support help hotline operator responsible'),
     ('terms.html', ('Nutzungsregeln', 'Rules of use'), ('Was erlaubt ist und wie du Missbrauch meldest.', 'What is allowed and how to report abuse.'),

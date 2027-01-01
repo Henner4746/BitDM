@@ -26,9 +26,9 @@
     <h1><span class="de">Datenschutz &amp; Impressum</span><span class="en">Privacy &amp; imprint</span></h1>
     <p class="stamp">
       <span class="de">Gilt für die App <strong>BitDM</strong> (<code>com.bitdm.bitdm</code>)
-        und für diese Website. Stand: 26. Dezember 2026.</span>
+        und für diese Website. Stand: 1. Januar 2027.</span>
       <span class="en">Applies to the <strong>BitDM</strong> app
-        (<code>com.bitdm.bitdm</code>) and to this website. Last updated: 26 December 2026.</span>
+        (<code>com.bitdm.bitdm</code>) and to this website. Last updated: 1 January 2027.</span>
     </p>
   </header>
 
@@ -293,23 +293,27 @@
   <section>
     <h2><span class="de">Diese Website</span><span class="en">This website</span></h2>
     <p class="de">Diese Seite lädt <strong>nichts von Dritten</strong>: keine
-      Schriften, keine Skripte, keine Zählpixel, keine eingebetteten Videos. Es
-      werden keine Cookies gesetzt. Stellst du die Sprache selbst um, merkt sich
+      Schriften, keine Skripte, keine Zählpixel, keine eingebetteten Videos. Die
+      Seite selbst setzt keine Cookies. Der vorgeschaltete Schutzdienst setzt ein
+      technisches Cookie, um Angriffe abzuwehren; im Normalbetrieb läuft es nach
+      10 Sekunden ab. Stellst du die Sprache selbst um, merkt sich
       das nur dein Browser (<code>localStorage</code>); es wird nicht
       übertragen.</p>
     <p class="en">This page loads <strong>nothing from third parties</strong>: no
-      fonts, no scripts, no tracking pixels, no embedded video. No cookies are
-      set. If you switch the language yourself, only your browser remembers it
+      fonts, no scripts, no tracking pixels, no embedded video. The page
+      itself sets no cookies. The protection service in front of it sets one
+      technical cookie to fend off attacks; in normal operation it expires after
+      10 seconds. If you switch the language yourself, only your browser remembers it
       (<code>localStorage</code>); it is not transmitted.</p>
     <p class="de">Auf unserem Server fällt beim Aufruf ein Protokolleintrag an
-      (Zeitpunkt, aufgerufene Datei), gespeichert für 7 Tage. Weil die Seite
-      über Cloudflare ausgeliefert wird, sieht unser Server dabei
-      <strong>keine Besucher-IP-Adressen</strong>; er sieht nur Cloudflare.
-      Siehe den nächsten Abschnitt.</p>
+      (Zeitpunkt, aufgerufene Datei), gespeichert für 14 Tage,
+      <strong>ohne deine IP-Adresse</strong>. Die sieht der Schutzdienst
+      Packets-Decreaser, über den die Seite ausgeliefert wird. Siehe
+      <a href="#weitergabe">Weitergabe an Dritte</a>.</p>
     <p class="en">Loading the page produces a log entry on our server (time,
-      requested file), kept for 7 days. Because the page is delivered through
-      Cloudflare, our server sees <strong>no visitor IP addresses</strong>; it
-      only sees Cloudflare. See the next section.</p>
+      requested file), kept for 14 days, <strong>without your IP address</strong>.
+      The protection service Packets-Decreaser, which delivers the page, does see
+      it. See <a href="#weitergabe">Sharing with third parties</a>.</p>
     <p class="de">Der Knopf „Mail öffnen“ bei „Bescheid sagen“ öffnet nur dein
       Mailprogramm. Es gibt <strong>keine Empfängerliste auf einem
       Server</strong>: deine Adresse liegt nur dann in unserem Postfach, wenn du
@@ -339,9 +343,9 @@
       sie wieder. Gelöscht werden sie, wenn du dort eine neue Identität
       erstellst, den Panik-Modus auslöst oder die Websitedaten von bitdm.net
       löschst. Safari kann sie nach einer Woche ohne Besuch von selbst löschen.
-      Die Dateien der App kommen von dieser Website, also über Cloudflare. Deine
+      Die Dateien der App kommen von dieser Website, also über Packets-Decreaser. Deine
       Nachrichten gehen direkt zum Relay und deine Dateien direkt zu
-      dateien.bitdm.net, nicht über Cloudflare.</p>
+      dateien.bitdm.net, beides ohne diesen Webschutz.</p>
     <p class="en">BitDM in the browser (<code>bitdm.net/app</code>) stores your
       messages, photos and files encrypted in the browser on your device. With an app password you
       get back in after a reload. Without one, the key exists only while the tab
@@ -349,9 +353,9 @@
       only your twelve words open it again. It's deleted when you create a
       new identity there, trigger panic mode or delete the site data of
       bitdm.net. Safari may delete it by itself after a week without a visit.
-      The app's files come from this website, so through Cloudflare. Your messages go straight
-      to the relay and your files straight to dateien.bitdm.net, not through
-      Cloudflare.</p>
+      The app's files come from this website, so through Packets-Decreaser. Your messages go straight
+      to the relay and your files straight to dateien.bitdm.net, both
+      without this web protection.</p>
   </section>
 
   <section>
@@ -383,7 +387,7 @@
       against abuse).</p>
   </section>
 
-  <section>
+  <section id="weitergabe">
     <h2><span class="de">Weitergabe an Dritte</span><span class="en">Sharing with third parties</span></h2>
     <p class="de">Es gibt keine Analysedienste, keine Werbenetzwerke, keinen
       Absturzbericht-Dienst und keinen Verkauf von Daten. Die App enthält keine
@@ -398,28 +402,24 @@
 
     <dl class="plate">
       <div class="plate-row">
-        <dt>Cloudflare</dt>
+        <dt>Packets-Decreaser</dt>
         <dd><span class="de"><strong>Diese Website und BitDM im Browser</strong>
-            (<code>bitdm.net/app</code>), nicht die installierte App und nicht
-            der Relay. Cloudflare, Inc. (USA) liefert <code>bitdm.net</code> aus
-            und sieht dabei IP-Adresse, Zeitpunkt, Browserkennung und
-            aufgerufene Seite jedes Besuchers, bei BitDM im Browser also auch,
-            wann du die App lädst. Nachrichten laufen nicht darüber.
-            Zweck: Schutz vor Überlastungsangriffen und Verbergen der
-            Server-Adresse. Grundlage: Art. 6 Abs. 1 lit. f DSGVO. Da Cloudflare
-            ein US-Unternehmen ist, kann eine Übermittlung in die USA nicht
-            ausgeschlossen werden; abgesichert über die Standardvertragsklauseln
-            der EU. <a href="https://www.cloudflare.com/privacypolicy/" rel="noopener">Datenschutzerklärung von Cloudflare</a></span>
+            (<code>bitdm.net/app</code>). Packets-Decreaser (Marc Fischer
+            Einzelunternehmen, Coburg) liefert <code>bitdm.net</code> aus und
+            sieht dabei IP-Adresse, Zeitpunkt, Browserkennung und aufgerufene
+            Seite jedes Besuchers, bei BitDM im Browser also auch, wann du die
+            App lädst. Zweck: Schutz vor Überlastungsangriffen. Grundlage:
+            Art. 6 Abs. 1 lit. f DSGVO. Wie lange der Dienst diese Angaben
+            aufhebt, nennt er nicht.
+            <a href="https://packets-decreaser.net/legal/privacy" rel="noopener">Datenschutzerklärung von Packets-Decreaser</a></span>
           <span class="en"><strong>This website and BitDM in the browser</strong>
-            (<code>bitdm.net/app</code>), not the installed app and not the
-            relay. Cloudflare, Inc. (USA) delivers <code>bitdm.net</code> and
-            thereby sees each visitor's IP address, time, browser identifier and
-            requested page; for BitDM in the browser that includes when you load
-            the app. Messages don't pass through it. Purpose:
-            protection against overload attacks and hiding the server address.
-            Basis: Art. 6(1)(f) GDPR. As Cloudflare is a US company, transfer to
-            the USA cannot be ruled out; covered by the EU standard contractual
-            clauses. <a href="https://www.cloudflare.com/privacypolicy/" rel="noopener">Cloudflare's privacy policy</a></span></dd>
+            (<code>bitdm.net/app</code>). Packets-Decreaser (Marc Fischer
+            Einzelunternehmen, Coburg, Germany) delivers <code>bitdm.net</code>
+            and thereby sees each visitor's IP address, time, browser identifier
+            and requested page; for BitDM in the browser that includes when you
+            load the app. Purpose: protection against overload attacks. Basis:
+            Art. 6(1)(f) GDPR. The service does not state how long it keeps this
+            data. <a href="https://packets-decreaser.net/legal/privacy" rel="noopener">Packets-Decreaser's privacy policy</a></span></dd>
       </div>
       <div class="plate-row">
         <dt><span class="de">Bitcoin-Wallet (freiwillig)</span><span class="en">Bitcoin wallet (optional)</span></dt>
@@ -458,13 +458,17 @@
       <div class="plate-row">
         <dt><span class="de">Relay-Server</span><span class="en">Relay server</span></dt>
         <dd><span class="de">Steht in Deutschland und läuft <strong>ohne</strong>
-            Cloudflare oder ein anderes Zwischennetz. Das ist Absicht: ein
-            vorgeschalteter Dienst würde sehen, wer wann mit wem verbunden ist,
-            also genau die Metadaten, die wir so klein wie möglich halten.</span>
+            den Webschutz von oben: Die Verbindung wird erst auf unserem Server
+            entschlüsselt. Er hängt aber am Netz von Packets-Decreaser. Ein
+            Netzbetreiber kann sehen, welche IP-Adresse sich wann mit dem Relay
+            verbindet, aber nicht, wem du schreibst oder was. Das gilt auch für
+            dateien.bitdm.net und push.bitdm.net.</span>
           <span class="en">Located in Germany and runs <strong>without</strong>
-            Cloudflare or any other intermediary. That is deliberate: an
-            upstream service would see who is connected to whom and when, which
-            is exactly the metadata we keep as small as possible.</span></dd>
+            the web protection described above: the connection is only decrypted
+            on our server. It is, however, connected through the network of
+            Packets-Decreaser. A network operator can see which IP address
+            connects to the relay and when, but not whom you write to or what.
+            The same goes for dateien.bitdm.net and push.bitdm.net.</span></dd>
       </div>
     </dl>
   </section>
