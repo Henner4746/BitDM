@@ -39,7 +39,6 @@
     [/\b(liebe dich|love you)\b/i, 'Ich dich auch. Bring trotzdem Brot mit.', 'Love you too. Bring bread anyway.'],
     [/\b(ex|exfreund|exfreundin)\b/i, 'Schreib dem Hund. Nicht deinem Ex.', 'Text the dog. Not your ex.'],
     [/\b(chef|boss)\b/i, 'Dein Chef sitzt neben mir. Er isst deine Suppe.', 'Your boss is sitting next to me. Eating your soup.'],
-    [/\b(bier|wein|schnaps|beer|wine)\b/i, 'War da. Der Hund schläft nicht ohne Grund.', 'There was some. There’s a reason the dog’s asleep.'],
     [/\b(stiefmutter|schwiegermutter|stepmother|mother.in.law)\b/i, 'Dann koche ich lieber zwei Töpfe.', 'I’d better make two pots, then.'],
     [/\b(wer bist du|who are you)\b/i, 'Vergleich die Prüfnummer, dann weißt du es.', 'Compare the safety number and you’ll know.'],
     [/\b(anna|otto|reliefpfeiler|lagerregal)\b/i, 'Das liest sich von vorn wie von hinten. Nur die Suppe nicht.', 'That reads the same both ways. The soup doesn’t.'],
@@ -188,10 +187,10 @@
   // OSTEREI: Die Knoepfe im Bild tun nichts. Mara merkt es trotzdem, wenn jemand darauf drueckt.
   var stups = [
     ['.app-ident', [['Ja?', 'Yes?'], ['Das ist mein Gesicht.', 'That’s my face.'], ['Finger weg.', 'Hands off.'], ['Noch einmal, und ich blockiere dich.', 'Once more and I’ll block you.'], ['Du bist blockiert.', 'You’re blocked.'], ['Spaß. Die Suppe wird kalt.', 'Kidding. The soup’s getting cold.']]],
-    ['.app-plus', [['Kein Foto. Du weißt genau, warum.', 'No photos. You know exactly why.'], ['Auch kein Video.', 'No videos either.'], ['Und zieh dir was an.', 'And put something on.']]],
+    ['.app-plus', [['Erst die Suppe, dann Fotos.', 'Soup first, photos later.']]],
     ['.app-info', [['Neugierig? Das FIB auch.', 'Curious? So is the FIB.'], ['Mehr erfährst du nur mit Suppe.', 'You’ll only learn more over soup.']]],
-    ['.app-knopf:not(.app-info):not(:first-child)', [['Selbstlöschend? Gute Idee, nach dem, was du gestern geschrieben hast.', 'Disappearing messages? Good idea, after what you wrote yesterday.'], ['Ich habe es trotzdem gelesen.', 'I still read it.']]],
-    ['.app-knopf:first-child', [['Hiergeblieben!', 'You’re staying right here!'], ['Du kommst hier nicht raus.', 'There’s no way out.']]]
+    ['.app-knopf:not(.app-info):not(:first-child)', [['Selbstlöschend? Wie die Suppe.', 'Disappearing messages? Just like the soup.']]],
+    ['.app-knopf:first-child', [['Schon fertig? Es gibt noch Nachtisch.', 'Done already? There’s still dessert.']]]
   ], gestupst = stups.map(function () { return 0; });
   chat.addEventListener('click', function (e) {
     if (wartet || !blatt.hidden) return;
